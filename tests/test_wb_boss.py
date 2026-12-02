@@ -89,3 +89,10 @@ def test_no_flashes_during_fight(page):
     run(page, "wbPull(B); wbLower(B);")
     page.wait_for_timeout(2500)
     assert js(page, "[window.__fl, wbDay().ph >= 1]") == [0, True]
+
+
+def test_hall_is_safe_from_abilities(page):
+    run(page, PREP + "wbDay().ph = 15; B.hp = B.maxHp * 0.4; B.x = WB.AX0 + 80; G.god = false; hero.hp = ST.maxHp = 1e12; B.dmg = 1000; S.curses.frail = 0; refreshStats();")
+    run(page, "hero.x = 900; hero.y = B.y; hero.iframe = 0; wbFar(B); let o = G.telegraphs[G.telegraphs.length - 1]; o.t = o.dur; updateTelegraphs(0.001);"
+              "hero.iframe = 0; wbPull(B); o = G.telegraphs[G.telegraphs.length - 1]; o.t = o.dur; updateTelegraphs(0.001);")
+    assert js(page, "[hero.x, hero.hp === ST.maxHp, S.curses.frail || 0]") == [900, True, 0]

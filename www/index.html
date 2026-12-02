@@ -6458,7 +6458,7 @@ function towerBuy(id) {
 // =====================================================================
 //  БЛОК 11.18. МИРОВОЙ БОСС (этап 1): арена 99, четыре зоны, слои защиты, умения, награды
 // =====================================================================
-const WB = { AX0: 1040, AX1: 3060, AY0: 1060, AY1: 2340, CX: 2050, CY: 1700, SAFE_X: 1150, HP: 200e9 }; // HP — на день, при Мировой угрозе 0 (решение 02.12)
+const WB = { AX0: 1040, AX1: 3060, AY0: 1060, AY1: 2340, CX: 2050, CY: 1700, HP: 200e9 }; // HP — на день, при Мировой угрозе 0 (решение 02.12)
 const ZONESWB = [
   { name: 'Холл арены', short: 'Холл', x0: 0, x1: 1000, safe: true, g0: '#06101a', g1: '#0b1826', neon: ['#5ad0ff', '#ffd76a'], roof: '#0c1622', mini: '#5ad0ff' },
   Object.assign({}, ZONES3[4], { name: 'Арена Мирового босса', short: 'Арена', x0: 1000, x1: 3100, lvl: 4, boss: null, count: 0, neon: ['#5ad0ff', '#ffd76a', '#8a7dff', '#ff8a5c'], mini: '#5ad0ff' }),
@@ -6628,6 +6628,7 @@ function wbRewardsHtml() {
 Object.assign(WB, { TH: [0.8, 0.6, 0.4, 0.2], FRZ: 3, SAFE_X: 860, PULL_R0: 90, PULL_R1: 470, BOLT_R: 230, FAR_R: 400, LOW_T: 5, LOW_R: 300, SH_T: 15, SH_MAX: 5, SH_V: 0.01, SH_DMG: 0.05, ROCK_T: 15 });
 const WB_ROT = ['pull', 'slam', 'pull', 'slam'], WB_ROT_RAGE = ['far', 'pull', 'lower', 'slam']; // в ярости (с 50%) к умениям добавляются 6.1 и 6.2
 const wbRage = e => e.hp < e.maxHp * 0.5;
+const wbHit = () => !hero.dead && hero.x >= CFG.BASE_X; // холл — безопасная зона: умения босса туда не достают
 const wbFrozen = () => !!G.wb && (G.wb.frzT || 0) > 0;
 function wbBossDmg(e, dmg) { // неуязвим, пока есть слои защиты (фаза 1) и пока арена заморожена; пороги 80/60/40/20% — удар не уносит ниже порога
   if (e.state === 'sleep') { if (!(G.wbImmT > G.time) && textRoom()) { G.wbImmT = G.time + 0.8; spawnText(e.x, e.y - 150, `Неуязвим · слоёв защиты: ${wbZonesLeft()}`, '#8fd8ff', 14); } return 0; }
@@ -6664,7 +6665,7 @@ const wbDmgK = e => 1 + WB.SH_DMG * (e.shN || 0);
 function wbPull(e) { // 4.1: 2 с заряд, красное кольцо с безопасным островком; притягивает всех из кольца → сразу 4.2
   e.cast = 'pull'; e.state = 'cast';
   addTele({ type: 'ring', x: e.x, y: e.y, r0: WB.PULL_R0, r1: WB.PULL_R1, dur: 2, owner: e, follow: true, col: '255,70,90', onFire: () => {
-    const pulled = heroInTele({ type: 'ring', x: e.x, y: e.y, r0: WB.PULL_R0, r1: WB.PULL_R1 }) && !hero.dead && hero.iframe <= 0 && hero.dashT <= 0;
+    const pulled = heroInTele({ type: 'ring', x: e.x, y: e.y, r0: WB.PULL_R0, r1: WB.PULL_R1 }) && wbHit() && hero.iframe <= 0 && hero.dashT <= 0;
     if (pulled) { const a = Math.atan2(hero.y - e.y, hero.x - e.x); hero.x = e.x + Math.cos(a) * 130; hero.y = e.y + Math.sin(a) * 130; resolveRects(hero, hero.r); P('ring', hero.x, hero.y, 0, 0, 0.4, 90, '120,200,255'); }
     wbBolt(e, pulled);
   } });
@@ -6672,7 +6673,7 @@ function wbPull(e) { // 4.1: 2 с заряд, красное кольцо с б�
 function wbBolt(e, pulled) { // 4.2: молния по целям рядом; кто не был притянут (стоял на островке) — урон вчетверо ниже
   const d = dist(hero.x, hero.y, e.x, e.y);
   for (let i = 0; i < 6; i++) { const a = i / 6 * TAU + rand(-0.3, 0.3), r = rand(60, WB.BOLT_R), x = e.x + Math.cos(a) * r, y = e.y + Math.sin(a) * r * 0.62; addBolt(x, y - 420, x, y, '120,210,255', 3); }
-  if (d < WB.BOLT_R && !hero.dead) { addBolt(hero.x, hero.y - 420, hero.x, hero.y - 20, '160,230,255', 4); damageHero(e.dmg * 2.5 * wbDmgK(e) * (pulled ? 1 : 0.25), e, 'thunder'); }
+  if (d < WB.BOLT_R && wbHit()) { addBolt(hero.x, hero.y - 420, hero.x, hero.y - 20, '160,230,255', 4); damageHero(e.dmg * 2.5 * wbDmgK(e) * (pulled ? 1 : 0.25), e, 'thunder'); }
   P('ring', e.x, e.y, 0, 0, 0.5, WB.BOLT_R, '120,210,255'); addShake(8); SFX.boom(); // без вспышки экрана: умение повторяется часто
   e.cast = null; e.state = 'move'; e.cd = 2.6;
 }
@@ -6680,7 +6681,7 @@ function wbSlam(e, dx, dy, d) { // 4.3: мощный удар перед соб�
   e.cast = 'slam'; e.state = 'cast'; const ang = Math.atan2(dy, dx), len = 540, w = 170;
   addTele({ type: 'rect', x: e.x, y: e.y, ang, len, w, dur: 1.3, owner: e, col: '255,170,80', onFire: () => {
     const o = { type: 'rect', x: e.x, y: e.y, ang, len, w };
-    if (heroInTele(o) && !hero.dead) { damageHero(e.dmg * 2 * wbDmgK(e), e); const c = Math.cos(ang), s = Math.sin(ang), side = (-(hero.x - e.x) * s + (hero.y - e.y) * c) >= 0 ? 1 : -1; hero.x += -s * side * 170; hero.y += c * side * 170; }
+    if (heroInTele(o) && wbHit()) { damageHero(e.dmg * 2 * wbDmgK(e), e); const c = Math.cos(ang), s = Math.sin(ang), side = (-(hero.x - e.x) * s + (hero.y - e.y) * c) >= 0 ? 1 : -1; hero.x += -s * side * 170; hero.y += c * side * 170; }
     const now = G.time; for (const k of [190, 320, 450]) { const x = e.x + Math.cos(ang) * k, y = e.y + Math.sin(ang) * k; if (x < WB.AX0 + 60 || x > WB.AX1 - 60 || y < WB.AY0 + 60 || y > WB.AY1 - 50) continue; WORLD.obstacles.push({ kind: 'wbrock', x: x - 38, y: y - 26, w: 76, h: 52, until: now + WB.ROCK_T }); burst(x, y - 10, 10, '90,110,150', 160, 0.7, 10, 'smoke'); }
     resolveRects(hero, hero.r); for (const m of G.enemies) if (!m.dead && !m.wbBoss) resolveRects(m, m.r);
     addShake(10); SFX.boom(); e.cast = null; e.state = 'move'; e.cd = 2.4;
@@ -6689,7 +6690,7 @@ function wbSlam(e, dx, dy, d) { // 4.3: мощный удар перед соб�
 function wbFar(e) { // 6.1: 2 с отмечает самую дальнюю от себя область — удар даёт 3 стака «Хрупкости»
   e.cast = 'far'; e.state = 'cast';
   addTele({ type: 'ring', x: e.x, y: e.y, r0: WB.FAR_R, r1: 2400, dur: 2, owner: e, follow: true, col: '200,110,255', onFire: () => {
-    if (heroInTele({ type: 'ring', x: e.x, y: e.y, r0: WB.FAR_R, r1: 2400 }) && !hero.dead && hero.iframe <= 0 && hero.dashT <= 0 && !G.god) {
+    if (heroInTele({ type: 'ring', x: e.x, y: e.y, r0: WB.FAR_R, r1: 2400 }) && wbHit() && hero.iframe <= 0 && hero.dashT <= 0 && !G.god) {
       damageHero(e.dmg * wbDmgK(e), e); if (!S.curses) S.curses = {}; S.curses.frail = Math.min(CURSE_MAX, curseN('frail') + 3); refreshStats();
       spawnText(hero.x, hero.y - 96, `☠ ${CURSES.frail.name} ×${S.curses.frail}`, CURSES.frail.col, 15, true);
     }
@@ -6704,7 +6705,7 @@ function wbLowerTick(e, dt) {
   e.lowT -= dt; if (e.lowT > 0) return;
   const got = G.wb.lowDmg || 0; G.wb.lowDmg = 0; e.state = 'move'; e.cast = null; e.cd = 2.4;
   P('ring', e.x, e.y, 0, 0, 0.5, WB.LOW_R, '255,215,106'); burst(e.x, e.y - 30, 30, '255,215,106', 300, 0.6, 3); addShake(got > 0 ? 12 : 4); SFX.boom();
-  if (got > 0 && !hero.dead && dist(hero.x, hero.y, e.x, e.y) < WB.LOW_R + hero.r) damageHero(Math.min(got, ST.maxHp * 3), e); // столько, сколько получил (не больше 3 запасов здоровья — чтобы цифра не была бессмысленной)
+  if (got > 0 && wbHit() && dist(hero.x, hero.y, e.x, e.y) < WB.LOW_R + hero.r) damageHero(Math.min(got, ST.maxHp * 3), e); // столько, сколько получил (не больше 3 запасов здоровья — чтобы цифра не была бессмысленной)
   else if (got > 0) spawnText(e.x, e.y - 160, 'Ответный удар мимо — ты далеко', '#ffd76a', 14);
 }
 function wbRageShield(e) { // 6.3: каждые 15 с щит (1% здоровья, копится до 5%) и +5% урона за слой, не больше 5 слоёв
