@@ -1872,7 +1872,7 @@ function shadowDance(src) {
   if (!list.length && !src.dead) list.push(src); // рядом никого — танец теней бьёт саму цель
   for (const e of list) {
     addBolt(e.x + rand(-30, 30), e.y - 320, e.x, e.y - 20, '255,80,230', 4); addBolt(hero.x, hero.y - 28, e.x, e.y - 26, '80,240,255', 2);
-    burst(e.x, e.y - 10, 10, '255,120,240', 260, 0.4, 3); dealDamage(e, ST.dmg * 0.8 * ST.skillMul, { noProc: true, noKb: true, noCrit: true, col: '#ff9cf0', src: 'shadow' });
+    burst(e.x, e.y - 10, 10, '255,120,240', 260, 0.4, 3); dealDamage(e, ST.dmg * 0.8 * ST.skillMul, { noProc: true, noKb: true, noCrit: true, col: '#ff9cf0', src: 'shadow' }); if (!e.dead) elemProcs(e, ST.dmg * 0.8 * ST.skillMul); // танец теней кладёт стихии оружия (урон удара — физический)
   }
   if (list.length) SFX.zap();
 }
