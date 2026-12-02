@@ -60,7 +60,7 @@ def test_old_save_free_reset(page, V6):
     d = dict(V6); pets = dict(d.get('pets') or {}); owned = dict(pets.get('owned') or {})
     owned['pony'] = {'lvl': 42, 'xp': 3, 'picks': [0, 1, 0, 1, 0, 1], 'x2': [1]}
     owned['cat'] = {'lvl': 30, 'xp': 0, 'picks': [1, 0, 1], 'x2': []}
-    pets['owned'] = owned; pets.pop('treeV', None); d['pets'] = pets
+    pets['owned'] = owned; pets['treeV'] = {'cat': 2}; d['pets'] = pets            # у кота уже новое дерево — сбрасывается только пони
     load_save(page, d)
     r = js(page, "[S.pets.owned.pony.lvl, S.pets.owned.pony.picks.length, S.pets.owned.pony.x2.length, S.pets.treeV.pony, S.pets.owned.cat.picks.join()]")
     assert r == [42, 0, 0, 2, '1,0,1']                                                                 # у пони сброс, кот не тронут

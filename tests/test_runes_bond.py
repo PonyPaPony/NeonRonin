@@ -11,7 +11,7 @@ def test_bond_unlocks_second_pick(page):
     assert js(page, "PFX.atkDmg || 0") == 0                          # без руны второй выбор хранится, но не действует
     run(page, f"S.runes.w[0] = {R % ('bond', 0)}; refreshPetFx(); refreshStats();")
     assert abs(js(page, "PFX.atkDmg") - 0.6 * 0.4) < 1e-9 and js(page, "PFX.atkN") == 1
-    assert abs(js(page, "PFX.gold") - 0.06) < 1e-9                    # основной выбор — в полную силу
+    assert abs(js(page, "PFX.gold") - 0.10) < 1e-9                    # основной выбор — в полную силу (02.12: золото +4% и +6%)
     run(page, "S.runes.w[0].r = 5; refreshPetFx();")
     assert abs(js(page, "PFX.atkDmg") - 0.6) < 1e-9
 
@@ -27,8 +27,8 @@ def test_bond_place_tiers(page):
 
 
 def test_bond_int_round(page):
-    run(page, BASE + "S.pets.owned.cat.picks = [0, 1, 0, null, null, null]; S.pets.owned.cat.x2 = [null, null, 1];" + f"S.runes.a[0] = {R % ('bond', 0)}; refreshPetFx();")
-    assert js(page, "PFX.atkN") == 1 + 1                               # «Царапки» +2 цели × 0,4 → не меньше 1
+    run(page, BASE + "S.pets.owned.imp = {lvl: 43, xp: 0, picks: [0, 0, 0, 0, null, null], x2: [null, null, null, 1]}; S.pets.active = 'imp';" + f"S.runes.a[0] = {R % ('bond', 0)}; refreshPetFx();")
+    assert js(page, "PFX.atkN") == 1                                   # «Тройной удар» бесёнка: +2 цели × 0,4 → не меньше 1
 
 
 def test_bond_pick_and_respec_ui(page):

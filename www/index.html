@@ -808,7 +808,7 @@ const bossKillsArr = () => S.loc === 3 ? S.bossKills3 : S.loc === 2 ? S.bossKill
 const NURSERY = { x: 180, y: 1760, r: 78, sy: 1640 };
 const PET_MAX_LVL = 50, PET_EVO = [15, 35], PET_TIERS = [5, 10, 20, 30, 40, 50], PET_SLOTS_MAX = 6;
 const PET_SP = {
-  cat:     { name: 'Неоновый кот Бакэнэко', short: 'Кот',      icon: '🐱', col: '#ff6ad5', col2: '#8fd8ff', hatch: 40,  role: 'золото и сбор лута',          home: 'Неоновый Токио', forms: ['Котёнок', 'Неоновый кот', 'Нэкомата'] },
+  cat:     { name: 'Неоновый кот Бакэнэко', short: 'Кот',      icon: '🐱', col: '#ff6ad5', col2: '#8fd8ff', hatch: 40,  role: 'золото или шанс крита',          home: 'Неоновый Токио', forms: ['Котёнок', 'Неоновый кот', 'Нэкомата'] },
   kitsune: { name: 'Лисёнок-кицунэ',        short: 'Кицунэ',   icon: '🦊', col: '#ff8a3d', col2: '#ffd76a', hatch: 250, role: 'лисьи огни и откат навыков',  home: 'Храмовый квартал', forms: ['Лисёнок', 'Двухвостая кицунэ', 'Небесная кицунэ'] },
   tanuki:  { name: 'Снежный тануки',        short: 'Тануки',   icon: '🦝', col: '#9a7a5a', col2: '#9fe6ff', hatch: 600, role: 'находит зелья, талисманы и камни', home: 'Горный пик (1–2 район)', forms: ['Тануки-малыш', 'Тануки-хитрец', 'Тануки-мудрец'] },
   panda:   { name: 'Бамбуковая панда',      short: 'Панда',    icon: '🐼', col: '#f4f4f4', col2: '#7dffb0', hatch: 900, role: 'лечение, щит и снятие проклятий', home: 'Горный пик (3–4 район)', forms: ['Пандочка', 'Панда-страж', 'Нефритовая панда'] },
@@ -820,12 +820,13 @@ const PET_ORDER = ['cat', 'kitsune', 'tanuki', 'panda', 'imp', 'pony', 'chochin'
 const T5 = (feet) => [{ n: 'Зоркий нюх', d: 'Радиус сбора лута +40%', fx: { pickR: 0.4 } }, { n: feet, d: 'Скорость питомца +40%', fx: { pspeed: 0.4 } }];
 // ветки: на каждом уровне вариант A — «доход/удобство», B — «бой/защита»; ценность подобрана примерно равной
 const PET_TREE = {
-  cat: [T5('Лёгкие лапки'),
-    [{ n: 'Нюх на монеты', d: 'Золото +6%', fx: { gold: 0.06 } }, { n: 'Кошачья лапка', d: 'Раз в 6 с бьёт врага: 60% твоего урона', fx: { atkDmg: 0.6, atkN: 1 } }],
-    [{ n: 'Двойная монетка', d: '6% шанс, что монета засчитается дважды', fx: { doubleCoin: 0.06 } }, { n: 'Царапки', d: 'Лапка бьёт +2 цели · крит героини +3%', fx: { atkN: 2, crit: 0.03 } }],
-    [{ n: 'Кошелёк', d: 'Золото +8%', fx: { gold: 0.08 } }, { n: 'Острые когти', d: 'Урон лапки +60%', fx: { atkDmg: 0.6 } }],
-    [{ n: 'Охотник за элитой', d: 'Элитные враги роняют на 50% больше золота', fx: { eliteGold: 0.5 } }, { n: 'Кошачья грация', d: 'Шанс крита героини +5%', fx: { crit: 0.05 } }],
-    [{ n: 'Золотая лихорадка', d: 'Раз в 60 с: 8 с всё золото ×2', fx: { ult: 'goldrush' } }, { n: 'Девять жизней', d: 'Раз в 120 с спасает от смертельного удара', fx: { ult: 'ninelives' } }]],
+  cat: [ // A — «Золото», B — «Криты» (шанс крита героини + лапка)
+    [{ n: 'Нюх на монеты', d: 'Золото +4%', fx: { gold: 0.04 } }, { n: 'Цепкий взгляд', d: 'Шанс крита героини +2%', fx: { crit: 0.02 } }],
+    [{ n: 'Монетка к монетке', d: 'Золото +6%', fx: { gold: 0.06 } }, { n: 'Кошачья лапка', d: 'Раз в 6 с бьёт врага: 60% твоего урона (может критовать)', fx: { atkDmg: 0.6, atkN: 1 } }],
+    [{ n: 'Двойная монетка', d: '6% шанс, что монета засчитается дважды', fx: { doubleCoin: 0.06 } }, { n: 'Царапки', d: 'Шанс крита героини +3%', fx: { crit: 0.03 } }],
+    [{ n: 'Кошелёк', d: 'Золото +8%', fx: { gold: 0.08 } }, { n: 'Кошачья грация', d: 'Шанс крита героини +5%', fx: { crit: 0.05 } }],
+    [{ n: 'Охотник за элитой', d: 'Элитные враги роняют на 50% больше золота', fx: { eliteGold: 0.5 } }, { n: 'Хищный прыжок', d: 'После крита шанс крита +4% на 3 с', fx: { critAfter: 0.04 } }],
+    [{ n: 'Золотая лихорадка', d: 'Раз в 60 с: 8 с всё золото ×2', fx: { ult: 'goldrush' } }, { n: 'Кошачий азарт', d: 'Раз в 60 с: 6 с все удары героини критуют', fx: { ult: 'frenzy' } }]],
   kitsune: [T5('Лёгкие лапки'),
     [{ n: 'Лисий огонь', d: 'Раз в 6 с огонёк на 80% твоего урона', fx: { atkDmg: 0.8, atkN: 1 } }, { n: 'Тихая мудрость', d: 'Откат навыков −4%', fx: { cdr: 0.04 } }],
     [{ n: 'Жгучее пламя', d: 'Огонёк поджигает: ещё 40% урона за 3 с', fx: { atkBurn: 0.4 } }, { n: 'Медитация', d: 'Откат навыков ещё −4%', fx: { cdr: 0.04 } }],
@@ -865,10 +866,10 @@ const PET_TREE = {
     [{ n: 'Долгая ночь', d: 'Заход в Башню длится на 2,5 минуты дольше', fx: { twTime: 150 } }, { n: 'Духи-хранители', d: 'В свете фонаря раз в 8 с духи дают щит 5% HP', fx: { spiritShield: 0.05 } }],
     [{ n: 'Освобождение', d: 'Раз в 45 с спасённые духи разлетаются и бьют врагов вокруг: 10 × 60% урона', fx: { ult: 'liberate' } }, { n: 'Счётчик душ', d: 'За каждые 25 убийств — освобождённая душа: +1% урона по боссам в свете (до 30 + уровень Башни, но не больше 60); сбрасывается при смерти и смене локации', fx: { ult: 'souls' } }]],
 };
-const PET_ULT_CD = { rush: 45, liberate: 45, souls: 0, goldrush: 60, ninelives: 120, firestorm: 45, cauldron: 90, drum: 40, grove: 60, stance: 50, hellfire: 0, refund: 0, stars: 60, rainbow: 90 };
+const PET_ULT_CD = { frenzy: 60, rush: 45, liberate: 45, souls: 0, goldrush: 60, ninelives: 120, firestorm: 45, cauldron: 90, drum: 40, grove: 60, stance: 50, hellfire: 0, refund: 0, stars: 60, rainbow: 90 };
 
 // ---------- Состояние ----------
-const PET_TREE_V = { pony: 2 }; // версия дерева навыков: выросла — у старых сейвов бесплатный сброс выбора (уровни сохраняются)
+const PET_TREE_V = { pony: 2, cat: 2 }; // версия дерева навыков: выросла — у старых сейвов бесплатный сброс выбора (уровни сохраняются)
 function defaultPets() { return { owned: {}, active: null, slots: 1, eggs: [], nq: { offers: [], active: null, done: 0 }, pity: 0, intro: false }; }
 function fixPets() {
   if (!S.pets || typeof S.pets !== 'object') S.pets = defaultPets();
@@ -994,6 +995,7 @@ const chochinMul = (e, src) => { const F = PFX, p = G.pet; if (!F || !p || p.sp 
 const chochinLight = () => (G.pet && G.pet.sp === 'chochin' && !hero.dead) ? { x: G.pet.x, y: G.pet.y, r: CHOCHIN_R } : null; // свет фонаря Тётина
 const inLight = (x, y) => { const L = chochinLight(); return !!L && dist(x, y, L.x, L.y) <= L.r; };
 const SPD_OVER_K = 0.5; // каждый 1% скорости атаки сверх предела отката (0,16 с) — +0,5% урона героини
+const catCrit = src => String(src || '').startsWith('pet') ? 0 : (G.catFrenzyT > G.time ? 1 : (G.catPounceT > G.time ? PFX.critAfter || 0 : 0)); // кот: «Кошачий азарт» (≥1 — крит наверняка) и «Хищный прыжок» (+шанс)
 const ponyCD = src => (G.ponyRushT > G.time && !String(src || '').startsWith('pet')) ? 0.6 : 0; // «Радужный рывок»: +60% крит. урона героини
 const spdOverDyn = src => { const k = ((G.crownT || 0) > G.time ? 1.1 : 1) * ponyHaste(); if (k <= 1 || !ST.atkRaw || String(src || '').startsWith('pet')) return 1; const o0 = ST.spdOver || 0, o1 = Math.max(0, 0.16 * k / ST.atkRaw - 1); return (1 + SPD_OVER_K * o1) / (1 + SPD_OVER_K * o0); }; // временные ускорения (Венец стихий, пони) сверх предела — тоже в урон
 const ponyHaste = () => 1 + (G.ponyHasteT > G.time ? PFX.critAspd || 0 : 0) + (G.ponyRushT > G.time ? 0.15 : 0); // пони: «Вихрь гривы» и «Радужный рывок»
@@ -1023,6 +1025,7 @@ function updatePetUlt(dt, p, f) {
   else if (u === 'drum') { for (const e of G.enemies) if (!e.dead && dist(e.x, e.y, hero.x, hero.y) < 220) { dealDamage(e, ST.dmg, { small: true, noProc: true, col: '#ffd76a', src: 'petult' }); if (!e.boss) { const a = Math.atan2(e.y - hero.y, e.x - hero.x); e.kx += Math.cos(a) * 700; e.ky += Math.sin(a) * 700; } } P('ring', hero.x, hero.y, 0, 0, 0.5, 230, '255,215,110'); addShake(8); SFX.boom(); }
   else if (u === 'stars') { const ts = G.enemies.filter(e => !e.dead && dist(e.x, e.y, hero.x, hero.y) < 480); for (let i = 0; i < 10 && ts.length; i++) { const e = ts[i % ts.length]; setTimeout(() => { if (e.dead) return; addBolt(e.x + rand(-30, 30), e.y - 320, e.x, e.y - 20, '255,220,255', 3); dealDamage(e, ST.dmg * 0.8, { small: true, noProc: true, col: '#ffd0f0', src: 'petult', el: 'thunder' }); if (!e.dead) applyElem(e, 'thunder', ST.dmg * 0.8, 'petult'); }, i * 90); } }
   else if (u === 'liberate') { const ts = G.enemies.filter(e => !e.dead && !e.dummy && dist(e.x, e.y, hero.x, hero.y) < 420); for (let i = 0; i < 10 && ts.length; i++) { const e = ts[i % ts.length]; if (e.dead) continue; dealDamage(e, ST.dmg * 0.6, { small: true, noProc: true, noKb: true, col: '#ffd08a', src: 'petult' }); P('glow', e.x + rand(-12, 12), e.y - rand(20, 50), rand(-30, 30), -80, 0.7, 6, '255,210,150'); } } // «Освобождение»: духи разлетаются
+  else if (u === 'frenzy') { p.ultOn = 6; G.catFrenzyT = G.time + 6; P('ring', hero.x, hero.y - 28, 0, 0, 0.6, 90, '255,106,213'); burst(hero.x, hero.y - 30, 24, '255,216,74', 240, 0.6, 3, 'glow'); }
   else if (u === 'rush') { p.ultOn = 6; G.ponyRushT = G.time + 6; P('ring', hero.x, hero.y - 28, 0, 0, 0.6, 90, '255,190,240'); burst(hero.x, hero.y - 30, 24, '255,190,240', 240, 0.6, 3, 'glow'); }
   else if (u === 'rainbow') { heal(ST.maxHp * 0.3); cleanseAll('talisman'); burst(hero.x, hero.y - 30, 40, '255,200,255', 280, 0.9, 3, 'glow'); }
 }
@@ -1802,7 +1805,8 @@ function dealDamage(e, base, o = {}) {
   if (e.eva && !o.small && !o.noEva && Math.random() < Math.max(0, e.eva - ST.acc)) { spawnText(e.x + rand(-10, 10), e.y - (e.boss ? 105 : 55), 'Промах', '#9aa3c9', 12); return 0; }
   const isEl = (o.el && o.el !== 'dark') || o.src === 'react', elc = isEl && !o.kirin; // стихийный урон героини (тьма Они — по-старому); Кирин — своё правило
   const gc = !o.noCrit && !o.small && !o.noProc && G.shadeCrit > G.time; if (gc) G.shadeCrit = 0; // Тень в доспехе: после уклонения — гарантированный крит
-  if (!o.noCrit && (o.crit || gc || Math.random() < (elc ? ST.critChance - (ST.ru.spiritCrit || 0) : ST.critChance) + (o.critBonus || 0))) { crit = true; const lc = chochinLC(e, o.src) + ponyCD(o.src); if (PFX.critAspd && !String(o.src || '').startsWith('pet')) G.ponyHasteT = G.time + 2; dmg *= lc + (elc ? ST.critDmg - (ST.sharpCd || 0) + (ST.surgeCd || 0) : ST.critDmg + (isEl ? (ST.surgeCd || 0) : 0)); if (ST.ru.shatterX && !o.el && PHYS_SRC[o.src || 'katana'] && e.st && ((e.st.ice && e.st.ice.n > 0) || (e.st.frz && e.st.frz.t > 0))) { dmg *= (ST.critDmg + ST.ru.shatterX) / ST.critDmg; e.st.ice = null; if (e.st.frz) e.st.frz.t = 0; } /* Ледяной раскол */ if (ST.ru.dodgeBuff && !o.small && !o.noProc) G.dodgeBuffT = G.time + 2; }
+  const catK = catCrit(o.src);
+  if (!o.noCrit && (o.crit || gc || catK >= 1 || Math.random() < (elc ? ST.critChance - (ST.ru.spiritCrit || 0) : ST.critChance) + (o.critBonus || 0) + catK)) { crit = true; const lc = chochinLC(e, o.src) + ponyCD(o.src); if (PFX.critAfter && !String(o.src || '').startsWith('pet')) G.catPounceT = G.time + 3; if (PFX.critAspd && !String(o.src || '').startsWith('pet')) G.ponyHasteT = G.time + 2; dmg *= lc + (elc ? ST.critDmg - (ST.sharpCd || 0) + (ST.surgeCd || 0) : ST.critDmg + (isEl ? (ST.surgeCd || 0) : 0)); if (ST.ru.shatterX && !o.el && PHYS_SRC[o.src || 'katana'] && e.st && ((e.st.ice && e.st.ice.n > 0) || (e.st.frz && e.st.frz.t > 0))) { dmg *= (ST.critDmg + ST.ru.shatterX) / ST.critDmg; e.st.ice = null; if (e.st.frz) e.st.frz.t = 0; } /* Ледяной раскол */ if (ST.ru.dodgeBuff && !o.small && !o.noProc) G.dodgeBuffT = G.time + 2; }
   if (e.def) dmg *= 1 - e.def * (o.part && o.el ? 0.5 : 1) * (1 - ST.pen) * ((e.st && e.st.smoke && e.st.smoke.t > 0) ? 0.85 : 1) * (1 - runeCrack(e));
   if (ST.ru.crack && !(o.part && o.el) && !String(o.src || '').startsWith('pet')) runeCrackAdd(e); // Пробой: каждое попадание — стак «Раскола»
   if (o.el && e.elem === o.el) dmg *= 0.5; // враг своей стихии
@@ -7191,7 +7195,7 @@ function elemTick(e, dt) {
   if (f && f.t > 0) {
     f.t -= dt; f.tick -= dt;
     if (Math.random() < dt * (G.enemies.length > 15 ? 5 : 14)) P('fire', e.x + rand(-10, 10), e.y - rand(10, 45) * (e.boss ? 1.8 : 1), rand(-10, 10), rand(-60, -30), 0.5, 6, '255,140,50');
-    if (f.tick <= 1e-9) { f.tick += 0.5; let d = f.n * fireDpsNow(e) * 0.5, c = false; if (Math.random() < ST.critChance) { d *= ST.critDmg + chochinLC(e, 'fire') + ponyCD('fire'); c = true; } elemDmg(e, 'fire', d, 'fire', c); if (e.dead) return true; }
+    if (f.tick <= 1e-9) { f.tick += 0.5; let d = f.n * fireDpsNow(e) * 0.5, c = false; if (catCrit('fire') >= 1 || Math.random() < ST.critChance + catCrit('fire')) { d *= ST.critDmg + chochinLC(e, 'fire') + ponyCD('fire'); c = true; } elemDmg(e, 'fire', d, 'fire', c); if (e.dead) return true; }
     if (f.t <= 0) { f.n = 0; f.dps = 0; }
   }
   const p = s.poison;
