@@ -6470,7 +6470,7 @@ function wbUpdate(dt) {
   wbZoneTick(dt); if (!G.wb) return;
   if (g.thPending) { const i = g.thPending; g.thPending = 0; wbFreeze(i); }
   if (g.frzT > 0) { g.frzT -= dt; if (g.frzT <= 0) { g.frzT = 0; const e = g.boss; banner('Лёд растаял', e && wbRage(e) ? 'Тэнрай в ярости!' : 'Бой продолжается'); } }
-  wbRocksTick();
+  wbRocksTick(); wbThTick();
   if (wbModOn('noshield')) hero.shield = 0;
   g.saveT -= dt; if (g.saveT <= 0) { g.saveT = 5; wbSaveHp(); save(); }
 }
@@ -6549,7 +6549,42 @@ function wbSpawnBoss() {
 }
 function wbBossWake(e) { if (e.state !== 'sleep') return; e.state = 'move'; e.engaged = true; e.cd = 2.5; SFX.warn(); }
 function wbSaveHp() { const g = G.wb, e = g && g.boss; if (!e) return; const D = wbDay(); D.lost = clamp(e.maxHp - Math.max(0, e.hp), 0, e.maxHp); }
-function wbReward(kind, i) { }
+// ---------- Награды ----------
+Object.assign(WB, { FR_KILL: 5, POOL_COST: 70, TEARS_KILL: 4, ANC_P2: 0.3, REPEAT_BACK: 0.5 });
+const WB_POOL = { byakko: { icon: '🐯', name: 'Тигрёнок Бякко', desc: 'особый питомец Мирового босса', give: () => giveEgg('byakko') } }; // скины питомцев добавятся в пул отдельным этапом
+const wbPoolLeft = () => Object.keys(WB_POOL).filter(id => !S.wb.pool[id]);
+function wbReward(kind, i) {
+  const W = S.wb;
+  if (kind === 'zone') { W.tears++; setTimeout(() => toast('💧 <b>Слеза мастера</b> +1 — в кузнице: следующий переброс чары будет максимальным'), 900); }
+}
+function wbThTick() { // каждые 10% отнятого за день здоровья — мистический фрагмент (до 10)
+  const g = G.wb, e = g && g.boss; if (!e || e.dead || e.state === 'sleep') return;
+  const D = wbDay(), marks = clamp(Math.floor((1 - Math.max(0, e.hp) / e.maxHp) * 10 + 1e-9), 0, 10);
+  if (marks > D.th) { const n = marks - D.th; D.th = marks; S.wb.frM += n; spawnText(hero.x, hero.y - 110, `✧ Мистический фрагмент +${n} · ${S.wb.frM}/${WB.POOL_COST}`, '#c9b0ff', 15, true); SFX.up(); wbSaveHp(); save(); }
+}
+function wbBossKilled(e) {
+  const g = G.wb, D = wbDay(), W = S.wb; D.killed = true; D.lost = e.maxHp;
+  const th = 10 - D.th; D.th = 10; const anc = 1 + (Math.random() < WB.ANC_P2 ? 1 : 0);
+  W.frM += th + WB.FR_KILL; W.frA += anc; W.tears += WB.TEARS_KILL;
+  g.boss = null; G.telegraphs.length = 0; WORLD.obstacles = WORLD.obstacles.filter(o => o.kind !== 'wbrock');
+  addShake(16); G.hitStop = 0.14; flashScreen(0.12); SFX.boom(); burst(e.x, e.y - 60, 60, '90,208,255', 320, 0.9, 4, 'glow');
+  banner('ТЭНРАЙ ПОВЕРЖЕН', 'Мировой босс этой субботы побеждён!'); save();
+  setTimeout(() => vSayBox('Награды Мирового босса', `✧ Мистические фрагменты: +${th + WB.FR_KILL} (всего ${W.frM}/${WB.POOL_COST})<br>🜂 Древние фрагменты: +${anc} (всего ${W.frA}/10)<br>💧 Слёзы мастера: +${WB.TEARS_KILL} (всего ${W.tears})<br><small>Обмен фрагментов — во вкладке портала «Мировой босс», древние чары и слёзы — в кузнице</small>`, '⚔'), 1600);
+}
+function wbExchange() { // 70 мистических → случайная награда пула без повторов; пул собран — повтор возвращает часть
+  const W = S.wb; if (W.frM < WB.POOL_COST) return false;
+  const left = wbPoolLeft(); if (!left.length) return false; // пока пул из одной награды: собран — фрагменты копятся до новых наград
+  const id = pick(left); W.frM -= WB.POOL_COST; W.pool[id] = 1; WB_POOL[id].give(); save();
+  banner(`${WB_POOL[id].icon} ${WB_POOL[id].name}!`, WB_POOL[id].desc); SFX.up(); return true;
+}
+function wbArm(act) { const c = G.wbConfirm, now = performance.now(); if (c && c.act === act && now - c.t >= 300 && now - c.t <= 3000) { G.wbConfirm = null; return true; } if (!(c && c.act === act && now - c.t < 300)) { const rc = G.wbConfirm = { act, t: now }; setTimeout(() => { if (G.wbConfirm === rc) { G.wbConfirm = null; if (G.travelOpen) renderTravel(); } }, 3050); } renderTravel(); return false; }
+const wbArmed = act => { const c = G.wbConfirm; return c && c.act === act && performance.now() - c.t <= 3000; };
+function wbRewardsHtml() {
+  const W = S.wb, left = wbPoolLeft(), can = W.frM >= WB.POOL_COST && left.length;
+  return `<div class="ctitle" style="margin-top:8px">Награды</div><span class="tv-st">✧ Мистические фрагменты: <b style="color:#c9b0ff">${W.frM}/${WB.POOL_COST}</b> · 🜂 Древние: <b style="color:#ffd76a">${W.frA}/10</b> · 💧 Слёзы мастера: <b style="color:#8fe8ff">${W.tears}</b></span>
+    <small style="display:block;color:#9aa3c9">Пул наград: ${Object.keys(WB_POOL).map(id => `${WB_POOL[id].icon} ${WB_POOL[id].name}${W.pool[id] ? ' ✓' : ''}`).join(' · ')}${left.length ? '' : ' — собран; фрагменты копятся до новых наград (скины питомцев)'}</small>
+    <button class="primary" style="margin-top:6px" data-act="wbswap" ${can ? '' : 'disabled'}>${wbArmed('wbswap') ? '⚠ Точно? Нажми ещё раз' : `✧ Обменять ${WB.POOL_COST} фрагментов на награду`}</button>`;
+}
 // ---------- Фаза 2: умения босса, пороги, ярость ----------
 Object.assign(WB, { TH: [0.8, 0.6, 0.4, 0.2], FRZ: 3, SAFE_X: 860, PULL_R0: 90, PULL_R1: 470, BOLT_R: 230, FAR_R: 400, LOW_T: 5, LOW_R: 300, SH_T: 15, SH_MAX: 5, SH_V: 0.01, SH_DMG: 0.05, ROCK_T: 15 });
 const WB_ROT = ['pull', 'slam', 'pull', 'slam'], WB_ROT_RAGE = ['far', 'pull', 'lower', 'slam']; // в ярости (с 50%) к умениям добавляются 6.1 и 6.2
@@ -6655,7 +6690,7 @@ function drawWbFx(ctx, v, t) { // мягкое ледяное покрывало
     ctx.textAlign = 'center'; ctx.font = '800 22px "Segoe UI",sans-serif'; ctx.fillStyle = '#ffd76a'; ctx.fillText(`${Math.ceil(e.lowT)} · не бей — отбеги!`, e.x, e.y + WB.LOW_R * 0.62 + 30); }
 }
 function wbOnKill(e) { // мобы арены: немного золота, без ✧ и душ
-  if (e.wbBoss) return;
+  if (e.wbBoss) { wbBossKilled(e); return; }
   dropLoot('gold', e.x, e.y, Math.max(1, Math.round(e.gold)));
 }
 // ---------- Мир арены ----------
@@ -6788,18 +6823,20 @@ function drawWbHUD(ctx, sw, sh, t) {
 // ---------- Вкладка портала ----------
 function wbTabHtml() {
   const W = S.wb;
-  if (wbIn()) return `<div class="tvcard cur" style="grid-column:1/-1"><div class="tv-ic">⚔</div><b>Выход с арены</b><small>Отнятое здоровье босса и пройденные зоны сохраняются до конца субботы — можно вернуться через портал. Героиня окажется в безопасной зоне локации «${LOCS[W.fromLoc || 1].name}».</small><button class="primary" data-act="wbexit">Выйти с арены</button></div>`;
+  if (wbIn()) return `<div class="tvcard cur" style="grid-column:1/-1"><div class="tv-ic">⚔</div><b>Выход с арены</b><small>Отнятое здоровье босса и пройденные зоны сохраняются до конца субботы — можно вернуться через портал. Героиня окажется в безопасной зоне локации «${LOCS[W.fromLoc || 1].name}».</small><button class="primary" data-act="wbexit">Выйти с арены</button>${wbRewardsHtml()}</div>`;
   if (!wbUnlocked()) return `<div class="tvcard locked" style="grid-column:1/-1"><div class="tv-ic">⚔</div><b>Мировой босс</b><small>Каждую субботу на арене появляется огромный босс. Общая полоска здоровья на весь день, награды за пройденные пороги.</small><span class="tv-st">🔒 Откроется после открытия карты «${(LOCS[WB_UNLOCK_LOC] || LOCS[1]).name}»</span></div>`;
   const open = wbOpen(), n = wbNextSat();
   return `<div class="tvcard cur" style="grid-column:1/-1;border-color:#5ad0ff;box-shadow:0 0 26px -8px #5ad0ff"><div class="tv-ic">⚔</div><b>Мировой босс</b>
     <small>Каждую субботу (00:00–23:59 по Киеву). Полоска здоровья босса общая на весь день: выходы и поражения её не сбрасывают. Своё снаряжение; руны, звёзды и деревня действуют.</small>
     <span class="tv-st">${open ? 'Босс на арене — сегодня суббота' : `Следующий приход: через ${n} ${n === 1 ? 'день' : n < 5 ? 'дня' : 'дней'} (суббота)`}</span>
-    <button class="primary big" style="margin-top:10px" data-act="wbenter" ${open ? '' : 'disabled'}>⚔ На арену</button></div>`;
+    ${open && W.d && W.d.day === kyivDay() ? `<span class="tv-st">Сегодня: зон пройдено ${4 - wbZonesLeft()}/4 · отнято ${W.d.th * 10}%${W.d.killed ? ' · босс повержен ✓' : ''}</span>` : ''}
+    <button class="primary big" style="margin-top:10px" data-act="wbenter" ${open ? '' : 'disabled'}>⚔ На арену</button>${wbRewardsHtml()}</div>`;
 }
 function wbTravelClick(b) {
   const act = b.dataset.act;
   if (act === 'wbenter') { closeTravel(); wbEnter(); return true; }
   if (act === 'wbexit') { closeTravel(); wbExit(false); return true; }
+  if (act === 'wbswap') { if (wbArm('wbswap')) { wbExchange(); renderTravel(); } return true; }
   return false;
 }
 // =====================================================================
