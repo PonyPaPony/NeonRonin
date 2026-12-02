@@ -83,7 +83,7 @@ def test_mod_noregen_and_noshield(page):
     to_zone(page, 1)
     run(page, "update(0.016); hero.shield = 50; update(0.016);")
     assert js(page, "hero.shield") == 0
-    run(page, "G.wb.zi = -1;"); to_zone(page, 0)
+    run(page, "G.wb.zi = -1; hero.x = WB_ZONES[0].x; hero.y = WB_ZONES[0].y;")   # одним вызовом: иначе цикл игры снова войдёт в зону 1
     run(page, "update(0.016); wbClearMobs(); G.wb.spawnT = 99; ST.vamp = 0; G.god = false; hero.hp = ST.maxHp * 0.5; hero.lastHurt = 99; const h0 = hero.hp; update(0.016); update(1); window.__d = hero.hp - h0;")
     assert js(page, "window.__d") <= 0.001
 
