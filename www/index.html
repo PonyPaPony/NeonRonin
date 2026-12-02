@@ -817,8 +817,9 @@ const PET_SP = {
   imp:     { name: 'Бесёнок-они',           short: 'Бесёнок',  icon: '👹', col: '#ff4a3a', col2: '#ffb340', hatch: 400, role: 'Ярость Они или азарт боя',        home: 'только у класса Они', forms: ['Бесёнок', 'Огненный бес', 'Маленький владыка'] },
   pony:    { name: 'Радужный пони',         short: 'Пони',     icon: '🦄', col: '#ffd0f0', col2: '#b48cff', hatch: 300, role: 'стихии или крит. урон и скорость атаки', home: 'сверхредкое радужное яйцо', forms: ['Жеребёнок', 'Звёздный пони', 'Радужный единорог'], ultra: true },
   chochin: { name: 'Тётин, фонарик-призрак', short: 'Тётин', icon: '🏮', col: '#ffb45a', col2: '#ffe39a', hatch: 500, role: 'свет фонаря: бонусы рядом с Аки, фрагменты рун в Башне', home: 'освобождён у Тёмного онмёдзи (50-й этаж Башни)', forms: ['Фонарик', 'Фонарик с ленточками', 'Фонарь 灯'] },
+  byakko:  { name: 'Тигрёнок Бякко', short: 'Бякко', icon: '🐯', col: '#f4f6ff', col2: '#7fd8ff', hatch: 300, role: 'урон по Мировому боссу или сила удара везде', home: 'награда Мирового босса (70 мистических фрагментов)', forms: ['Тигрёнок', 'Белый тигр ветра', 'Небесный Бякко'] },
 };
-const PET_ORDER = ['cat', 'kitsune', 'tanuki', 'panda', 'imp', 'pony', 'chochin'];
+const PET_ORDER = ['cat', 'kitsune', 'tanuki', 'panda', 'imp', 'pony', 'chochin', 'byakko'];
 // ветки: на каждом уровне вариант A — «доход/удобство», B — «бой/защита»; ценность подобрана примерно равной
 const PET_TREE = {
   cat: [ // A — «Золото», B — «Криты» (шанс крита героини + лапка)
@@ -870,8 +871,15 @@ const PET_TREE = {
     [{ n: 'Дары стражей', d: 'Страж и босс Башни роняют +2 фрагмента', fx: { twBossFrag: 2 } }, { n: 'Ясный свет', d: 'По врагам в свете фонаря +25% крит. урона', fx: { lightCritDmg: 0.25 } }],
     [{ n: 'Долгая ночь', d: 'Заход в Башню длится на 2,5 минуты дольше', fx: { twTime: 150 } }, { n: 'Духи-хранители', d: 'В свете фонаря раз в 8 с духи дают щит 5% HP', fx: { spiritShield: 0.05 } }],
     [{ n: 'Освобождение', d: 'Раз в 45 с спасённые духи разлетаются и бьют врагов вокруг: 10 × 60% урона', fx: { ult: 'liberate' } }, { n: 'Счётчик душ', d: 'За каждые 25 убийств — освобождённая душа: +1% урона по боссам в свете (до 30 + уровень Башни, но не больше 60); сбрасывается при смерти и смене локации', fx: { ult: 'souls' } }]],
+  byakko: [ // ветка A — «Гроза Тэнрая» (только на арене Мирового босса), B — «Белый ветер» (везде); бонусы к урону — только героини
+    [{ n: 'Тигриный взгляд', d: 'Урон героини по Мировому боссу +4%', fx: { wbDmg: 0.04 } }, { n: 'Тигриная сила', d: 'Урон героини +3%', fx: { tigerDmg: 0.03 } }],
+    [{ n: 'Лёгкие лапы', d: 'Зоны арены Мирового босса проходятся на 15% быстрее', fx: { zoneSpd: 0.15 } }, { n: 'Коготки ветра', d: 'Раз в 6 с бьёт врага: 60% твоего урона', fx: { atkDmg: 0.6, atkN: 1 } }],
+    [{ n: 'Охотник на великанов', d: 'Урон героини по Мировому боссу +6%', fx: { wbDmg: 0.06 } }, { n: 'Сильные лапы', d: 'Урон героини +4%', fx: { tigerDmg: 0.04 } }],
+    [{ n: 'Полосатая шкура', d: 'Урон от Мирового босса −15%', fx: { wbRes: 0.15 } }, { n: 'Тигриная хватка', d: 'Урон героини по стражам и боссам +8%', fx: { tigerBoss: 0.08 } }],
+    [{ n: 'Белая гроза', d: 'Урон героини по Мировому боссу +10%', fx: { wbDmg: 0.1 } }, { n: 'Вихрь полос', d: 'Урон героини +6%, коготки бьют 3 цели', fx: { tigerDmg: 0.06, atkN: 2 } }],
+    [{ n: 'Рёв Бякко', d: 'Раз в 45 с на арене: 6 с урон героини по Мировому боссу +35%', fx: { ult: 'roar' } }, { n: 'Тигриный прыжок', d: 'Раз в 45 с: 8 с урон героини +20%', fx: { ult: 'pounce' } }]]
 };
-const PET_ULT_CD = { unstop: 60, sack: 45, foxpath: 60, frenzy: 60, rush: 45, liberate: 45, souls: 0, goldrush: 60, ninelives: 120, firestorm: 45, cauldron: 90, grove: 60, stance: 50, hellfire: 0, stars: 60 };
+const PET_ULT_CD = { roar: 45, pounce: 45, unstop: 60, sack: 45, foxpath: 60, frenzy: 60, rush: 45, liberate: 45, souls: 0, goldrush: 60, ninelives: 120, firestorm: 45, cauldron: 90, grove: 60, stance: 50, hellfire: 0, stars: 60 };
 
 // ---------- Состояние ----------
 const PET_TREE_V = { pony: 2, cat: 2, kitsune: 2, tanuki: 2, panda: 2, imp: 2 }; // версия дерева навыков: выросла — у старых сейвов бесплатный сброс выбора (уровни сохраняются)
@@ -1001,6 +1009,7 @@ function chochinMove(p, dt, sp) { // Тётин: фонарь у плеча Ак
 const chochinSoulCap = () => 30 + Math.min(30, towerMaxLvl()); // потолок счётчика душ
 function chochinKill() { if (!(PFX.ult === 'souls' && G.pet && G.pet.sp === 'chochin')) return; G.chKills = (G.chKills || 0) + 1; if (G.chKills >= 25) { G.chKills = 0; if ((G.chSouls || 0) < chochinSoulCap()) { G.chSouls = (G.chSouls || 0) + 1; if (G.pet) P('glow', G.pet.x, G.pet.y - 30, 0, -50, 0.8, 5, '255,220,160'); } } }
 const chochinMul = (e, src) => { const F = PFX, p = G.pet; if (!F || !p || p.sp !== 'chochin' || String(src || '').startsWith('pet')) return 1; let k = 1; if (F.eliteMark && e.elite) k *= 1 + F.eliteMark; const dx = e.x - p.x, dy = e.y - p.y; if (hero.dead || dx * dx + dy * dy > CHOCHIN_R * CHOCHIN_R) return k; if (F.lightDmg) k *= 1 + F.lightDmg; if (e.boss && F.ult === 'souls' && G.chSouls) k *= 1 + 0.01 * G.chSouls; return k; }; // бонусы Тётина к урону
+const byakkoMul = (e, src) => { const F = PFX; if (!F || !(F.tigerDmg || F.tigerBoss || F.wbDmg || F.ult === 'roar' || F.ult === 'pounce') || String(src || '').startsWith('pet')) return 1; let k = 1 + (F.tigerDmg || 0) + ((e.boss || e.mini) ? (F.tigerBoss || 0) : 0) + ((G.pounceT || 0) > G.time ? 0.2 : 0); if (e.wbBoss && wbIn()) k += (F.wbDmg || 0) + ((G.roarT || 0) > G.time ? 0.35 : 0); return k; }; // Бякко: только урон героини
 const chochinLight = () => (G.pet && G.pet.sp === 'chochin' && !hero.dead) ? { x: G.pet.x, y: G.pet.y, r: CHOCHIN_R } : null; // свет фонаря Тётина
 const inLight = (x, y) => { const L = chochinLight(); return !!L && dist(x, y, L.x, L.y) <= L.r; };
 const SPD_OVER_K = 0.5; // каждый 1% скорости атаки сверх предела отката (0,16 с) — +0,5% урона героини
@@ -1027,6 +1036,7 @@ function updatePetUlt(dt, p, f) {
   }
   if (u === 'hellfire') { if (G.oniSuperT > 0) { p.tickT -= dt; if (p.tickT <= 0) { p.tickT = 0.5; petHitArea(p.x, p.y, 180, 0.6, '#ff7a3a'); burst(p.x, p.y - 16, 10, '255,90,50', 220, 0.4, 4, 'glow'); } } return; }
   if (u === 'ninelives' || u === 'souls') { p.ultT = Math.max(0, p.ultT - dt); return; }
+  if (u === 'roar' && !(wbIn() && G.wb && G.wb.boss && G.wb.boss.state !== 'sleep')) { p.ultT = Math.max(1, p.ultT); return; } // «Рёв Бякко» — только в бою с Мировым боссом
   p.ultT -= dt; if (p.ultT > 0) return;
   const inFight = G.enemies.some(e => !e.dead && dist(e.x, e.y, hero.x, hero.y) < 500);
   if (!inFight && u !== 'cauldron') { p.ultT = 1; return; }
@@ -1043,6 +1053,8 @@ function updatePetUlt(dt, p, f) {
   else if (u === 'sack') { p.ultOn = 8; G.sackT = G.time + 8; P('ring', hero.x, hero.y - 28, 0, 0, 0.6, 90, '255,215,106'); }
   else if (u === 'foxpath') { p.ultOn = 10; G.xpRushT = G.time + 10; P('ring', hero.x, hero.y - 28, 0, 0, 0.6, 90, '255,215,106'); }
   else if (u === 'frenzy') { p.ultOn = 6; G.catFrenzyT = G.time + 6; P('ring', hero.x, hero.y - 28, 0, 0, 0.6, 90, '255,106,213'); burst(hero.x, hero.y - 30, 24, '255,216,74', 240, 0.6, 3, 'glow'); }
+  else if (u === 'roar') { p.ultOn = 6; G.roarT = G.time + 6; P('ring', p.x, p.y - 16, 0, 0, 0.7, 140, '127,216,255'); burst(p.x, p.y - 20, 20, '200,240,255', 220, 0.6, 3, 'glow'); addShake(4); }
+  else if (u === 'pounce') { p.ultOn = 8; G.pounceT = G.time + 8; P('ring', hero.x, hero.y - 28, 0, 0, 0.6, 90, '127,216,255'); burst(hero.x, hero.y - 30, 20, '200,240,255', 220, 0.6, 3, 'glow'); }
   else if (u === 'rush') { p.ultOn = 6; G.ponyRushT = G.time + 6; P('ring', hero.x, hero.y - 28, 0, 0, 0.6, 90, '255,190,240'); burst(hero.x, hero.y - 30, 24, '255,190,240', 240, 0.6, 3, 'glow'); }
 }
 // «Девять жизней» кота: вызывается перед смертью
@@ -1160,6 +1172,27 @@ function drawPetBody(ctx, sp, form, t, st) {
     petEyes(ctx, 1, -16.5, 1.9, hap, slp, bl, '#ffd76a'); petEyes(ctx, 6, -16.5, 1.9, hap, slp, bl, '#ffd76a');
     ctx.fillStyle = '#1a0a0c'; ctx.beginPath(); ctx.arc(3.6, -12.6, 1.4, 0, Math.PI); ctx.fill(); ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.moveTo(2.8, -12.6); ctx.lineTo(3.2, -11.6); ctx.lineTo(3.6, -12.6); ctx.fill();
     if (form >= 1) { ctx.fillStyle = '#ffd76a'; ctx.fillRect(-3, -6.5, 1.6, 2); ctx.fillRect(5, -6.5, 1.6, 2); }
+  } else if (sp === 'byakko') { // тигрёнок Бякко: белый пушистик с мягкими синими полосками, знак «王» на лбу, голубые глаза
+    const st2 = '#3a4a6a';
+    if (form >= 2) { aura(c2, 28); ctx.save(); ctx.globalCompositeOperation = 'lighter'; for (const cx of [-5, 5]) { const g = ctx.createRadialGradient(cx, 0, 0, cx, 0, 6); g.addColorStop(0, 'rgba(160,220,255,0.45)'); g.addColorStop(1, 'rgba(160,220,255,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(cx, 0, 6, 2.6, 0, 0, TAU); ctx.fill(); } ctx.restore(); }
+    ctx.strokeStyle = c; ctx.lineWidth = 2.8; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(-7, -8); ctx.quadraticCurveTo(-14, -9 + sw * 8, -13, -17); ctx.stroke();
+    ctx.strokeStyle = st2; ctx.lineWidth = 0.9; ctx.beginPath(); ctx.moveTo(-12.2, -10.6); ctx.lineTo(-10.4, -10); ctx.moveTo(-14, -13.6); ctx.lineTo(-12.2, -13.6); ctx.stroke();
+    ctx.fillStyle = st2; ctx.beginPath(); ctx.arc(-13, -17.2, 1.5, 0, TAU); ctx.fill();
+    legs(c, -5, 5);
+    ctx.fillStyle = c; ctx.beginPath(); ctx.ellipse(0, -8, 8.4, 6.6, 0, 0, TAU); ctx.fill();
+    ctx.fillStyle = '#dde5f5'; ctx.beginPath(); ctx.ellipse(1, -5, 5.5, 2.6, 0, 0, TAU); ctx.fill();
+    ctx.strokeStyle = st2; ctx.lineWidth = 1.1; for (const sx of [-5, -2, 1]) { ctx.beginPath(); ctx.moveTo(sx, -14.2); ctx.quadraticCurveTo(sx - 1.2, -12, sx + 0.3, -9.6); ctx.stroke(); }
+    if (form >= 1) { ctx.strokeStyle = c2; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.arc(4.5, -12.5, 5.2, 0.35, Math.PI - 0.35); ctx.stroke(); ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(1, -9.4); ctx.quadraticCurveTo(-3, -9 + sw * 6, -6, -11 + sw * 4); ctx.stroke(); }
+    ctx.fillStyle = c; ctx.beginPath(); ctx.arc(4.5, -17, 7.4, 0, TAU); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(-2.6, -16); ctx.lineTo(-4.2, -13.8); ctx.lineTo(-1.6, -14.2); ctx.closePath(); ctx.moveTo(11.6, -16); ctx.lineTo(13.2, -13.8); ctx.lineTo(10.6, -14.2); ctx.closePath(); ctx.fill(); // пушистые щёчки
+    for (const ex of [-0.5, 9.5]) { ctx.fillStyle = c; ctx.beginPath(); ctx.arc(ex, -23, 2.7, 0, TAU); ctx.fill(); ctx.fillStyle = '#ffb6c8'; ctx.beginPath(); ctx.arc(ex, -23, 1.4, 0, TAU); ctx.fill(); }
+    ctx.strokeStyle = st2; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.moveTo(3, -22.6); ctx.lineTo(6, -22.6); ctx.moveTo(3.3, -21.2); ctx.lineTo(5.7, -21.2); ctx.moveTo(2.8, -19.8); ctx.lineTo(6.2, -19.8); ctx.moveTo(4.5, -22.6); ctx.lineTo(4.5, -19.8); // «王» на лбу
+    ctx.moveTo(-2.2, -17.8); ctx.lineTo(-0.4, -17.4); ctx.moveTo(-2, -16.2); ctx.lineTo(-0.4, -16.2); ctx.moveTo(11.2, -17.8); ctx.lineTo(9.4, -17.4); ctx.moveTo(11, -16.2); ctx.lineTo(9.4, -16.2); ctx.stroke();
+    petEyes(ctx, 2.3, -17.2, 1.6, hap, slp, bl, '#2a6fd0'); petEyes(ctx, 7.4, -17.2, 1.6, hap, slp, bl, '#2a6fd0');
+    ctx.fillStyle = '#ff9ab4'; ctx.beginPath(); ctx.moveTo(3.9, -14.8); ctx.lineTo(5.1, -14.8); ctx.lineTo(4.5, -14); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = st2; ctx.lineWidth = 0.5; ctx.beginPath(); ctx.moveTo(4.5, -14); ctx.quadraticCurveTo(3.7, -13, 3, -13.6); ctx.moveTo(4.5, -14); ctx.quadraticCurveTo(5.3, -13, 6, -13.6); ctx.stroke();
+    petBlush(ctx, 0.8, -14.6); petBlush(ctx, 8.4, -14.6);
+    if (form >= 2) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.strokeStyle = hexA(c2, 0.45 + 0.15 * Math.sin(t * 2)); ctx.lineWidth = 0.9; for (const sx of [-5, -2, 1]) { ctx.beginPath(); ctx.moveTo(sx, -14.2); ctx.quadraticCurveTo(sx - 1.2, -12, sx + 0.3, -9.6); ctx.stroke(); } ctx.restore(); }
   } else if (sp === 'chochin') { // бумажный фонарик-призрак: один глаз, язычок, тёплое свечение
     aura(c, 22 + form * 4);
     if (form >= 1) { ctx.strokeStyle = '#ff7a8a'; ctx.lineWidth = 1.6; ctx.lineCap = 'round'; for (const k of [-1, 1]) { ctx.beginPath(); ctx.moveTo(k * 3, -2); ctx.quadraticCurveTo(k * 5 + sw * 8, 4, k * 3 + sw * 10, 9); ctx.stroke(); } }
@@ -1223,7 +1256,7 @@ function giveEgg(sp, quiet) {
   P0.eggs.push({ sp, k: 0 }); if (!quiet) { banner(`🥚 Яйцо: ${PET_SP[sp].name}`, `Вылупится через ${PET_SP[sp].hatch} убийств${freeSlots() > 0 || SPECIAL_PETS[sp] ? '' : ' · нужен свободный слот в Питомнике'}`); SFX.up(); }
   tryHatch();
 }
-const SPECIAL_PETS = { chochin: '🏮 Освободи духа на 50-м этаже Башни' }; // питомцы-награды: своё место, обычный слот не занимают
+const SPECIAL_PETS = { chochin: '🏮 Освободи духа на 50-м этаже Башни', byakko: '⚔ Награда Мирового босса: 70 мистических фрагментов' }; // питомцы-награды: своё место, обычный слот не занимают
 const regularOwned = () => Object.keys(S.pets.owned).filter(k => !SPECIAL_PETS[k]);
 const freeSlots = () => S.pets.slots - regularOwned().length;
 function tryHatch() {
@@ -1828,7 +1861,7 @@ function dealDamage(e, base, o = {}) {
   if (ST.ru.crack && !(o.part && o.el) && !String(o.src || '').startsWith('pet')) runeCrackAdd(e); // Пробой: каждое попадание — стак «Раскола»
   if (o.el && e.elem === o.el) dmg *= 0.5; // враг своей стихии
   if (isEl) dmg *= elMul(e); // метки реакций и «Всплеск»
-  dmg *= physMul(o) * chochinMul(e, o.src) * spdOverDyn(o.src) * furyMul(o.src) * ancMul(e, o.src); if (!String(o.src || '').startsWith('pet')) G.heroHitT = G.time;
+  dmg *= physMul(o) * chochinMul(e, o.src) * spdOverDyn(o.src) * furyMul(o.src) * ancMul(e, o.src) * byakkoMul(e, o.src); if (!String(o.src || '').startsWith('pet')) G.heroHitT = G.time;
   if (G.physMod !== undefined && G.physMod !== 1 && !o.el && PHYS_SRC[o.src || 'katana']) dmg *= G.physMod; // отладка: модификатор карты «физический урон ×k»
   if (mountainWeak()) dmg *= 0.6;
   if (!o.small && !o.noProc) gainOniEnergy(crit ? 1.5 : 1);
@@ -1920,6 +1953,7 @@ function damageHero(amount, src, elem) {
   if (mountainWeak()) amount *= 1.4;
   if (G.petStance > 0 || (G.friendT || 0) > G.time) amount *= 0.4;
   if (ST.petRed) amount *= 1 - ST.petRed; // панда «Плотный мех»
+  if (PFX.wbRes && src && src.wbBoss) amount *= 1 - PFX.wbRes; // Бякко «Полосатая шкура»
   amount *= ST.frail || 1;
   if (elem && ST.res && ST.res[elem]) amount *= 1 - ST.res[elem];
   const shellOn = (G.shellN | 0) >= 5 && ST.shellRefl > 0; if (G.shellN > 0 && ST.shellR > 0) amount *= 1 - ST.shellR * G.shellN; // Панцирь
@@ -6517,7 +6551,7 @@ function wbZoneTick(dt) {
   const g = G.wb, D = wbDay(); if (D.killed) return;
   if (g.zi >= 0) {
     if (hero.dead || !wbInZone(g.zi)) { g.outT += dt; if (g.outT >= WB.OUT_T) wbZoneLeave(g.zi, hero.dead ? 'Аки пала' : 'Ты слишком долго была вне зоны'); return; }
-    g.outT = 0; D.zt[g.zi] += dt;
+    g.outT = 0; D.zt[g.zi] += dt * (1 + (PFX.zoneSpd || 0)); // Бякко «Лёгкие лапы»
     if (D.zt[g.zi] >= wbZoneNeed()) wbZoneComplete(g.zi);
     return;
   }
@@ -7628,7 +7662,7 @@ function elemDmg(e, el, amount, src, crit) {
   if (!e || e.dead || !(amount > 0) || e.lantern || e.captive) return 0;
   const sm = (e.st && e.st.smoke && e.st.smoke.t > 0) ? 0.85 : 1;
   if (ST.ru.crack && !String(src || '').startsWith('pet')) runeCrackAdd(e);
-  const d = amount * elMul(e) * (e.elem === el ? 0.5 : 1) * (1 - (e.def || 0) * (1 - ST.pen) * 0.5 * sm * (1 - runeCrack(e))) * (mountainWeak() ? 0.6 : 1) * (auraWeak(e) ? 0.45 : 1) * (e.tArm || 1) * chochinMul(e, src) * spdOverDyn(src) * furyMul(src) * ancMul(e, src); // свет Тётина — и на стихии; своя стихия — вдвое меньше; защита наполовину; Горное давление, Аура Тэнгу и броня башни — как у обычного урона
+  const d = amount * elMul(e) * (e.elem === el ? 0.5 : 1) * (1 - (e.def || 0) * (1 - ST.pen) * 0.5 * sm * (1 - runeCrack(e))) * (mountainWeak() ? 0.6 : 1) * (auraWeak(e) ? 0.45 : 1) * (e.tArm || 1) * chochinMul(e, src) * spdOverDyn(src) * furyMul(src) * ancMul(e, src) * byakkoMul(e, src); // свет Тётина — и на стихии; своя стихия — вдвое меньше; защита наполовину; Горное давление, Аура Тэнгу и броня башни — как у обычного урона
   const d2 = e.onmyo ? onmyoDmg(e, d) : e.wbBoss ? wbBossDmg(e, d) : d; dpsHit(e, src || el, d2, crit); e.hp -= d2;
   if (d2 > 0 && dmgNumOn() && (G.texts.length < 50 || crit || e.boss)) spawnText(e.x + rand(-10, 10), e.y - (e.boss ? 90 : 48), fmt(d2), ELEM[el] ? ELEM[el].col : '#fff', crit ? 13 : 11); // при толпе цифры урона стихий не засоряют экран
   if (e.hp <= 0) killEnemy(e);
