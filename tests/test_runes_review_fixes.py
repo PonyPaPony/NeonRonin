@@ -33,7 +33,7 @@ def test_shade_crit_not_spent_by_pet(page):                  # M1
 
 
 def test_bond_scales_item_mul(page):                         # M2
-    run(page, BASE + "S.pets.owned.tanuki = {lvl: 45, xp: 0, picks: [0, 0, 0, 0, 1, null], x2: [null, null, null, null, 0]}; S.pets.active = 'tanuki'; fixPets();" + f"S.ring.lvl = 1; S.runes.j[0] = {R % ('bond', 0)}; refreshPetFx();")
+    run(page, BASE + "S.pets.owned.tanuki = {lvl: 45, xp: 0, picks: [0, 0, 0, 0, 0, null], x2: [null, null, null, null, 1]}; S.pets.active = 'tanuki'; fixPets();" + f"S.ring.lvl = 1; S.runes.j[0] = {R % ('bond', 0)}; refreshPetFx();")
     assert abs(js(page, "PFX.itemMul") - 0.4) < 1e-9
 
 
