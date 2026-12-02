@@ -4056,8 +4056,8 @@ function render(realDt) {
   drawRecall(ctx, t);
   if (G.petShots && G.petShots.length) drawPetShots(ctx);
   drawProjectiles(ctx);
-  drawParticles(ctx);
-  drawTexts(ctx);
+  const fp0 = G.fz ? performance.now() : 0; drawParticles(ctx); const fp1 = G.fz ? performance.now() : 0;
+  drawTexts(ctx); if (G.fz) { G.fzP = fp1 - fp0; G.fzT = performance.now() - fp1; }
   // экранное пространство
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   if (WORLD.theme === 'mountain') drawSnowOverlay(ctx, sw, sh, realDt, t);
@@ -7512,7 +7512,7 @@ function runeAction(act, item, slot, btn) {
 }
 const RUNE_ACTS = { rsel: 1, rbag: 1, rforge: 1, rins: 1, rext: 1, rrr: 1, rrp: 1, rup: 1, rscr: 1 };
 // ---------- Панель отладки (консоль 2.0): «божественные» команды и кнопки ----------
-const CMD_ALIAS = [['клинок бога', 'god_weapon'], ['доспех бога', 'god_armor'], ['бижутерия бога', 'god_jewel'], ['душа бога', 'god_soul'], ['древо бога', 'god_tree'], ['процветание', 'prosper'], ['мидас', 'midas'], ['открыть всё', 'open_all'], ['открыть все', 'open_all'], ['руны', 'runes'], ['звёзды', 'stars'], ['звезды', 'stars'], ['богатство', 'rich'], ['замер', 'zamer']];
+const CMD_ALIAS = [['клинок бога', 'god_weapon'], ['доспех бога', 'god_armor'], ['бижутерия бога', 'god_jewel'], ['душа бога', 'god_soul'], ['древо бога', 'god_tree'], ['процветание', 'prosper'], ['мидас', 'midas'], ['открыть всё', 'open_all'], ['открыть все', 'open_all'], ['руны', 'runes'], ['звёзды', 'stars'], ['звезды', 'stars'], ['богатство', 'rich'], ['замер', 'zamer'], ['замер fps', 'fps'], ['толпа', 'crowd']];
 function cmdAlias(line) { const l = line.toLowerCase(); for (const [a, c] of CMD_ALIAS) if (l === a || l.startsWith(a + ' ')) return c + line.slice(a.length); return line; }
 function godEnch(it) { for (const e of it.ench) if (e && ENCH[e.id]) { const D = ENCH[e.id]; e.t = 5; e.v = round1(D.vals[4] * 1.15 * 1.27); if (D.vals2) e.v2 = round1(D.vals2[4] * 1.15 * 1.27); } } // тир V, лучший бросок, горн 10
 function godItem(k) { S[k].rank = MAX_RANK; S[k].lvl = CFG.MAX_LVL; fixSlots(); godEnch(S[k]); refreshStats(); }
@@ -7533,6 +7533,7 @@ function renderConsolePanel() {
   const rows = [
     ['ГЕРОИНЯ', B(G.zm ? '📊 Замер идёт…' : '📊 Замер билда', 'замер', G.zm ? 'on' : '') + B('⚔ Клинок Бога', 'клинок бога') + B('◈ Доспех Бога', 'доспех бога') + B('💍 Бижутерия Бога', 'бижутерия бога') + B('✦ Душа Бога', 'душа бога') + B('★ Звёзды +10', 'звёзды 10') + B('🌳 Древо Бога', 'древо бога') + B(`♥ Бессмертие ${G.god ? '✓' : '✗'}`, 'god', G.god ? 'on' : '')],
     ['ОНИ', B('👹 Маска Они (пробудить)', 'oni') + B('⚡ Энергия Они 100', 'energy')],
+    ['ЗАМЕР FPS', B(G.fz ? '⏱ Замер FPS идёт…' : '⏱ Замер FPS 30 с', 'fps', G.fz ? 'on' : '') + B('⏱ 60 с', 'fps 60') + B('👥 Толпа 40', 'crowd 40') + B('👥 Толпа 100', 'crowd 100') + ` Цифры урона: ${dmgNumOn() ? 'вкл' : 'выкл'} (Меню → Графика)`],
     ['МИР', B('🗺 Открыть все карты', 'открыть всё') + ' Район: ' + [0, 1, 2, 3, 4].map(z => B(z ? String(z) : 'база', 'tp ' + z)).join('') + B('☠ Убить всех', 'killall') + B('🏯 Процветание', 'процветание') + ' Скорость: ' + [1, 2, 4].map(s => B('×' + s, 'speed ' + s, G.speed === s ? 'on' : '')).join('') + B('👑 Боссы', 'boss')],
     ['БАШНЯ', B('+2 заряда', 'tower') + ' Этаж: ' + [10, 50, 90].map(f => B(String(f), 'twfloor ' + f)).join('') + ' Уровень: ' + [8, 15, 25].map(l => B(String(l), 'twlvl ' + l)).join('')],
     ['ЭКОНОМИКА', B(`🪙 Мидас ${SET.midas ? '✓' : '✗'}`, 'мидас', SET.midas ? 'on' : '') + B('¥ ◆ ✧ 💧 ✦ +много', 'богатство')],
@@ -7572,6 +7573,37 @@ function zamerBuild() {
     `Руны: катана [${ru('w').join(' · ')}] · доспех [${ru('a').join(' · ')}] · бижутерия [${ru('j').join(' · ')}]`,
     `Душа ${soulTotal()}/${SOUL_TOTAL}${starsTotal() ? ' + ★' + starsTotal() : ''} · Древо ${TREE.reduce((a, n) => a + ((S.tree && S.tree[n.id]) || 0), 0)} ур. · ${S.oni ? 'Они' : 'Ронин'} · питомец: ${pid ? PET_SP[pid].name + ' ур. ' + (p ? p.lvl : '?') : 'нет'}`];
   return { build, st, txt };
+}
+// ---------- Замер FPS (отладка, по образцу «Замера билда»): средний FPS, 1% худших, тяжёлые кадры и что было на экране ----------
+function fpsStart(dur) { G.fz = { dur: clamp(dur || 30, 3, 300), t0: performance.now(), fr: [], at: new Date(), loc: S.loc }; toast(`⏱ Замер FPS: ${G.fz.dur} с — играй как обычно`); if (G.consoleOpen && typeof renderConsolePanel === 'function') renderConsolePanel(); }
+function fpsFrame(dtMs, upd, rend) { // кадр: [время, кадр мс, логика, отрисовка, частицы, надписи, враги, частицы шт., надписи шт., телеграфы, лут, графика]
+  const z = G.fz; if (!z) return; const t = performance.now() - z.t0;
+  z.fr.push([t, dtMs, upd, rend, G.fzP || 0, G.fzT || 0, G.enemies.length, G.particles.length, G.texts.length, G.telegraphs.length, G.loot.length, GFX.level]);
+  if (t >= z.dur * 1000) fpsFinish();
+}
+function fpsResult(z) {
+  const F = z.fr.slice(1), n = F.length || 1, sum = (i, L = F) => L.reduce((a, f) => a + f[i], 0), avg = (i, L = F) => sum(i, L) / (L.length || 1), mx = i => F.reduce((a, f) => Math.max(a, f[i]), 0);
+  const len = F.length ? F[F.length - 1][0] - F[0][0] + F[0][1] : 0, byDt = F.slice().sort((a, b) => b[1] - a[1]), w1 = byDt.slice(0, Math.max(1, Math.ceil(n / 100)));
+  const split = (i, lim) => { const A = F.filter(f => f[i] > lim), B2 = F.filter(f => f[i] <= lim); return { lim, hi: A.length, hiMs: avg(1, A), lo: B2.length, loMs: avg(1, B2) }; };
+  return { n, len: len / 1000, fps: n / Math.max(0.001, len / 1000), low1: 1000 / avg(1, w1), min: 1000 / (byDt[0] ? byDt[0][1] : 1), ms: { frame: avg(1), upd: avg(2), rend: avg(3), part: avg(4), text: avg(5), other: Math.max(0, avg(1) - avg(2) - avg(3)) },
+    cnt: { en: [avg(6), mx(6)], pa: [avg(7), mx(7)], tx: [avg(8), mx(8)], tel: [avg(9), mx(9)], loot: [avg(10), mx(10)] }, worst: byDt.slice(0, 5), byText: split(8, 50), byEn: split(6, 30), byPart: split(7, 300), gfx: [...new Set(F.map(f => f[11]))] };
+}
+function fpsFinish(abort) {
+  const z = G.fz; if (!z) return; G.fz = null; if (z.fr.length < 10) { toast('⏱ Замер FPS отменён: слишком мало кадров'); return; }
+  const R = fpsResult(z), r1 = v => Math.round(v * 10) / 10, at = z.at, pad = v => String(v).padStart(2, '0'), stamp = `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}-${pad(at.getHours())}${pad(at.getMinutes())}`;
+  const sp = (s, name) => `${name} > ${s.lim}: ${s.hi} кадров, ср. ${r1(s.hiMs)} мс · ≤ ${s.lim}: ${s.lo} кадров, ср. ${r1(s.loMs)} мс`;
+  const body = [
+    `Замер FPS · ${pad(at.getDate())}.${pad(at.getMonth() + 1)} ${pad(at.getHours())}:${pad(at.getMinutes())} · ${LOCS[z.loc] ? LOCS[z.loc].name : '?'} · ${r1(R.len)} с · ${R.n} кадров${abort ? ' · прерван: ' + abort : ''}`,
+    `FPS: средний ${r1(R.fps)} · 1% худших ${r1(R.low1)} · минимум ${r1(R.min)}`,
+    `Кадр в среднем ${r1(R.ms.frame)} мс: логика ${r1(R.ms.upd)} · отрисовка ${r1(R.ms.rend)} (из них частицы ${r1(R.ms.part)}, цифры и надписи ${r1(R.ms.text)}) · прочее/браузер ${r1(R.ms.other)} (растеризация пикселей и композитинг — если «прочее» большое, нагрузка в отрисовке пикселей: размытия, свечения, большие заливки, текст)`,
+    `На экране (среднее / максимум): враги ${r1(R.cnt.en[0])}/${R.cnt.en[1]} · частицы ${r1(R.cnt.pa[0])}/${R.cnt.pa[1]} · надписи ${r1(R.cnt.tx[0])}/${R.cnt.tx[1]} · телеграфы ${r1(R.cnt.tel[0])}/${R.cnt.tel[1]} · лут ${r1(R.cnt.loot[0])}/${R.cnt.loot[1]}`,
+    'Сравнение кадров: ' + sp(R.byText, 'надписей') + ' | ' + sp(R.byEn, 'врагов') + ' | ' + sp(R.byPart, 'частиц'),
+    'Самые тяжёлые кадры: ' + R.worst.map(f => `${r1(f[0] / 1000)} с — ${r1(f[1])} мс (логика ${r1(f[2])}, отрисовка ${r1(f[3])}; врагов ${f[6]}, частиц ${f[7]}, надписей ${f[8]})`).join(' · '),
+    `Графика: ${R.gfx.map(g => GFX_NAMES[g]).join(' → ')} (режим ${GFX.mode}) · цифры урона ${dmgNumOn() ? 'вкл' : 'выкл'} · экран ${innerWidth}×${innerHeight} ×${devicePixelRatio} · ядер ${navigator.hardwareConcurrency || '?'}`,
+    '', '---JSON---', JSON.stringify({ v: 1, at: at.toISOString(), loc: z.loc, abort: abort || null, res: R, dmgNum: dmgNumOn(), gfxMode: GFX.mode, screen: [innerWidth, innerHeight, devicePixelRatio], ua: navigator.userAgent }),
+  ].join('\n');
+  G.fzLast = body; try { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([body], { type: 'text/plain;charset=utf-8' })); a.download = `neonronin-fps-${stamp}.txt`; document.body.appendChild(a); a.click(); a.remove(); } catch (e) { }
+  toast(`⏱ Замер FPS готов: средний ${r1(R.fps)}, 1% худших ${r1(R.low1)} — файл сохранён`); clog(body.split('\n').slice(0, 4).join('\n'), 'ok'); if (G.consoleOpen && typeof renderConsolePanel === 'function') renderConsolePanel();
 }
 function zamerFinish(abort) {
   const z = G.zm; if (!z) return; if (abort) z.abort = abort; G.zm = null; zamerTag(); if (z.t0 === null) { toast('📊 Замер отменён: ударов не было'); return; }
@@ -7771,6 +7803,8 @@ function runCmd(line) {
     case 'midas': SET.midas = !SET.midas; saveSet(); updateMidasTag(); midasTick(); clog('🪙 Мидас: ' + (SET.midas ? 'ВКЛ — ресурсы не кончаются' : 'ВЫКЛ'), 'ok'); break;
     case 'open_all': S.unlock2 = true; S.unlock3 = true; S.bossKills = S.bossKills.map(k => Math.max(1, k)); S.bossKills2 = S.bossKills2.map(k => Math.max(1, k)); fixTower(); S.tower.unlocked = true; clog('🗺 Открыты все карты и Башня', 'ok'); break;
     case 'twlvl': { const l = clamp(has ? n | 0 : 8, 1, 99); S.tower.kills = Math.max(S.tower.kills, (l - 1) * 10000); S.tower.lvlSel = l; G.twLvl = l; clog(`魔 Уровень Башни: ${l} (открыто до ${towerMaxLvl()})`, 'ok'); break; }
+    case 'fps': if (G.fz) { fpsFinish('остановлен вручную'); clog('⏱ Замер FPS остановлен', 'ok'); } else { fpsStart(has ? n : 30); clog(`⏱ Замер FPS ${G.fz.dur} с`, 'ok'); } break;
+    case 'crowd': { if (towerIn()) return clog('В Башне толпа своя', 'err'); const k = clamp(has ? n : 40, 1, 300), z = Math.max(1, zoneAt(hero.x)), Z = ZONES[z]; for (let i = 0; i < k; i++) { const a = rand(TAU), r = rand(160, 420); G.enemies.push(makeEnemy(pick(Z.mobs), hero.x + Math.cos(a) * r, hero.y + Math.sin(a) * r * 0.7, z, false)); } clog(`👥 Толпа: ${k} врагов района ${z}`, 'ok'); break; }
     case 'zamer': if (G.zm) { zamerFinish('остановлен вручную'); clog('📊 Замер остановлен', 'ok'); } else { zamerStart(has ? n : 60); clog(`📊 Замер ${G.zm.dur} с — начнётся с первого удара`, 'ok'); } break;
     case 'physmod': { const k = parseFloat(a1); G.physMod = isFinite(k) && k >= 0 ? k : 1; clog(`Физический урон героини ×${G.physMod} (проверка карт с модификатором)`, 'ok'); break; }
     case 'combo': if (!runeComboSet(a1)) { clog('Сочетания: ' + RCOMBO.map(c => c.id).join(', '), 'err'); break; } clog(`✦ Набор «${RCB[a1].n}» вставлен (мифические руны)`, 'ok'); break;
@@ -8062,14 +8096,16 @@ function update(dt) {
 }
 let last = performance.now(), uiT = 0;
 function frame(now) {
-  const real = Math.min(0.05, (now - last) / 1000); last = now;
+  const rawMs = now - last, real = Math.min(0.05, rawMs / 1000); last = now; const fzA = G.fz ? performance.now() : 0; G.fzP = G.fzT = 0;
   if ((G.tuiT = (G.tuiT || 0) - real) <= 0) { G.tuiT = 0.1; updateTouchUI(); }
   let dt = real * G.speed * (G.menuOpen ? 0 : 1); if (G.hitStop > 0) { G.hitStop -= real; dt *= 0.06; } if (G.flash > 0) G.flash = Math.max(0, G.flash - real * 2.5);
   const steps = Math.max(1, Math.ceil(dt / 0.02)), sdt = dt / steps;
   for (let i = 0; i < steps; i++) update(sdt);
+  const fzB = G.fz ? performance.now() : 0;
   // окна: мир под окном рисуется реже, превью в окнах на среднем/низком — ~30 к/с
   const big = bigWindow(), lo = GFX.level < 2; G.uiFrame = (G.uiFrame || 0) + 1; G.rAcc = (G.rAcc || 0) + real; G.pAcc = (G.pAcc || 0) + real;
   if (!big || G.uiFrame % (lo ? 4 : 2) === 0) { render(G.rAcc); G.rAcc = 0; }
+  if (G.fz) fpsFrame(rawMs, fzB - fzA, performance.now() - fzB);
   gfxMonitor(real);
   if (!lo || G.uiFrame % 2 === 0) { updatePreview(G.pAcc); drawSoulOrb(G.pAcc); drawStarOrb(); if (G.petsOpen) drawPetsPreview(G.time); G.pAcc = 0; }
   if (G.fadeT > 0) G.fadeT -= real * 1.1;
