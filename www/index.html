@@ -676,6 +676,8 @@ const LOCS = {
   1: { name: 'Неоновый Токио', theme: 'city', seed: 20261122, zones: ZONES1, kanji: ['', '壱', '弐', '参', '肆'] },
   2: { name: 'Храмовый квартал', theme: 'temple', seed: 7701202, zones: ZONES2, kanji: ['', '門', '塔', '狐', '天'] },
 };
+// Внутренние номера особых локаций (не по порядку карт): Башня — 4, арена Мирового босса — 99; карта, с которой открывается Мировой босс
+const LOC_TOWER = 4, LOC_WB = 99, WB_UNLOCK_LOC = 3;
 let ZONES = ZONES1;
 const ENEMY_NAMES2 = { bruiser: ['Они', 'они'], gunner: ['Храмовый лучник', 'лучники'], ninja: ['Кицунэ', 'кицунэ'] };
 const enemyName = (type, loc, plural) => loc === 3 ? (ENEMY_NAMES3[type] || ENEMY_NAMES2[type])[plural ? 1 : 0] : loc === 2 ? ENEMY_NAMES2[type][plural ? 1 : 0] : (plural ? ENEMY_TYPES[type].plural : ENEMY_TYPES[type].name);
@@ -757,7 +759,7 @@ function applyClassText() {
   ARMOR_RANKS.forEach((r, i) => { r.name = src.a[i][0]; r.desc = src.a[i][1]; });
 }
 const ONI_SUPER_T = 10, ONI_SUPER_CD = 360, ONI_MASKS = ['Рог Юки-онны', 'Клык Райдзю', 'Глаз Ямамбы', 'Корона Сютэн-додзи'];
-const oniEnergyGain = () => 0.6 * (1 + JKEYS.reduce((a, k) => a + ((S[k] && S[k].lvl) || 0), 0) * 0.12) * (1 + ((PFX && PFX.oniE) || 0)) * (S.loc === 4 ? 1.5 : 1); // за удар; в башне +50%
+const oniEnergyGain = () => 0.6 * (1 + JKEYS.reduce((a, k) => a + ((S[k] && S[k].lvl) || 0), 0) * 0.12) * (1 + ((PFX && PFX.oniE) || 0)) * (S.loc === LOC_TOWER ? 1.5 : 1); // за удар; в башне +50%
 
 // ---- Древняя кузница: уровень = убийства в Горном пике ----
 const AFORGE_KILLS = [300, 2500, 8000, 20000];
@@ -778,7 +780,7 @@ const TREE = [
   { id: 'thunder', parent: 'bark', name: 'Лист Грозы',        icon: 'ϟ', col: '#ffe14a', max: 8,  per: 6,   x: 62, y: 22, fmt: v => `+${v}% сопротивления грому` },
   { id: 'pierce',  parent: 'eye',  name: 'Шип Пробивания',    icon: '➶', col: '#ff6ad5', max: 10, per: 5,   x: 86, y: 40, fmt: v => `игнорирует ${v}% защиты врагов` },
 ];
-const treeLv = id => (S.loc !== 4 && S.tree && S.tree[id]) || 0; // в башне Древа Жизни нет
+const treeLv = id => (S.loc !== LOC_TOWER && S.tree && S.tree[id]) || 0; // в башне Древа Жизни нет
 const treeVal = id => treeLv(id) * TREE.find(n => n.id === id).per;
 const treeCost = lv => 1 + Math.floor(lv * 0.75);
 const treeVisible = n => !n.parent || treeLv(n.parent) > 0;
@@ -900,7 +902,7 @@ function petFx() {
   return fx;
 }
 var PFX = {};
-function refreshPetFx() { PFX = petFx(); const a = S.pets && S.pets.active; if (S.loc === 4) PFX = TOWER_PETS[a] ? (a === 'chochin' ? PFX : { ult: PFX.ult }) : {}; } // в башне пони — без пассивных бонусов, Тётин — со всеми (он родом из Башни)
+function refreshPetFx() { PFX = petFx(); const a = S.pets && S.pets.active; if (S.loc === LOC_TOWER) PFX = TOWER_PETS[a] ? (a === 'chochin' ? PFX : { ult: PFX.ult }) : {}; } // в башне пони — без пассивных бонусов, Тётин — со всеми (он родом из Башни)
 // бонусы питомца к характеристикам (вызывается из computeStats)
 function applyPetStats(st) {
   const f = PFX || {};
@@ -994,7 +996,7 @@ function chochinMove(p, dt, sp) { // Тётин: фонарь у плеча Ак
   const F = PFX;
   if (F.lightRegen && hero.hp < ST.maxHp) heal(ST.maxHp * F.lightRegen * dt); // «Тепло фонаря»
   if (F.spiritShield) { p.spT = (p.spT === undefined ? 8 : p.spT) - dt; if (p.spT <= 0) { p.spT = 8; const v = ST.maxHp * F.spiritShield, cap = runeShCap(); hero.shield = Math.max(hero.shield || 0, Math.min(cap, (hero.shield || 0) + v)); P('ring', h.x, h.y - 28, 0, 0, 0.45, 40, '255,200,130'); } } // «Духи-хранители»
-  if (h.x >= CFG.BASE_X - 100) for (const l of G.loot) { if (l.attract || l.t < 0.4 || (dist(l.x, l.y, p.x, p.y) > CHOCHIN_PICK && !(l.type === 'rfrag' && F.twFragFly && S.loc === 4))) continue; l.attract = true; l.petPick = true; p.happyT = 0.5; petGainXp(2 * LOC_FACTOR[S.loc]); nqEvent('collect', zoneAt(l.x)); }
+  if (h.x >= CFG.BASE_X - 100) for (const l of G.loot) { if (l.attract || l.t < 0.4 || (dist(l.x, l.y, p.x, p.y) > CHOCHIN_PICK && !(l.type === 'rfrag' && F.twFragFly && S.loc === LOC_TOWER))) continue; l.attract = true; l.petPick = true; p.happyT = 0.5; petGainXp(2 * LOC_FACTOR[S.loc]); nqEvent('collect', zoneAt(l.x)); }
 }
 const chochinSoulCap = () => 30 + Math.min(30, towerMaxLvl()); // потолок счётчика душ
 function chochinKill() { if (!(PFX.ult === 'souls' && G.pet && G.pet.sp === 'chochin')) return; G.chKills = (G.chKills || 0) + 1; if (G.chKills >= 25) { G.chKills = 0; if ((G.chSouls || 0) < chochinSoulCap()) { G.chSouls = (G.chSouls || 0) + 1; if (G.pet) P('glow', G.pet.x, G.pet.y - 30, 0, -50, 0.8, 5, '255,220,160'); } } }
@@ -1258,7 +1260,7 @@ function openPets() { if (G.petsOpen) return; G.petsOpen = true; $('#pets').clas
   if (!S.pets.intro) { S.pets.intro = true; giveEgg('cat', true); banner('🐾 Питомник', 'Хранительница дарит тебе первое яйцо — Неоновый котёнок!'); }
   if (!G.petSel) G.petSel = S.pets.active || Object.keys(S.pets.owned)[0] || null; ensureNQ(); renderPets(); SFX.click(); }
 function closePets() { if (!G.petsOpen) return; G.petsOpen = false; $('#pets').classList.add('hidden'); save(); }
-function togglePets() { if (towerIn() && !G.petsOpen) { toast('🐾 Питомник остался снаружи башни'); return; } G.petsOpen ? closePets() : openPets(); }
+function togglePets() { if (offMap() && !G.petsOpen) { toast('🐾 Питомник остался снаружи башни'); return; } G.petsOpen ? closePets() : openPets(); }
 const treatPrice = () => Math.round(150 * shopGM());
 const respecPrice = () => 20 * LOC_FACTOR[S.loc];
 function renderPets() {
@@ -1435,7 +1437,7 @@ const sumE = (it, id, key = 'v') => it.ench.reduce((s, e) => s + (e && e.id === 
 function computeStats() {
   const w = S.w, a = S.a, st = {}, oni = !!S.oni, sup = oni && typeof G !== 'undefined' && G.oniSuperT > 0 ? 1.5 : 1;
   const JW = JKEYS.map(k => S[k] || { lvl: 0, ench: [] }), sj = id => JW.reduce((sum, it) => sum + sumE(it, id), 0) / 100;
-  const sv = id => ((S.soul && S.soul[id]) || 0) + (S.loc === 4 || S.mainStash || !S.stars ? 0 : starLv(id) / 3); // звёзды (S.loc === 4 — башня; towerIn ещё не объявлен при первом расчёте) = ⅓ уровня ветки
+  const sv = id => ((S.soul && S.soul[id]) || 0) + (S.loc === LOC_TOWER || S.mainStash || !S.stars ? 0 : starLv(id) / 3); // звёзды (S.loc === LOC_TOWER — башня; towerIn ещё не объявлен при первом расчёте) = ⅓ уровня ветки
   st.dmg = 12 * WEAPON_RANKS[w.rank - 1].mult * (1 + 0.2 * w.lvl) * (1 + sj('might')) * (1 + sv('pow') * 0.06);
   st.maxHp = 100 * ARMOR_RANKS[a.rank - 1].mult * (1 + 0.2 * a.lvl) * (1 + sj('vigor')) * (1 + sv('vit') * 0.075);
   st.critChance = 0.05 + sumE(w, 'crit') / 100 + (oni ? 0 : JEWELS.brace.val(JW[1].lvl) / 100) + sv('acc') * 0.0075;
@@ -1498,7 +1500,7 @@ function fixSlots() {
   }
   S.jSeal = Math.max(0, S.jSeal | 0); S.sealN = clamp(S.sealN | 0, 0, SEAL_EVERY - 1);
   S.forge = clamp(S.forge | 0, 1, 10); S.jade = Math.max(0, +S.jade || 0); S.maxZone = clamp(S.maxZone | 0, 1, 4);
-  S.loc = [1, 2, 3].includes(S.loc) || (S.loc === 4 && S.mainStash) ? S.loc : 1; if (!Array.isArray(S.bossKills3) || S.bossKills3.length !== 4) S.bossKills3 = [0, 0, 0, 0]; S.maxZone3 = clamp(S.maxZone3 | 0, 1, 4); S.kills3 = Math.max(0, S.kills3 | 0); S.dew = Math.max(0, S.dew | 0);
+  S.loc = [1, 2, 3].includes(S.loc) || (S.loc === LOC_TOWER && S.mainStash) ? S.loc : S.loc === LOC_WB && S.wb && [1, 2, 3].includes(S.wb.fromLoc) ? S.wb.fromLoc : 1; /* закрыла игру на арене МБ — героиня дома, прогресс дня в S.wb */ if (!Array.isArray(S.bossKills3) || S.bossKills3.length !== 4) S.bossKills3 = [0, 0, 0, 0]; S.maxZone3 = clamp(S.maxZone3 | 0, 1, 4); S.kills3 = Math.max(0, S.kills3 | 0); S.dew = Math.max(0, S.dew | 0);
   if (!S.tree || typeof S.tree !== 'object') S.tree = {}; for (const n of TREE) S.tree[n.id] = clamp(S.tree[n.id] | 0, 0, n.max);
   if (!S.inv || typeof S.inv !== 'object') S.inv = {}; for (const k in ITEMS) S.inv[k] = Math.max(0, S.inv[k] | 0);
   if (!S.curses || typeof S.curses !== 'object') S.curses = {}; for (const k in CURSES) S.curses[k] = clamp(S.curses[k] | 0, 0, CURSE_MAX);
@@ -1513,7 +1515,7 @@ function fixSlots() {
   if (!S.daily || typeof S.daily !== 'object' || typeof S.daily.day !== 'string') S.daily = null; else for (const k of ['board', 'nq', 'trials']) S.daily[k] = Math.max(0, S.daily[k] | 0);
   applyClassText(); fixPets(); refreshPetFx();
   if (!Array.isArray(S.quests.trials)) S.quests.trials = []; S.quests.trials = S.quests.trials.filter(q => q && Array.isArray(q.mods)); for (const q of S.quests.active) if (q.trial && !Array.isArray(q.mods)) q.mods = [];
-  fixTower(); fixVillage(); fixStars(); fixRunes();
+  fixTower(); fixVillage(); fixStars(); fixRunes(); fixWb();
 }
 function loadSave() {
   try { const raw = localStorage.getItem(CFG.SAVE_KEY); if (raw) { const d = JSON.parse(raw); S = Object.assign(defaultSave(), d); } } catch (e) { S = defaultSave(); }
@@ -1523,7 +1525,7 @@ function loadSave() {
 function save() { try { localStorage.setItem(CFG.SAVE_KEY, JSON.stringify(S)); } catch (e) { } }
 function resetProgress() {
   try { localStorage.removeItem(CFG.SAVE_KEY); } catch (e) { }
-  S = defaultSave(); fixSlots(); refreshStats(); G.tw = null; G.twEndAt = 0; document.body.classList.remove('in-tower');
+  S = defaultSave(); fixSlots(); refreshStats(); G.tw = null; G.twEndAt = 0; G.wb = null; document.body.classList.remove('in-tower', 'in-wb');
   G.enemies.length = 0; G.loot.length = 0; G.telegraphs.length = 0; G.eprojectiles.length = 0; G.bosses = [null, null, null, null, null]; G.bossTimers = [0, 0, 0, 0, 0];
   if (G.soulOpen) toggleSoul(false); setupLocation(1);
   G.waves.length = 0; G.texts.length = 0; G.bolts.length = 0; G.autoHunt = false; G.autoAnchor = null; G.autoRetreat = false; G.curZone = -1; G.helpT = 14;
@@ -2251,19 +2253,20 @@ function updateHero(dt) {
   const df = dist(h.x, h.y, FORGE.x, FORGE.y);
   if (df < FORGE.r) { if (!G.inForgeCircle) { G.inForgeCircle = true; openForge(); } }
   else if (df > FORGE.r + 16 && G.inForgeCircle) { G.inForgeCircle = false; closeForge(); }
-  const db = towerIn() ? 1e9 : dist(h.x, h.y, BOARD.x, BOARD.y);
+  const db = offMap() ? 1e9 : dist(h.x, h.y, BOARD.x, BOARD.y);
   if (db < BOARD.r) { if (!G.inBoardCircle) { G.inBoardCircle = true; openBoard(); } }
   else if (db > BOARD.r + 16 && G.inBoardCircle) { G.inBoardCircle = false; closeBoard(); }
   vCircle(h);
   G.inPortal = dist(h.x, h.y, PORTAL.x, PORTAL.y) < PORTAL.r;
   const z = zoneAt(h.x);
-  if (z !== G.curZone) { vZoneChange(G.curZone, z); G.curZone = z; if (towerIn()) { if (z === 0) banner('Холл башни', 'Демоническая кузница · демоническая лавка · выход'); } else { setMaxZone(z); banner(ZONES[z].name, z === 0 ? 'Безопасная зона · Кузница · Доска объявлений' : 'Опасность ' + '★'.repeat(z) + '☆'.repeat(4 - z)); } }
+  if (z !== G.curZone) { vZoneChange(G.curZone, z); G.curZone = z; if (wbIn()) { if (z === 0) banner('Холл арены', 'Безопасная зона · кузница · лавка · выход'); } else if (towerIn()) { if (z === 0) banner('Холл башни', 'Демоническая кузница · демоническая лавка · выход'); } else { setMaxZone(z); banner(ZONES[z].name, z === 0 ? 'Безопасная зона · Кузница · Доска объявлений' : 'Опасность ' + '★'.repeat(z) + '☆'.repeat(4 - z)); } }
   updateHeroRibbons(h, dt, S.a.rank, G.time);
 }
 
 // ---------- Спавн ----------
 function updateSpawns(dt) {
   if (towerIn()) { towerSpawns(dt); return; }
+  if (wbIn()) { wbSpawns(dt); return; }
   for (let z = 1; z <= 4; z++) {
     if (G.bossTimers[z] > 0) G.bossTimers[z] -= dt;
     const b = G.bosses[z], A = WORLD.arenas[z - 1];
@@ -2583,6 +2586,7 @@ function drawBossShuten(ctx, e, t, F) { // Сютэн-додзи: Король �
 // =====================================================================
 function drawGround(ctx, v, t) {
   if (WORLD.theme === 'tower') { drawTowerGround(ctx, v, t); return; }
+  if (WORLD.theme === 'wb') { drawWbGround(ctx, v, t); return; }
   const H = CFG.WORLD_H;
   for (const Z of ZONES) {
     const x0 = Math.max(Z.x0, v.x0), x1 = Math.min(Z.x1, v.x1); if (x0 >= x1) continue;
@@ -3902,8 +3906,8 @@ function drawHUD(ctx, sw, sh, t) {
   ctx.fillStyle = '#7d86ad'; ctx.textAlign = 'right'; ctx.fillText(`урон ${fmt(ST.dmg)}`, 314, 108); ctx.fillText(`убито ${fmt(S.kills)}`, 314, 127); ctx.textAlign = 'left';
   { const sp = Math.floor(soulTotal() / SOUL_TOTAL * 100), can = soulTotal() < SOUL_TOTAL && S.xp >= soulCost(soulTotal()); ctx.font = '700 12px "Segoe UI",sans-serif'; ctx.fillStyle = '#d6b4ff'; ctx.fillText(`魂 Душа ${sp}%  ·  ✦ ${fmt(S.xp)}`, 30, 148); ctx.textAlign = 'right'; ctx.fillStyle = can ? '#ffd76a' : '#7d86ad'; ctx.fillText(can ? 'U — прокачать ▲' : 'U — душа', 314, 148); ctx.textAlign = 'left'; }
   // зона
-  const Z = ZONES[Math.max(0, G.curZone)], inT = towerIn(), hudTm = inT ? [] : Object.keys(trialMods(Math.max(0, G.curZone)));
-  if (inT) drawTowerHUD(ctx, sw, sh, t); else {
+  const Z = ZONES[Math.max(0, G.curZone)], inT = offMap(), hudTm = inT ? [] : Object.keys(trialMods(Math.max(0, G.curZone)));
+  if (inT) (wbIn() ? drawWbHUD : drawTowerHUD)(ctx, sw, sh, t); else {
   ctx.textAlign = 'center'; ctx.font = '700 17px "Segoe UI",sans-serif'; ctx.fillStyle = '#fff'; ctx.shadowColor = Z.neon[0]; ctx.shadowBlur = 12; ctx.fillText(Z.name, sw / 2, 30); ctx.shadowBlur = 0;
   ctx.font = '600 12px "Segoe UI",sans-serif'; ctx.fillStyle = Z.safe ? '#7dffb0' : '#ff8a9a';
   ctx.fillText(Z.safe ? 'Безопасная зона' : 'Опасность ' + '★'.repeat(Z.lvl) + '☆'.repeat(4 - Z.lvl), sw / 2, 50);
@@ -3958,7 +3962,7 @@ function drawHUD(ctx, sw, sh, t) {
   // подсказки
   ctx.textAlign = 'left'; ctx.font = '500 12px "Segoe UI",sans-serif'; ctx.fillStyle = G.touchUI ? 'rgba(0,0,0,0)' : 'rgba(200,210,240,0.55)';
   ctx.fillText('WASD/стрелки или ЛКМ — бег · атака автоматическая · Space — рывок · T — авто-охота · H — домой · L — древо · P — питомцы · 1–4 — предметы · Q — Они · M — звук · O — меню' + (consoleUnlocked() ? ' · ~/F1 — консоль' : ''), 18, sh - 16);
-  if (G.helpT > 0 && !towerIn()) {
+  if (G.helpT > 0 && !offMap()) {
     const a = Math.min(1, G.helpT); ctx.globalAlpha = a; const w = 470, x = 18, y = 178; glass(ctx, x, y, w, 112);
     ctx.fillStyle = '#ffcf8a'; ctx.font = '700 14px "Segoe UI",sans-serif'; ctx.fillText('Путь Ронина', x + 14, y + 20);
     ctx.fillStyle = '#c5cbe8'; ctx.font = '500 12.5px "Segoe UI",sans-serif';
@@ -4018,7 +4022,7 @@ function render(realDt) {
   ctx.setTransform(dpr * z, 0, 0, dpr * z, dpr * (sw / 2 - G.cam.x * z + shx), dpr * (sh / 2 - G.cam.y * z + shy));
   const hw = sw / 2 / z, hh = sh / 2 / z; const v = G.view = { x0: G.cam.x - hw - 60, x1: G.cam.x + hw + 60, y0: G.cam.y - hh - 60, y1: G.cam.y + hh + 300 };
   drawGround(ctx, v, t);
-  const inT = WORLD.theme === 'tower';
+  const inT = WORLD.theme === 'tower' || WORLD.theme === 'wb';
   if (v.x0 < CFG.BASE_X + 200) { drawForgeCircle(ctx, t); if (!inT) drawBoardCircle(ctx, t); drawPortalCircle(ctx, t); drawShopCircle(ctx, t); if (!inT) drawNurseryCircle(ctx, t); drawVillageGround(ctx, v, t); }
   for (const A of WORLD.arenas) if (A.x > v.x0 - 400 && A.x < v.x1 + 400) drawArena(ctx, A, t);
   drawAutoAnchor(ctx, t);
@@ -4052,7 +4056,7 @@ function render(realDt) {
       case 6: drawTorii(ctx, it.o, t); break; case 7: drawForgeStructure(ctx, t); break; case 8: drawHero(ctx, hero, lookRank('w'), lookRank('a'), t); break; case 9: drawBoardStructure(ctx, t); break; case 10: drawPortalStructure(ctx, t); break; case 11: drawGate(ctx, it.o, t); break; case 12: drawShopStructure(ctx, t); break; case 13: drawPet(ctx, t); break; case 14: drawNurseryStructure(ctx, t); break; case 15: drawVillagePlot(ctx, it.o, t); break; case 16: drawResident(ctx, it.o, t); break; case 17: drawStarAura(ctx, hero, t); break; case 18: drawSakuraAura(ctx, hero, t); break;
     }
   }
-  if (!towerIn() && v.x0 < baseW() + 200) vDecorExisting(ctx, t); drawVillageLabels(ctx, v, t); drawVillageBubble(ctx);
+  if (!offMap() && v.x0 < baseW() + 200) vDecorExisting(ctx, t); drawVillageLabels(ctx, v, t); drawVillageBubble(ctx);
   drawBarrier(ctx, v, t);
   drawRecall(ctx, t);
   if (G.petShots && G.petShots.length) drawPetShots(ctx);
@@ -4418,7 +4422,7 @@ const modsHtml = q => q.mods.map(id => `<span class="tmod" title="${TRIAL_MODS[i
 function ensureOffers() { const Q = S.quests; while (Q.offers.length < 4 + vBonus('offers')) Q.offers.push(genQuest()); if (!Array.isArray(Q.trials)) Q.trials = []; while (Q.trials.length < 4) Q.trials.push(genTrial()); }
 function qProgress(q) { return q.type === 'gold' ? `¥${fmt(q.have)} / ¥${fmt(q.need)}` : `${q.have} / ${q.need}`; }
 function questEvent(kind, a) {
-  if (towerIn()) return;
+  if (offMap()) return;
   for (const q of S.quests.active) {
     if (q.done) continue; let inc = 0;
     if (kind === 'kill') {
@@ -4431,7 +4435,7 @@ function questEvent(kind, a) {
     if (inc) { q.have = Math.min(q.need, q.have + inc); if (q.have >= q.need) { q.done = true; toast(`📜 Задание выполнено: <b>${q.title}</b> — сдай на доске`); SFX.up(); } }
   }
 }
-function updateQuests(dt) { const Q = S.quests; Q.refreshT -= dt; if (Q.refreshT <= 0) { Q.refreshT = 180; Q.offers = []; Q.trials = []; if (!towerIn()) ensureOffers(); if (G.boardOpen) renderBoard(); } }
+function updateQuests(dt) { const Q = S.quests; Q.refreshT -= dt; if (Q.refreshT <= 0) { Q.refreshT = 180; Q.offers = []; Q.trials = []; if (!offMap()) ensureOffers(); if (G.boardOpen) renderBoard(); } }
 const refreshCost = () => Math.round(60 * ZONES[locMaxZone()].goldM);
 const qZone = q => LOCS[q.loc || 1].zones[q.z];
 const mmss = s => { s = Math.max(0, Math.ceil(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
@@ -4532,7 +4536,7 @@ function drawBoardStructure(ctx, t) {
 }
 function drawQuestTracker(ctx) {
   const A = S.quests.active; if (!A.length) return;
-  const x = 16, y0 = G.helpT > 0 && !towerIn() ? 302 : 176, w = 312, h = 30 + A.length * 40;
+  const x = 16, y0 = G.helpT > 0 && !offMap() ? 302 : 176, w = 312, h = 30 + A.length * 40;
   glass(ctx, x, y0, w, h); ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
   ctx.font = '700 11px "Segoe UI",sans-serif'; ctx.fillStyle = '#5ff0c8'; ctx.fillText('📜 ЗАДАНИЯ', x + 14, y0 + 16);
   A.forEach((q, i) => {
@@ -5015,7 +5019,7 @@ function drawPortalStructure(ctx, t) {
   ctx.restore();
   ctx.save(); ctx.translate(x, y); ctx.scale(0.72, 0.72); drawTorii(ctx, { x: 0, y: 0 }, t); ctx.restore();
   ctx.font = '700 13px "Segoe UI",sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = open ? `rgb(${c})` : '#9a9aaa';
-  ctx.fillText(S.loc === 4 ? '魔 Выход из башни' : open ? '⛩ Портал · выбор пути' : '⛩ Запечатано', x, y - 136);
+  ctx.fillText(S.loc === LOC_TOWER ? '魔 Выход из башни' : wbIn() ? '⚔ Выход с арены' : open ? '⛩ Портал · выбор пути' : '⛩ Запечатано', x, y - 136);
 }
 // =====================================================================
 //  БЛОК 7.7. ГОРНЫЙ ПИК: скалы, хижины, сосны, каменные тропы, снег
@@ -5408,7 +5412,7 @@ function useItem(id) {
     if (curseTotal() === 0 && !(hero.hburn && hero.hburn.t > 0) && !(hero.hpoison && hero.hpoison.t > 0)) { toast('📜 На тебе нет проклятий'); return; }
     S.inv.talisman--; cleanseAll('talisman');
   } else if (id === 'stone') {
-    if (towerIn()) { toast('💠 В башне камни телепортации не работают'); return; }
+    if (offMap()) { toast('💠 В башне камни телепортации не работают'); return; }
     if (atBase() && !S.recallPt) { toast('💠 Ты на базе, а точки возврата нет'); return; }
     S.inv.stone--; G.recall = { t: 0, mode: recallMode(), x: hero.x, y: hero.y }; finishRecall();
   } else if (id === 'scroll') { toast('🕊 Свиток сработает сам, если героиня падёт'); return; }
@@ -5565,9 +5569,10 @@ const locOpen = l => l === 1 || (l === 2 && S.unlock2) || (l === 3 && S.unlock3)
 function openTravel() { G.travelOpen = true; $('#travel').classList.remove('hidden'); renderTravel(); SFX.click(); }
 function closeTravel() { G.travelOpen = false; $('#travel').classList.add('hidden'); }
 function renderTravel() {
-  const tab = towerIn() ? 'tower' : (G.travelTab || 'locs'), tUnl = S.tower && S.tower.unlocked;
-  const tabs = towerIn() ? '' : `<div class="btabs" style="grid-column:1/-1;margin:0"><button class="btab ${tab === 'locs' ? 'active' : ''}" data-act="tvtab" data-tab="locs">🗺 Локации</button><button class="btab trial ${tab === 'tower' ? 'active' : ''}" data-act="tvtab" data-tab="tower">魔 Башня демонов <small>${tUnl ? 'заряды: ' + S.tower.charges + '/' + TW.MAX_CH : 'откроется в Горном пике'}</small></button></div>`;
+  const tab = towerIn() ? 'tower' : wbIn() ? 'wb' : (G.travelTab || 'locs'), tUnl = S.tower && S.tower.unlocked;
+  const tabs = offMap() ? '' : `<div class="btabs" style="grid-column:1/-1;margin:0"><button class="btab ${tab === 'locs' ? 'active' : ''}" data-act="tvtab" data-tab="locs">🗺 Локации</button><button class="btab trial ${tab === 'tower' ? 'active' : ''}" data-act="tvtab" data-tab="tower">魔 Башня демонов <small>${tUnl ? 'заряды: ' + S.tower.charges + '/' + TW.MAX_CH : 'откроется в Горном пике'}</small></button><button class="btab trial ${tab === 'wb' ? 'active' : ''}" data-act="tvtab" data-tab="wb">⚔ Мировой босс <small>${!wbUnlocked() ? 'закрыто' : wbOpen() ? 'сегодня!' : 'по субботам'}</small></button></div>`;
   if (tab === 'tower') { $('#tv-cards').innerHTML = tabs + towerTabHtml(); return; }
+  if (tab === 'wb') { $('#tv-cards').innerHTML = tabs + wbTabHtml(); return; }
   const req = { 2: 'Победи всех 4 боссов Неонового Токио', 3: 'Победи всех 4 боссов Храмового квартала' };
   const desc = { 1: 'Неоновые переулки якудза. Ранги 1–4.', 2: 'Неоновые храмы и тории. Ранги 5–8, душа 60% к финальному боссу.', 3: 'Ледяные перевалы и пик Короля Они. Стихии, проклятия, защита и уклонение врагов. Ранги 9–12, нужна душа 80%.' };
   const ic = { 1: '🏙', 2: '⛩', 3: '🏔' };
@@ -5581,7 +5586,7 @@ $('#travel').addEventListener('click', ev => {
   const b = ev.target.closest('[data-act]'); if (!b || b.disabled) return;
   if (b.dataset.act === 'close') { closeTravel(); return; }
   if (b.dataset.act === 'tvtab') { G.travelTab = b.dataset.tab; SFX.click(); renderTravel(); return; }
-  if (towerTravelClick(b)) return;
+  if (towerTravelClick(b) || wbTravelClick(b)) return;
   if (b.dataset.act === 'go') { const l = +b.dataset.l; if (!locOpen(l)) return; closeTravel(); travelTo(l); }
 });
 
@@ -5688,8 +5693,8 @@ Object.assign(BOSS_SC, { '3-1': 2.1, '3-2': 2.0, '3-3': 2.1, '3-4': 2.35 });
 function setupLocation(loc) {
   S.loc = loc; ZONES = LOCS[loc].zones;
   for (const k of ['obstacles', 'buildings', 'props', 'lamps', 'trees', 'puddles', 'toro', 'arenas', 'streets', 'gates']) WORLD[k] = [];
-  if (loc === 4) genTowerWorld(); else genWorld(loc);
-  for (const o of WORLD.trees) o.vHid = loc !== 4 && o.x < baseW() && (!!vPlotAt(o.x, o.y) || o.x > baseW() - 170); // деревья на участках деревни прячем (считается один раз)
+  if (loc === LOC_TOWER) genTowerWorld(); else if (loc === LOC_WB) genWbWorld(); else genWorld(loc);
+  for (const o of WORLD.trees) o.vHid = loc !== LOC_TOWER && loc !== LOC_WB && o.x < baseW() && (!!vPlotAt(o.x, o.y) || o.x > baseW() - 170); // деревья на участках деревни прячем (считается один раз)
 }
 function checkUnlock() {
   if (S.unlock2 && !S.unlock3 && S.bossKills2.every(k => k > 0)) { S.unlock3 = true; save(); SFX.up(); setTimeout(() => banner('Путь в Горный пик открыт!', 'Вернись на базу: портал теперь ведёт и в горы'), 3300); }
@@ -5706,6 +5711,7 @@ function recallMode() { return atBase() ? (S.recallPt ? 'back' : null) : 'home';
 function startRecall() {
   if (hero.dead || G.recall) return;
   if (towerIn()) { toast('魔 Из башни выходят через портал в холле'); SFX.fail(); return; }
+  if (wbIn()) { toast('⚔ С арены уходят через портал в холле'); SFX.fail(); return; }
   if (S.loc === 3) { toast('🏔 В горах духи мешают свободному телепорту — используй 💠 камень телепортации (клавиша 3)'); SFX.fail(); return; }
   const m = recallMode();
   if (!m) { toast('🏠 Ты уже на базе · точки возврата нет'); SFX.fail(); return; }
@@ -5751,8 +5757,9 @@ function drawRecall(ctx, t) {
 function travelTo(loc) {
   G.chSouls = 0; G.chKills = 0; // счётчик душ Тётина — заново в каждой локации
   if (G.zm) zamerFinish('смена карты');
-  if (towerIn() && loc !== 4) { towerSwapOut(); towerOnLeave(); }
-  if (loc === 4 && !towerIn()) { towerSwapIn(); applyClassText(); fixSlots(); refreshPetFx(); refreshStats(); }
+  if (towerIn() && loc !== LOC_TOWER) { towerSwapOut(); towerOnLeave(); }
+  if (wbIn() && loc !== LOC_WB) wbOnLeave();
+  if (loc === LOC_TOWER && !towerIn()) { towerSwapIn(); applyClassText(); fixSlots(); refreshPetFx(); refreshStats(); }
   if (loc <= 3) setTimeout(() => vLocEvent(loc), 1500);
   if (loc === 3 && S.tower && !S.tower.unlocked) { S.tower.unlocked = true; setTimeout(() => toast('魔 В портале открылась вкладка <b>Башня демонов</b>'), 3600); }
   closeForge(); closeBoard(); closeShop(); closeTravel(); if (G.soulOpen) toggleSoul(false); if (G.treeOpen) toggleTree(false); G.inForgeCircle = G.inBoardCircle = G.inShopCircle = false; G.oniSuperT = 0; closePets(); G.inNurseryCircle = false; G.petShots = []; G.pet = null; G.goldRush = 0; G.petStance = 0;
@@ -5763,12 +5770,13 @@ function travelTo(loc) {
   hero.x = PORTAL.x - 130; hero.y = PORTAL.y + 70; hero.dead = false; hero.hp = ST.maxHp; hero.hair.init = hero.scarf.init = hero.obi.init = false;
   G.cam.x = hero.x; G.cam.y = hero.y; G.inPortal = false; G.fadeT = 1;
   S.quests.offers = []; S.quests.trials = []; SFX.boom();
-  if (loc === 4) { refreshPetFx(); towerOnArrive(); save(); return; }
+  if (loc === LOC_TOWER) { refreshPetFx(); towerOnArrive(); save(); return; }
+  if (loc === LOC_WB) { refreshPetFx(); wbOnArrive(); save(); return; }
   save();
   setTimeout(() => banner(LOCS[loc].name, loc === 3 ? 'Стихии, проклятия, защита и уклонение врагов · нужна душа 80%' : loc === 2 ? 'Цены выше, враги сильнее — храмовые ранги, душа и бижутерия решают' : 'Неоновые районы якудза'), 50);
 }
 function tryTravel() {
-  if (towerIn()) { openTravel(); return; }
+  if (offMap()) { openTravel(); return; }
   if (!S.unlock2) { const n = S.bossKills.filter(k => k > 0).length; toast(`⛩ Портал запечатан · побеждено боссов: <b>${n}/4</b>`); SFX.fail(); return; }
   openTravel();
 }
@@ -5867,14 +5875,16 @@ const TW = { AX0: 1040, AX1: 3060, AY0: 1060, AY1: 2340, CX: 2050, CY: 1700, RUN
 const TOWER_KEYS = ['w', 'a', 'ring', 'brace', 'neck', 'look', 'soul', 'xp', 'gold', 'souls', 'jade', 'forge', 'inv', 'curses'];
 const TOWER_SHOP_LIMIT = { potion: 5, talisman: 3 };
 const TOWER_PETS = { pony: 1, chochin: 1 }; // в башню пускают только пони и Тётина
-const towerIn = () => S.loc === 4;
+const towerIn = () => S.loc === LOC_TOWER;
+const wbIn = () => S.loc === LOC_WB; // арена Мирового босса (своё снаряжение героини; руны, звёзды, деревня действуют)
+const offMap = () => S.loc === LOC_TOWER || S.loc === LOC_WB; // не на обычной карте: нет деревни, доски, Питомника, чучела
 const CUR = () => towerIn() ? '❖' : '¥';
 const ZONES4 = [
   { name: 'Холл Башни демонов', short: 'Холл', x0: 0, x1: 1000, safe: true, g0: '#120814', g1: '#1c0c1e', neon: ['#ff4a8a', '#b45cff'], roof: '#1e0c20', mini: '#b45cff' },
   { name: 'Этаж 1', short: 'Этаж', x0: 1000, x1: 3100, lvl: 1, hpM: 1, dmgM: 1, goldM: 1, xpM: 1, soulV: 1, count: 18, elite: 0.06, def: 0, eva: 0, mobs: ['bruiser', 'gunner', 'ninja'], g0: '#0e0610', g1: '#1a0a16', neon: ['#ff3a5a', '#b45cff', '#ff8a3d', '#ff4ad8'], roof: '#1e0a18', mini: '#ff4a8a' },
 ];
-LOCS[4] = { name: 'Башня демонов', theme: 'tower', seed: 40404, zones: ZONES4, kanji: ['', '魔'] };
-LOC_FACTOR[4] = 4;
+LOCS[LOC_TOWER] = { name: 'Башня демонов', theme: 'tower', seed: 40404, zones: ZONES4, kanji: ['', '魔'] };
+LOC_FACTOR[LOC_TOWER] = 4;
 // Кривая силы этажей: 100 этажей проходят по той же кривой, что 12 районов основной игры
 const Z12 = [...ZONES1.slice(1), ...ZONES2.slice(1), ...ZONES3.slice(1)];
 const TOWER_BOSS = { 10: '1-1', 20: '1-2', 30: '1-4', 40: '2-1', 50: '2-3', 60: '2-2', 70: '3-1', 80: '3-2', 90: '3-3', 100: '3-4' };
@@ -5915,7 +5925,7 @@ function towerSwapOut() {
   if (!S.mainStash) return; const T = S.tower, pr = {};
   for (const k of TOWER_KEYS) { pr[k] = S[k]; S[k] = S.mainStash[k]; }
   T.prof = pr; delete S.mainStash;
-  if (S.loc === 4) S.loc = (T.run && T.run.fromLoc) || 1;
+  if (S.loc === LOC_TOWER) S.loc = (T.run && T.run.fromLoc) || 1;
   applyClassText(); fixSlots(); refreshPetFx(); refreshStats();
 }
 // ---------- Вход и выход ----------
@@ -5930,7 +5940,7 @@ function towerEnter(cp, lvl) {
     const inv = T.prof.inv; for (const k in TOWER_SHOP_LIMIT) inv[k] = Math.min(inv[k] | 0, TOWER_SHOP_LIMIT[k]);
   } else R.fromLoc = S.loc;
   T.lvlSel = R.lvl;
-  travelTo(4);
+  travelTo(LOC_TOWER);
 }
 function towerExit(timeUp) {
   const R = S.tower.run, to = (R && R.fromLoc) || 1;
@@ -5975,7 +5985,7 @@ function towerStartFloor(f) {
 // Враг башни: обычные виды в демоническом обличье
 function makeTowerMob(type, x, y, elite) {
   const Z = ZONES4[1], e = makeEnemyRaw(type, x, y, 1, elite);
-  e.tower = true; e.loc = 4; e.dloc = (type === 'caster' || type === 'shaman' || type === 'yokai') ? 3 : 2;
+  e.tower = true; e.loc = LOC_TOWER; e.dloc = (type === 'caster' || type === 'shaman' || type === 'yokai') ? 3 : 2;
   e.speed *= 1.1 * (Z.spd || 1); if (Z.arm < 1) e.tArm = Z.arm;
   if (e.dloc === 3) e.elem = pick(MOB_ELEMS3[type] || ['fire']);
   if (type === 'ninja' && !e.rib) e.rib = new Ribbon(6, 5);
@@ -5997,7 +6007,7 @@ function onmyoDmg(e, dmg) { // пороги фаз: удар не уносит �
 function onmyoLanterns(e) {
   const o = e.onmyo, n = ONMYO_N[o.ph - 1], fin = o.ph === 3, ci = fin ? Math.floor(Math.random() * n) : -1, a0 = rand(TAU); o.shield = true;
   for (let i = 0; i < n; i++) { const a = a0 + i * TAU / n, x = TW.CX + Math.cos(a) * 560, y = TW.CY + Math.sin(a) * 420; // по кругу арены — не слипаются у стен
-    G.enemies.push({ lantern: true, lfinal: fin, chochinL: i === ci, type: 'lantern', tower: true, name: 'Фонарь-печать', x, y, lx: x, ly: y, r: 18, hp: 4, maxHp: 4, hits: 4, dmg: 0, speed: 0, def: 0, eva: 0, kx: 0, ky: 0, flash: 0, flashCd: 0, spawnT: 1, st: null, state: 'idle', t: 0, cd: 99, anim: rand(TAU), face: 1, gold: 0, xp: 0, souls: 0, loc: 4, owner: e, lastHit: -1 }); }
+    G.enemies.push({ lantern: true, lfinal: fin, chochinL: i === ci, type: 'lantern', tower: true, name: 'Фонарь-печать', x, y, lx: x, ly: y, r: 18, hp: 4, maxHp: 4, hits: 4, dmg: 0, speed: 0, def: 0, eva: 0, kx: 0, ky: 0, flash: 0, flashCd: 0, spawnT: 1, st: null, state: 'idle', t: 0, cd: 99, anim: rand(TAU), face: 1, gold: 0, xp: 0, souls: 0, loc: LOC_TOWER, owner: e, lastHit: -1 }); }
   if (o.ph >= 2) onmyoCaptives(e, o.ph === 2 ? 4 : 6);
   banner(fin ? '🏮 Девять фонарей!' : '🏮 Фонари-печати!', fin ? 'Найди фонарь с тёплым светом — в нём Тётин' : 'Онмёдзи укрылся щитом — разбей фонари и освободи духов'); SFX.warn();
 }
@@ -6023,7 +6033,7 @@ function onmyoTalisman(e, ox, oy) { // офуда на полу: через 1 с
   const t = addTele({ type: 'circle', x: clamp(hero.x + ox, TW.AX0 + 40, TW.AX1 - 40), y: clamp(hero.y + oy, TW.AY0 + 50, TW.AY1 - 30), r: 70, dur: 1.0, owner: e, ofuda: true, onFire: () => { if (!hero.dead && dist(hero.x, hero.y, t.x, t.y) < t.r) { if (!ST.ru.noSlow) hero.slowT = Math.max(hero.slowT || 0, 1.5); damageHero(e.dmg * 0.25); spawnText(hero.x, hero.y - 92, '符 Ловушка!', '#c99aff', 13); } } });
 }
 function onmyoCaptives(e, n) { // пленные духи кружат у фонарей и отталкивают Аки; удар освобождает
-  const L = G.enemies.filter(x => x.lantern && !x.dead); for (let i = 0; i < n && L.length; i++) { const l = L[i % L.length]; G.enemies.push({ captive: true, type: 'captive', tower: true, name: 'Пленный дух', anchor: l, oa: rand(TAU), x: l.x + 50, y: l.y, r: 14, hp: 1, maxHp: 1, dmg: 0, speed: 0, def: 0, eva: 0, kx: 0, ky: 0, flash: 0, flashCd: 0, spawnT: 1, st: null, state: 'idle', t: 0, cd: 99, anim: rand(TAU), face: 1, gold: 0, xp: 0, souls: 0, loc: 4 }); }
+  const L = G.enemies.filter(x => x.lantern && !x.dead); for (let i = 0; i < n && L.length; i++) { const l = L[i % L.length]; G.enemies.push({ captive: true, type: 'captive', tower: true, name: 'Пленный дух', anchor: l, oa: rand(TAU), x: l.x + 50, y: l.y, r: 14, hp: 1, maxHp: 1, dmg: 0, speed: 0, def: 0, eva: 0, kx: 0, ky: 0, flash: 0, flashCd: 0, spawnT: 1, st: null, state: 'idle', t: 0, cd: 99, anim: rand(TAU), face: 1, gold: 0, xp: 0, souls: 0, loc: LOC_TOWER }); }
 }
 function captiveUpdate(c, dt) {
   const a = c.anchor && !c.anchor.dead ? c.anchor : null; c.oa += dt * 1.6; const cx = a ? a.x : c.x, cy = a ? a.y : c.y; c.x = cx + Math.cos(c.oa) * 55; c.y = cy + Math.sin(c.oa) * 30;
@@ -6076,7 +6086,7 @@ function towerSpawnBoss() {
     const key = TOWER_BOSS[f] || '1-1', [l, z] = key.split('-').map(Number), B = LOCS[l].zones[z].boss;
     const e = { boss: true, tower: true, type: 'boss', kind: B.kind, bkey: key, name: 'Тень · ' + B.name, col: B.col, col2: B.col2, attacks: B.attacks, x: clamp(hero.x + 560, TW.AX0 + 300, TW.AX1 - 120), y: TW.CY, z: 1, arena: { x: TW.CX, y: TW.CY, z: 1 }, r: 30,
       hp: 1000 * Z.hpM * (B.hpX || 1), maxHp: 1000 * Z.hpM * (B.hpX || 1), dmg: 16 * Z.dmgM * (B.dmgX || 1), speed: 82 * (Z.spd || 1), gold: Z.goldM * 600, souls: 0, state: 'move', t: 0, cd: 2, kx: 0, ky: 0, flash: 0,
-      face: -1, burnT: 0, burnDps: 0, burnTick: 0, anim: 0, moving: false, spawnT: 0, swingT: 0, muzzle: 0, aim: 0, engaged: false, rib: B.kind === 'ninja' ? new Ribbon(10, 7) : null, lastAtk: '', loc: 4, xp: 60 * Z.xpM, aura: false, elem: B.elem || null, def: Z.def * 0.8, eva: Z.eva * 0.5 };
+      face: -1, burnT: 0, burnDps: 0, burnTick: 0, anim: 0, moving: false, spawnT: 0, swingT: 0, muzzle: 0, aim: 0, engaged: false, rib: B.kind === 'ninja' ? new Ribbon(10, 7) : null, lastAtk: '', loc: LOC_TOWER, xp: 60 * Z.xpM, aura: false, elem: B.elem || null, def: Z.def * 0.8, eva: Z.eva * 0.5 };
     if (Z.arm < 1) e.tArm = Z.arm;
     if (f === 50) onmyoSpawn(e); // особый босс 50-го этажа
     tw.boss = e; G.bosses[1] = e; G.enemies.push(e); burst(e.x, e.y - 40, 30, '60,20,50', 160, 1, 20, 'smoke');
@@ -6157,7 +6167,7 @@ function genTowerWorld() {
   W(0, 0, 3300, TW.AY0); W(0, TW.AY1, 3300, CFG.WORLD_H - TW.AY1); W(TW.AX1, 0, 200, CFG.WORLD_H); W(-200, 0, 210, CFG.WORLD_H);
   WORLD.obstacles.push({ kind: 'col', x: FORGE.x - 55, y: FORGE.sy - 50, w: 110, h: 50 }, { kind: 'col', x: SHOP.x - 58, y: SHOP.sy - 40, w: 116, h: 40 });
   WORLD.obstacles.push({ kind: 'col', x: PORTAL.x - 68, y: PORTAL.sy - 8, w: 14, h: 10 }, { kind: 'col', x: PORTAL.x + 54, y: PORTAL.sy - 8, w: 14, h: 10 });
-  const R = mulberry32(LOCS[4].seed); WORLD.lamps = [];
+  const R = mulberry32(LOCS[LOC_TOWER].seed); WORLD.lamps = [];
   for (let x = 160; x < TW.AX1; x += 260) for (const y of [TW.AY0 - 6, TW.AY1 + 4]) WORLD.lamps.push({ x: x + R() * 30, y, dir: 1, col: R() < 0.5 ? '255,70,120' : '180,90,255', alt: R() < 0.4, brazier: true });
   G.twFloorCv = null; // фон арены нарисуется заранее в картинку
 }
@@ -6334,7 +6344,7 @@ function towerSprite(e, st, fr) {
   const key = `${e.type}|${e.dloc}|${e.elem || ''}|${st}|${fr}`; let c = SPR.map.get(key); if (c) return c;
   c = document.createElement('canvas'); c.width = Math.ceil(SPR_W * res); c.height = Math.ceil(SPR_H * res);
   const x = c.getContext('2d'); x.setTransform(res, 0, 0, res, SPR_OX * res, SPR_OY * res);
-  const f = { type: e.type, dloc: e.dloc, loc: 4, elem: e.elem, x: 0, y: 0, z: 1, elite: false, hp: 1, maxHp: 1, spawnT: 1, squash: 0, flash: 0, face: 1, anim: fr / 6 * TAU, moving: st === 'm', state: st === 'w' ? 'windup' : st === 'd' ? 'dash' : 'move', swingT: st === 's' ? 0.12 : 0, muzzle: 0, aim: 0, rib: null, buffT: 0, r: e.r, noIcon: true };
+  const f = { type: e.type, dloc: e.dloc, loc: LOC_TOWER, elem: e.elem, x: 0, y: 0, z: 1, elite: false, hp: 1, maxHp: 1, spawnT: 1, squash: 0, flash: 0, face: 1, anim: fr / 6 * TAU, moving: st === 'm', state: st === 'w' ? 'windup' : st === 'd' ? 'dash' : 'move', swingT: st === 's' ? 0.12 : 0, muzzle: 0, aim: 0, rib: null, buffT: 0, r: e.r, noIcon: true };
   const hx = hero.x, hy = hero.y; hero.x = 400; hero.y = -14; // прицел стрелков — прямо перед собой
   try { if (e.dloc === 3) drawMob3(x, f, fr * 0.35); else drawEnemy(x, Object.assign(f, { tower: false }), fr * 0.35); } finally { hero.x = hx; hero.y = hy; }
   SPR.map.set(key, c); return c;
@@ -6405,6 +6415,125 @@ function towerBuy(id) {
   S.gold -= p; R.buys[id] = (R.buys[id] || 0) + 1; S.inv[id] = invN(id) + 1; SFX.coin(); toast(`${ITEMS[id].icon} Куплено: ${ITEMS[id].name}`); save(); renderShop();
 }
 // =====================================================================
+//  БЛОК 11.18. МИРОВОЙ БОСС (этап 1): арена 99, четыре зоны, слои защиты, умения, награды
+// =====================================================================
+const WB = { AX0: 1040, AX1: 3060, AY0: 1060, AY1: 2340, CX: 2050, CY: 1700, SAFE_X: 1150, HP: 200e9 }; // HP — на день, при Мировой угрозе 0 (решение 02.12)
+const ZONESWB = [
+  { name: 'Холл арены', short: 'Холл', x0: 0, x1: 1000, safe: true, g0: '#06101a', g1: '#0b1826', neon: ['#5ad0ff', '#ffd76a'], roof: '#0c1622', mini: '#5ad0ff' },
+  Object.assign({}, ZONES3[4], { name: 'Арена Мирового босса', short: 'Арена', x0: 1000, x1: 3100, lvl: 4, boss: null, count: 0, neon: ['#5ad0ff', '#ffd76a', '#8a7dff', '#ff8a5c'], mini: '#5ad0ff' }),
+];
+for (let i = 2; i <= 4; i++) ZONESWB.push(Object.assign({}, ZONESWB[1], { x0: 1e9, x1: 1e9 })); // запасные записи: код, читающий ZONES[1..4], не падает (zoneAt их не выбирает)
+LOCS[LOC_WB] = { name: 'Арена Мирового босса', theme: 'wb', seed: 99099, zones: ZONESWB, kanji: ['', ''] };
+LOC_FACTOR[LOC_WB] = 4;
+const wbUnlocked = () => WB_UNLOCK_LOC <= 1 || !!S['unlock' + WB_UNLOCK_LOC];
+const wbSaturday = (ts = Date.now()) => { const p = kyivParts(ts); return new Date(Date.UTC(p.y, p.m - 1, p.d)).getUTCDay() === 6; };
+const wbOpen = () => wbUnlocked() && (wbSaturday() || !!(S.wb && S.wb.force));
+const wbMaxHp = () => WB.HP;
+function wbNextSat() { const p = kyivParts(); const wd = new Date(Date.UTC(p.y, p.m - 1, p.d)).getUTCDay(); return (6 - wd + 7) % 7 || 7; } // дней до следующей субботы
+// ---------- Сохранение: S.wb ----------
+function wbNewDay(day) { return { day, lost: 0, zt: [0, 0, 0, 0], th: 0, ph: 0, killed: false }; }
+function fixWb() {
+  let W = S.wb; if (!W || typeof W !== 'object') W = S.wb = {};
+  W.force = !!W.force; W.fromLoc = [1, 2, 3].includes(W.fromLoc) ? W.fromLoc : 1;
+  for (const k of ['frM', 'frA', 'tears']) W[k] = Math.max(0, Math.floor(+W[k] || 0));
+  if (!W.pool || typeof W.pool !== 'object') W.pool = {};
+  const D = W.d;
+  if (D && (typeof D !== 'object' || typeof D.day !== 'string')) W.d = null;
+  else if (D) { D.lost = clamp(+D.lost || 0, 0, wbMaxHp()); if (!Array.isArray(D.zt) || D.zt.length !== 4) D.zt = [0, 0, 0, 0]; D.zt = D.zt.map(v => clamp(+v || 0, 0, 3600)); D.th = clamp(D.th | 0, 0, 10); D.ph = (D.ph | 0) & 15; D.killed = !!D.killed; }
+}
+function wbDay() { const W = S.wb, key = kyivDay(); if (!W.d || W.d.day !== key) W.d = wbNewDay(key); return W.d; } // прогресс дня: новая суббота — всё заново
+// ---------- Вход и выход ----------
+function wbEnter() {
+  if (!wbUnlocked()) { toast(`⚔ Арена Мирового босса откроется после ${LOCS[WB_UNLOCK_LOC] ? 'открытия карты «' + LOCS[WB_UNLOCK_LOC].name + '»' : 'новой карты'}`); SFX.fail(); return; }
+  if (!wbOpen()) { toast('⚔ Мировой босс приходит только по субботам'); SFX.fail(); return; }
+  if ([1, 2, 3].includes(S.loc)) S.wb.fromLoc = S.loc;
+  wbDay(); travelTo(LOC_WB);
+}
+function wbExit(timeUp) {
+  travelTo(S.wb.fromLoc || 1);
+  if (timeUp) setTimeout(() => banner('⚔ Суббота закончилась', 'Мировой босс ушёл до следующей недели'), 120);
+}
+function wbOnArrive() { // вызывается из travelTo после постройки мира арены
+  document.body.classList.add('in-wb');
+  G.wb = { zi: -1, outT: 0, endAt: 0, saveT: 0 };
+  setTimeout(() => banner('⚔ Арена Мирового босса', 'Холл — безопасная зона · портал ведёт обратно'), 60);
+}
+function wbOnLeave() { document.body.classList.remove('in-wb'); G.wb = null; }
+function wbUpdate(dt) {
+  const g = G.wb; if (!g) return;
+  if (!g.endAt && !wbOpen()) { g.endAt = performance.now() + 5000; banner('⚔ Суббота закончилась!', 'Через 5 секунд героиня вернётся домой'); SFX.warn(); }
+  if (g.endAt && performance.now() >= g.endAt) { wbExit(true); return; }
+}
+function wbSpawns(dt) { }
+// ---------- Мир арены ----------
+function genWbWorld() {
+  WORLD.theme = 'wb'; WORLD.torii = { x: -9999, y: -9999 };
+  WORLD.streets = [{ y0: WB.AY0, y1: WB.AY1, main: true }];
+  const W = (x, y, w, h) => WORLD.obstacles.push({ kind: 'wall', x, y, w, h });
+  W(0, 0, 3300, WB.AY0); W(0, WB.AY1, 3300, CFG.WORLD_H - WB.AY1); W(WB.AX1, 0, 200, CFG.WORLD_H); W(-200, 0, 210, CFG.WORLD_H);
+  WORLD.obstacles.push({ kind: 'col', x: FORGE.x - 55, y: FORGE.sy - 50, w: 110, h: 50 }, { kind: 'col', x: SHOP.x - 58, y: SHOP.sy - 40, w: 116, h: 40 });
+  WORLD.obstacles.push({ kind: 'col', x: PORTAL.x - 68, y: PORTAL.sy - 8, w: 14, h: 10 }, { kind: 'col', x: PORTAL.x + 54, y: PORTAL.sy - 8, w: 14, h: 10 });
+  const R = mulberry32(LOCS[LOC_WB].seed); WORLD.lamps = [];
+  for (let x = 160; x < WB.AX1; x += 260) for (const y of [WB.AY0 - 6, WB.AY1 + 4]) WORLD.lamps.push({ x: x + R() * 30, y, dir: 1, col: R() < 0.5 ? '90,208,255' : '255,215,106', brazier: true });
+  G.wbFloorCv = null;
+}
+function wbBuildFloor() { // каменная арена грозы: рисуется один раз в картинку
+  const w = WB.AX1 - WB.AX0, h = WB.AY1 - WB.AY0, res = GFX.level >= 2 ? 0.5 : 0.35, c = document.createElement('canvas'); c.width = Math.round(w * res); c.height = Math.round(h * res);
+  const x = c.getContext('2d'); x.scale(res, res);
+  const g = x.createRadialGradient(w / 2, h / 2, 60, w / 2, h / 2, w * 0.65); g.addColorStop(0, '#16233a'); g.addColorStop(1, '#070c16'); x.fillStyle = g; x.fillRect(0, 0, w, h);
+  const R = mulberry32(9901); x.strokeStyle = 'rgba(140,190,255,0.06)'; x.lineWidth = 2;
+  for (let yy = 0; yy < h; yy += 96) for (let xx = (yy / 96 % 2) * 48; xx < w; xx += 96) { x.strokeRect(xx + 2, yy + 2, 92, 92); if (R() < 0.12) { x.fillStyle = 'rgba(90,120,170,0.08)'; x.fillRect(xx + 6, yy + 6, 84, 84); } }
+  const cx = WB.CX - WB.AX0, cy = WB.CY - WB.AY0; x.strokeStyle = 'rgba(90,208,255,0.16)'; x.lineWidth = 6;
+  for (const r of [260, 470]) { x.beginPath(); x.ellipse(cx, cy, r, r * 0.62, 0, 0, TAU); x.stroke(); }
+  x.font = '700 120px "Yu Gothic","Meiryo",sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = 'rgba(255,215,106,0.07)'; x.fillText('雷', cx, cy);
+  G.wbFloorCv = c; G.wbFloorKey = GFX.level;
+}
+function drawWbGround(ctx, v, t) {
+  ctx.fillStyle = '#04070d'; ctx.fillRect(v.x0, v.y0, v.x1 - v.x0, v.y1 - v.y0);
+  if (!G.wbFloorCv || G.wbFloorKey !== GFX.level) wbBuildFloor();
+  if (v.x0 < CFG.BASE_X) { // холл: плиты и дорожка к арене
+    const g = ctx.createLinearGradient(0, WB.AY0, 0, WB.AY1); g.addColorStop(0, '#0c1626'); g.addColorStop(0.5, '#142238'); g.addColorStop(1, '#0c1626');
+    ctx.fillStyle = g; ctx.fillRect(Math.max(0, v.x0), WB.AY0, WB.AX0 - Math.max(0, v.x0), WB.AY1 - WB.AY0);
+    ctx.strokeStyle = 'rgba(160,210,255,0.05)'; ctx.lineWidth = 1; ctx.beginPath();
+    for (let x = 0; x < CFG.BASE_X; x += 80) { ctx.moveTo(x, WB.AY0); ctx.lineTo(x, WB.AY1); } for (let y = WB.AY0; y < WB.AY1; y += 80) { ctx.moveTo(0, y); ctx.lineTo(CFG.BASE_X, y); } ctx.stroke();
+    ctx.fillStyle = 'rgba(40,90,150,0.25)'; ctx.fillRect(0, WB.CY - 46, WB.AX0, 92); ctx.strokeStyle = 'rgba(255,215,106,0.3)'; ctx.lineWidth = 2; ctx.strokeRect(-4, WB.CY - 40, WB.AX0 + 4, 80);
+  }
+  if (v.x1 > WB.AX0) ctx.drawImage(G.wbFloorCv, WB.AX0, WB.AY0, WB.AX1 - WB.AX0, WB.AY1 - WB.AY0);
+  ctx.fillStyle = '#070b14'; ctx.fillRect(v.x0, v.y0, v.x1 - v.x0, Math.max(0, WB.AY0 - v.y0)); ctx.fillRect(v.x0, WB.AY1, v.x1 - v.x0, Math.max(0, v.y1 - WB.AY1)); if (v.x1 > WB.AX1) ctx.fillRect(WB.AX1, v.y0, v.x1 - WB.AX1, v.y1 - v.y0);
+  ctx.strokeStyle = 'rgba(90,208,255,0.45)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(0, WB.AY0); ctx.lineTo(WB.AX1, WB.AY0); ctx.moveTo(0, WB.AY1); ctx.lineTo(WB.AX1, WB.AY1); ctx.lineTo(WB.AX1, WB.AY0); ctx.stroke();
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  for (const l of WORLD.lamps) { // фонари: мягкое свечение без мерцания
+    if (l.x < v.x0 - 120 || l.x > v.x1 + 120 || l.y < v.y0 - 120 || l.y > v.y1 + 120) continue;
+    const pu = 0.85 + 0.15 * Math.sin(t * 1.1 + l.x * 0.01), gg = ctx.createRadialGradient(l.x, l.y, 0, l.x, l.y, 90);
+    gg.addColorStop(0, `rgba(${l.col},${0.24 * pu})`); gg.addColorStop(1, `rgba(${l.col},0)`); ctx.fillStyle = gg; ctx.beginPath(); ctx.arc(l.x, l.y, 90, 0, TAU); ctx.fill();
+    ctx.fillStyle = `rgba(${l.col},0.8)`; ctx.beginPath(); ctx.ellipse(l.x, l.y - 4, 6, 9, 0, 0, TAU); ctx.fill();
+  }
+  ctx.restore();
+}
+function drawWbHUD(ctx, sw, sh, t) {
+  const g = G.wb; if (!g) return;
+  ctx.textAlign = 'center'; ctx.font = '800 18px "Segoe UI",sans-serif'; ctx.fillStyle = '#d6f0ff'; ctx.shadowColor = '#5ad0ff'; ctx.shadowBlur = 12;
+  ctx.fillText('⚔ Арена Мирового босса', sw / 2, 28); ctx.shadowBlur = 0;
+  if (g.endAt) { const s2 = Math.max(0, Math.ceil((g.endAt - performance.now()) / 1000)); ctx.font = '800 26px "Segoe UI",sans-serif'; ctx.fillStyle = '#ffb08a'; ctx.fillText(`Возвращение через ${s2}…`, sw / 2, sh * 0.42); }
+}
+// ---------- Вкладка портала ----------
+function wbTabHtml() {
+  const W = S.wb;
+  if (wbIn()) return `<div class="tvcard cur" style="grid-column:1/-1"><div class="tv-ic">⚔</div><b>Выход с арены</b><small>Отнятое здоровье босса и пройденные зоны сохраняются до конца субботы — можно вернуться через портал. Героиня окажется в безопасной зоне локации «${LOCS[W.fromLoc || 1].name}».</small><button class="primary" data-act="wbexit">Выйти с арены</button></div>`;
+  if (!wbUnlocked()) return `<div class="tvcard locked" style="grid-column:1/-1"><div class="tv-ic">⚔</div><b>Мировой босс</b><small>Каждую субботу на арене появляется огромный босс. Общая полоска здоровья на весь день, награды за пройденные пороги.</small><span class="tv-st">🔒 Откроется после открытия карты «${(LOCS[WB_UNLOCK_LOC] || LOCS[1]).name}»</span></div>`;
+  const open = wbOpen(), n = wbNextSat();
+  return `<div class="tvcard cur" style="grid-column:1/-1;border-color:#5ad0ff;box-shadow:0 0 26px -8px #5ad0ff"><div class="tv-ic">⚔</div><b>Мировой босс</b>
+    <small>Каждую субботу (00:00–23:59 по Киеву). Полоска здоровья босса общая на весь день: выходы и поражения её не сбрасывают. Своё снаряжение; руны, звёзды и деревня действуют.</small>
+    <span class="tv-st">${open ? 'Босс на арене — сегодня суббота' : `Следующий приход: через ${n} ${n === 1 ? 'день' : n < 5 ? 'дня' : 'дней'} (суббота)`}</span>
+    <button class="primary big" style="margin-top:10px" data-act="wbenter" ${open ? '' : 'disabled'}>⚔ На арену</button></div>`;
+}
+function wbTravelClick(b) {
+  const act = b.dataset.act;
+  if (act === 'wbenter') { closeTravel(); wbEnter(); return true; }
+  if (act === 'wbexit') { closeTravel(); wbExit(false); return true; }
+  return false;
+}
+// =====================================================================
 //  БЛОК 11.13. ТРЕНИРОВОЧНОЕ ЧУЧЕЛО И ДПС-МЕТР
 //  Чучело стоит на базе (кроме башни): не атакует и не умирает, его здоровье и защита —
 //  как у обычного врага самого дальнего района текущей локации. Замер — 15 секунд.
@@ -6421,7 +6550,7 @@ function makeDummy() {
   return { dummy: true, type: 'dummy', x: DUMMY.x, y: DUMMY.y, z, loc: S.loc, r: 22, hp, maxHp: hp, def: Z.def || 0, eva: Z.eva || 0, dmg: 0, speed: 0, kx: 0, ky: 0, flash: 0, flashCd: 0, squash: 0, spawnT: 1, burnT: 0, burnDps: 0, burnTick: 0, anim: 0, face: 1, wob: 0, xp: 0, gold: 0, souls: 0, state: 'idle', t: 0, cd: 99 };
 }
 function ensureDummy() {
-  if (towerIn()) return; let d = G.dummy;
+  if (offMap()) return; let d = G.dummy;
   if (!d || d.loc !== S.loc || d.z !== Math.max(1, locMaxZone())) d = G.dummy = makeDummy();
   d.dead = false; if (!G.enemies.includes(d)) G.enemies.push(d);
 }
@@ -6474,7 +6603,7 @@ function drawDpsList(ctx, x, y, w, rows, max) {
 const EL_SRC = ['fire', 'poison', 'ice', 'chain', 'react', 'oni', 'burn'];
 const dummyElemShare = s => s && s.sum > 0 ? EL_SRC.reduce((a, k) => a + (s.tot[k] || 0), 0) / s.sum : 0;
 function drawDummyPanel(ctx, sw, sh) {
-  const e = G.dummy; if (!e || towerIn() || !G.enemies.includes(e)) return;
+  const e = G.dummy; if (!e || offMap() || !G.enemies.includes(e)) return;
   const s = G.dsess, near = dist(hero.x, hero.y, e.x, e.y) < 430; if (!near && !(s && !s.done)) return;
   const z = G.cam.zoom, px = sw / 2 + (e.x - G.cam.x) * z, py = sh / 2 + (e.y - 112 - G.cam.y) * z;
   const rows = s ? dpsRows(s.tot, s.sum) : [], w = 264, h = s ? 92 + Math.min(8, rows.length) * 18 + (s.done ? 18 : 0) : 54, x = clamp(px - w / 2, 8, sw - w - 8), y = clamp(py - h - 14, 8, sh - h - 8);
@@ -6567,10 +6696,10 @@ function vCrystalScene() {
   setTimeout(() => vEvent('crystal'), 1200); setTimeout(() => vSayBox('Староста Мори', 'Аки, ты вернула свет барьеру! Деревня снова дышит. Давай начнём с Ратуши — а там и соседи вернутся домой.', '🏯'), 2600);
   save();
 }
-function vGoalLine() { const v = S.village; return v && !v.crystal && !towerIn() ? `💎 Собери осколки кристалла у 4 стражей Токио (${vShardN()}/4)` : null; }
+function vGoalLine() { const v = S.village; return v && !v.crystal && !offMap() ? `💎 Собери осколки кристалла у 4 стражей Токио (${vShardN()}/4)` : null; }
 function drawVillageGoal(ctx) {
   const line = vGoalLine(); if (!line) return;
-  const A = S.quests.active, x = 16, y0 = (G.helpT > 0 && !towerIn() ? 302 : 176) + (A.length ? 30 + A.length * 40 + 8 : 0), w = 312, h = 30;
+  const A = S.quests.active, x = 16, y0 = (G.helpT > 0 && !offMap() ? 302 : 176) + (A.length ? 30 + A.length * 40 + 8 : 0), w = 312, h = 30;
   glass(ctx, x, y0, w, h, 10); ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
   ctx.font = '700 11.5px "Segoe UI",sans-serif'; ctx.fillStyle = '#8fe8ff'; ctx.fillText(line, x + 12, y0 + h / 2);
 }
@@ -6630,7 +6759,7 @@ function vTick() {
     const q = v.queue.shift(); if (v.steps[q.id] + 1 !== q.step) continue;
     v.steps[q.id] = q.step; done = true; vEvent('built', q.id);
   }
-  if (done) { refreshStats(); save(); if (S.loc !== 4 && WORLD.obstacles) vWallObs(); }
+  if (done) { refreshStats(); save(); if (S.loc !== LOC_TOWER && WORLD.obstacles) vWallObs(); }
 }
 
 // ---- Бонусы деревни (в Башне не действуют) ----
@@ -6655,13 +6784,13 @@ function applyVillageStats(st) {
   st.vReduce = vBonus('reduce'); st.vDrop = vBonus('drop');
 }
 function vZoneChange(prev, z) {
-  if (towerIn()) return;
+  if (offMap()) return;
   if (z === 0 && prev > 0) vBaseEnter();
   if (prev === 0 && z > 0 && vStep('tea') >= 1) { G.teaT = vBonus('teaDur'); refreshStats(); spawnText(hero.x, hero.y - 96, `🍵 Чай О-Тя: урон +${Math.round(vBonus('tea') * 100)}%`, '#ffd9a0', 15, true); }
 }
 function vUpdate(dt) { vResUpdate(dt); if (G.teaT > 0) { G.teaT -= dt; if (G.teaT <= 0) { G.teaT = 0; refreshStats(); } } }
 function vGift() {
-  const lv = vStep('shop'); if (!lv || towerIn()) return; const day = kyivDay(); if (S.village.giftDay === day) return;
+  const lv = vStep('shop'); if (!lv || offMap()) return; const day = kyivDay(); if (S.village.giftDay === day) return;
   S.village.giftDay = day; const id = (+day.slice(-2)) % 2 ? 'potion' : 'talisman'; S.inv[id] = (S.inv[id] || 0) + 1;
   let txt = `${ITEMS[id].icon} ${ITEMS[id].name}`; if (lv >= 3) { S.inv.stone = (S.inv.stone || 0) + 1; txt += ` и ${ITEMS.stone.icon} ${ITEMS.stone.name}`; }
   toast(`🏮 Лавочница Пон: «Это тебе, Аки!» — ${txt}`); SFX.coin(); save();
@@ -6684,13 +6813,13 @@ function vTowerSync() { const X = vWallX(); for (const id in VT_SLOTS) { const s
 function vTowersBuilt() { const X = vWallX(), out = []; for (const id in VT_SLOTS) for (let i = 0; i < vStep(id); i++) out.push({ id, i, x: X + VT_SLOTS[id][i][0], y: VT_SLOTS[id][i][1] }); return out; }
 function vWallObs() { // препятствия стены и вышек; вызывается при генерации базы и после каждой постройки
   WORLD.obstacles = WORLD.obstacles.filter(o => !o.vWall); vTowerSync();
-  const on = !towerIn() && !!(S.village && S.village.crystal) && vStep('palisade') >= 1, X = vWallX(); G.vWallOn = on; G.vWallX = X; if (towerIn()) return;
+  const on = !offMap() && !!(S.village && S.village.crystal) && vStep('palisade') >= 1, X = vWallX(); G.vWallOn = on; G.vWallX = X; if (offMap()) return;
   if (on) WORLD.obstacles.push({ kind: 'col', vWall: true, x: X - 12, y: 0, w: 24, h: VWALL.g0 }, { kind: 'col', vWall: true, x: X - 12, y: VWALL.g1, w: 24, h: CFG.WORLD_H - VWALL.g1 });
   for (const t of vTowersBuilt()) { const p = VPLOTS[t.id]; WORLD.obstacles.push({ kind: 'col', vWall: true, x: t.x - p.w * 0.38, y: t.y - 26, w: p.w * 0.76, h: 22 }); }
 }
-function vWallBlock(o, ox) { if (!G.vWallOn || towerIn()) return; const X = G.vWallX; if ((ox < X) !== (o.x < X) && (o.y < VWALL.g0 + 8 || o.y > VWALL.g1 - 8)) o.x = ox < X ? Math.min(ox, X - 14 - (o.r || 0)) : Math.max(ox, X + 14 + (o.r || 0)); } // рывок не проскакивает сквозь стену
+function vWallBlock(o, ox) { if (!G.vWallOn || offMap()) return; const X = G.vWallX; if ((ox < X) !== (o.x < X) && (o.y < VWALL.g0 + 8 || o.y > VWALL.g1 - 8)) o.x = ox < X ? Math.min(ox, X - 14 - (o.r || 0)) : Math.max(ox, X + 14 + (o.r || 0)); } // рывок не проскакивает сквозь стену
 function vWallSteer(h, a) { // авто-охота: цель или якорь по ту сторону стены — сначала к воротам
-  if (!a || a.dodge || !G.vWallOn || towerIn()) return a; const X = G.vWallX, tg = G.autoTarget && !G.autoTarget.dead ? G.autoTarget : null, d = tg || G.autoAnchor; if (!d) return a;
+  if (!a || a.dodge || !G.vWallOn || offMap()) return a; const X = G.vWallX, tg = G.autoTarget && !G.autoTarget.dead ? G.autoTarget : null, d = tg || G.autoAnchor; if (!d) return a;
   if ((h.x < X) === (d.x < X) || (h.y > VWALL.g0 + 30 && h.y < VWALL.g1 - 30)) return a;
   const gx = h.x < X ? X - 50 : X + 50, gy = (VWALL.g0 + VWALL.g1) / 2, l = Math.hypot(gx - h.x, gy - h.y) || 1; return { x: (gx - h.x) / l, y: (gy - h.y) / l, mag: 1 };
 }
@@ -6712,7 +6841,7 @@ const vPrice = c => `<span class="pr g">¥${fmt(c.gold)}</span>${c.souls ? `<spa
 const vDur = ms => { const m = Math.round(ms / 60000); return m >= 60 ? `${Math.floor(m / 60)} ч${m % 60 ? ' ' + (m % 60) + ' мин' : ''}` : `${m} мин`; };
 const vLeft = ms => { const s = Math.max(0, Math.ceil(ms / 1000)), h = Math.floor(s / 3600); return (h ? h + ':' + String(Math.floor(s % 3600 / 60)).padStart(2, '0') : Math.floor(s / 60)) + ':' + String(s % 60).padStart(2, '0'); };
 function openVillage() {
-  if (towerIn()) { toast('🏯 Деревня осталась снаружи башни'); return; }
+  if (offMap()) { toast('🏯 Деревня осталась снаружи башни'); return; }
   if (G.villageOpen) return; G.villageOpen = true; G.vSel = G.vSel || 'ratusha'; $('#village').classList.remove('hidden'); renderVillage(); SFX.click();
 }
 function closeVillage() { if (!G.villageOpen) return; G.villageOpen = false; $('#village').classList.add('hidden'); save(); }
@@ -6749,7 +6878,7 @@ $('#village').addEventListener('click', ev => {
   renderVillage();
 });
 function vCircle(h) {
-  const d = towerIn() ? 1e9 : dist(h.x, h.y, RATUSHA.x, RATUSHA.y);
+  const d = offMap() ? 1e9 : dist(h.x, h.y, RATUSHA.x, RATUSHA.y);
   if (d < RATUSHA.r) { if (!G.inVillageCircle) { G.inVillageCircle = true; openVillage(); } }
   else if (d > RATUSHA.r + 16 && G.inVillageCircle) { G.inVillageCircle = false; closeVillage(); }
 }
@@ -6894,7 +7023,7 @@ function vDecorExisting(ctx, t) { // фонарики у кузницы, лав�
   for (const id in spots) { const s = vStep(id); if (!s) continue; const [x, y, dx] = spots[id]; vLantern(ctx, x - dx, y, P, 1.2); if (s >= 2) vLantern(ctx, x + dx, y, P, 1.2); if (s >= 3) vFlag(ctx, x + dx + 12, y + 60, 54, P.edge, P); }
 }
 function drawVillageGround(ctx, v, t) { // под объектами: купол барьера и круг Ратуши
-  if (towerIn() || v.x0 > baseW() + 200) return; const SV = S.village;
+  if (offMap() || v.x0 > baseW() + 200) return; const SV = S.village;
   if (SV.crystal) {
     G.vDomeT = Math.min(2.5, (G.vDomeT ?? 2.5) + 1 / 60); const rise = 1 - Math.pow(1 - G.vDomeT / 2.5, 3), ry = (700 + vLevel() / 45 * 1050) * rise, pu = 0.85 + 0.15 * Math.sin(t * 1.2);
     ctx.save(); ctx.beginPath(); ctx.rect(0, 0, baseW(), CFG.WORLD_H); ctx.clip();
@@ -6907,7 +7036,7 @@ function drawVillageGround(ctx, v, t) { // под объектами: купол
   ctx.font = '600 15px "Yu Gothic","Meiryo",sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = `rgba(255,225,160,${0.8 * act})`; ctx.fillText('村', x, y); ctx.restore();
 }
 function drawVillageLabels(ctx, v, t) {
-  if (towerIn() || !S.village.crystal || v.x0 > baseW() + 200) return; const now = Date.now();
+  if (offMap() || !S.village.crystal || v.x0 > baseW() + 200) return; const now = Date.now();
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = '700 13px "Segoe UI",sans-serif';
   for (const id in VPLOTS) {
     const p = VPLOTS[id]; if (p.y < v.y0 - 60 || p.y - p.h > v.y1 + 60) continue; const q = S.village.queue.find(x => x.id === id);
@@ -6916,7 +7045,7 @@ function drawVillageLabels(ctx, v, t) {
     ctx.fillStyle = q ? '#ffd27a' : vStep(id) >= V_MAX ? '#ffd76a' : '#cfe9ff'; ctx.fillText(txt, lx, ly);
   }
 }
-function vPushPlots(L, v) { G.vResDrawn = 0; if (towerIn() || v.x0 > baseW() + 200) return; const vis = (y, h) => y + 40 > v.y0 && y - h - 80 < v.y1;
+function vPushPlots(L, v) { G.vResDrawn = 0; if (offMap() || v.x0 > baseW() + 200) return; const vis = (y, h) => y + 40 > v.y0 && y - h - 80 < v.y1;
   for (const id in VPLOTS) { const p = VPLOTS[id];
     if (id === 'palisade' && vStep(id) >= 1) { for (let y = 40; y < CFG.WORLD_H - 40; y += VWALL.seg) { const y1 = Math.min(y + VWALL.seg, CFG.WORLD_H - 40); if (y1 <= VWALL.g0 || y >= VWALL.g1) { if (vis(y1, 90)) L.push({ y: y1, k: 15, o: 'wl:' + y }); } else { if (y < VWALL.g0 && vis(VWALL.g0, 90)) L.push({ y: VWALL.g0, k: 15, o: 'wl:' + y + ':' + VWALL.g0 }); if (y1 > VWALL.g1 && vis(y1, 90)) L.push({ y: y1, k: 15, o: 'wl:' + VWALL.g1 + ':' + y1 }); } } for (const gy of [VWALL.g0, VWALL.g1]) if (vis(gy, 170)) L.push({ y: gy + 1, k: 15, o: 'gp:' + gy }); if (!S.village.queue.find(x => x.id === id)) continue; }
     if (VT_SLOTS[id]) { for (const tw of vTowersBuilt()) if (tw.id === id && vis(tw.y, p.h)) L.push({ y: tw.y, k: 15, o: 'tw:' + id + ':' + tw.i }); if (vStep(id) >= V_MAX && !S.village.queue.find(x => x.id === id)) continue; }
@@ -6958,7 +7087,7 @@ const VLINES = {
 const VBUILD_RES = Object.fromEntries(Object.entries(VRES).map(([id, r]) => [r.plot, id]));
 let vResKey = '', vResList = [];
 function vResidents() { // список жителей кэшируется, пока не изменились шаги построек
-  const key = !S.village || !S.village.crystal || towerIn() ? '' : VILLAGE.map(b => vStep(b.id)).join('');
+  const key = !S.village || !S.village.crystal || offMap() ? '' : VILLAGE.map(b => vStep(b.id)).join('');
   if (key === vResKey) return vResList; vResKey = key; vResList = [];
   if (key) for (const id in VRES) { const r = VRES[id]; if (vStep(r.plot) >= 1) { const [x, y] = r.at(); vResList.push({ id, x, y }); } }
   return vResList;
@@ -6968,17 +7097,17 @@ function vSay(id, kind) {
   let txt = pick(L); if (L.length > 1) while (txt === (G.vLast || {})[id]) txt = pick(L);
   (G.vLast = G.vLast || {})[id] = txt; G.vBubble = { id, text: txt, t: 3.5 }; return true;
 }
-const vOnBase = () => typeof hero !== 'undefined' && !towerIn() && hero.x < baseW();
+const vOnBase = () => typeof hero !== 'undefined' && !offMap() && hero.x < baseW();
 function vNearest() { let best = null, bd = 1e9; for (const r of vResidents()) { const d = dist(r.x, r.y, hero.x, hero.y); if (d < bd) { bd = d; best = r; } } return best; }
 function vEvent(kind, arg) {
-  if (!S.village || !S.village.crystal || towerIn()) return;
+  if (!S.village || !S.village.crystal || offMap()) return;
   if (kind === 'built') { const id = VBUILD_RES[arg] || 'mori'; if (vStep(VRES[id].plot) >= 1) vSay(id, 'built'); return; }
   if (kind === 'rank') { if (vStep('forge') >= 1) vSay('kami', 'rank'); else { const r = vNearest(); if (r) vSay(r.id, 'rank'); } return; }
   if (kind === 'crystal') { vSay('mori', 'crystal'); return; }
   if (vOnBase()) { const R = vResidents(); if (R.length) vSay(pick(R).id, kind); } else G.vPending = kind; // boss / loc — скажут, когда героиня вернётся на базу
 }
 function vHerald(kind) { if (vStep('herald') >= 1 && S.village.crystal) { G.vHeraldLine = pick(VLINES.tetsu[kind]); vSay('tetsu', kind); } }
-const vHeraldHtml = () => vStep('herald') >= 1 && S.village.crystal && !towerIn() ? `<div class="b-herald">📜 <b>Глашатай Тэцу:</b> «${G.vHeraldLine || (G.vHeraldLine = pick(VLINES.tetsu.near))}»</div>` : '';
+const vHeraldHtml = () => vStep('herald') >= 1 && S.village.crystal && !offMap() ? `<div class="b-herald">📜 <b>Глашатай Тэцу:</b> «${G.vHeraldLine || (G.vHeraldLine = pick(VLINES.tetsu.near))}»</div>` : '';
 function vLocEvent(loc) { const sd = S.village.said; if (sd['loc' + loc]) return; sd['loc' + loc] = true; if (loc > 1) vEvent('loc'); }
 function vBaseEnter() {
   if (!S.village || !S.village.crystal) return; const R = vResidents(); if (!R.length) return;
@@ -7019,7 +7148,7 @@ function drawResident(ctx, id, t) {
   if (L.kids) { one(-9, 0.72); one(9, 0.7); } else one(0, 1);
 }
 function drawVillageBubble(ctx) {
-  const b = G.vBubble; if (!b || !VRES[b.id] || towerIn()) return; const [x, y] = VRES[b.id].at();
+  const b = G.vBubble; if (!b || !VRES[b.id] || offMap()) return; const [x, y] = VRES[b.id].at();
   ctx.font = '600 13px "Segoe UI",sans-serif'; const words = b.text.split(' '), lines = []; let cur = '';
   for (const w of words) { const tst = cur ? cur + ' ' + w : w; if (ctx.measureText(tst).width > 210 && cur) { lines.push(cur); cur = w; } else cur = tst; } if (cur) lines.push(cur);
   const w = Math.max(...lines.map(l => ctx.measureText(l).width)) + 20, h = lines.length * 17 + 26, bx = clamp(x, w / 2 + 4, baseW() - w / 2 - 4), by = y - 64 - h, a = Math.min(1, b.t * 2);
@@ -7066,7 +7195,7 @@ function fixStars() {
   S.stars = z; z.peak = Math.max(Math.max(0, z.peak | 0), starsTotal());
 }
 function applyStarStats(st) {
-  if (S.loc === 4 || S.mainStash || !S.stars) return; const c = constN(); // S.mainStash — профиль башни уже надет (вход в башню, S.loc ещё старый)
+  if (S.loc === LOC_TOWER || S.mainStash || !S.stars) return; const c = constN(); // S.mainStash — профиль башни уже надет (вход в башню, S.loc ещё старый)
   if (c) { st.dmg *= 1 + 0.01 * c; st.maxHp *= 1 + 0.01 * c; st.shieldMax = st.maxHp * sumE(S.a, 'eshield') / 100; }
   st.critChance = Math.min(1, st.critChance);
 }
@@ -7266,7 +7395,7 @@ const RSLOT_EL = ['fire', 'thunder', 'ice'], RJ = ['ring', 'brace', 'neck'], RIT
 G.shadeHit = new Set(); G.shadeCrit = 0; G.dodgeBuffT = 0; G.runeTap = { act: '', t: -1e9 };
 const RFULL = 'Сумка рун полна (40) — разбери или вставь лишние';
 const defaultRunes = () => ({ frag: [0, 0, 0, 0, 0, 0], bag: [], w: [null, null, null], a: [null, null, null], j: [null, null, null] });
-function runesOn() { return !(S.loc === 4 || S.mainStash) && !!(S.tower && S.tower.unlocked); } // S.loc === 4 — башня (towerIn нельзя: computeStats)
+function runesOn() { return !(S.loc === LOC_TOWER || S.mainStash) && !!(S.tower && S.tower.unlocked); } // S.loc === LOC_TOWER — башня (towerIn нельзя: computeStats)
 function runeAt(item, slot) { const R = S.runes, x = R && R[item] && R[item][slot]; if (!x) return null; if (item === 'j' && !((S[RJ[slot]] && S[RJ[slot]].lvl) >= 1)) return null; return x; } // руна украшения спит, пока украшения нет
 function runeR(item, id) { let r = -1; for (let i = 0; i < 3; i++) { const x = runeAt(item, i); if (x && x.id === id && x.r > r) r = x.r; } return r; }
 function runeElemR(item, el) { const x = runeAt(item, RSLOT_EL.indexOf(el)); return x && x.id === 'elem' ? x.r : -1; }
@@ -7544,6 +7673,7 @@ function renderConsolePanel() {
     ['ЗАМЕР FPS', B(G.fz ? '⏱ Замер FPS идёт…' : '⏱ Замер FPS 30 с', 'fps', G.fz ? 'on' : '') + B('⏱ 60 с', 'fps 60') + B('👥 Толпа 40', 'crowd 40') + B('👥 Толпа 100', 'crowd 100') + ` Цифры урона: ${dmgNumOn() ? 'вкл' : 'выкл'} (Меню → Графика)`],
     ['МИР', B('🗺 Открыть все карты', 'открыть всё') + ' Район: ' + [0, 1, 2, 3, 4].map(z => B(z ? String(z) : 'база', 'tp ' + z)).join('') + B('☠ Убить всех', 'killall') + B('🏯 Процветание', 'процветание') + ' Скорость: ' + [1, 2, 4].map(s => B('×' + s, 'speed ' + s, G.speed === s ? 'on' : '')).join('') + B('👑 Боссы', 'boss')],
     ['БАШНЯ', B('+2 заряда', 'tower') + ' Этаж: ' + [10, 50, 90].map(f => B(String(f), 'twfloor ' + f)).join('') + ' Уровень: ' + [8, 15, 25].map(l => B(String(l), 'twlvl ' + l)).join('')],
+    ['МИРОВОЙ БОСС', B(`⚔ Суббота ${S.wb && S.wb.force ? '✓' : '✗'}`, 'wboss', S.wb && S.wb.force ? 'on' : '') + ' HP босса: ' + [1e9, 20e9, 200e9].map(v => B(fmt(v), 'wbhp ' + v)).join('')],
     ['ЭКОНОМИКА', B(`🪙 Мидас ${SET.midas ? '✓' : '✗'}`, 'мидас', SET.midas ? 'on' : '') + B('¥ ◆ ✧ 💧 ✦ +много', 'богатство')],
     ['РУНЫ', Object.keys(RUNES).map(id => `<span class="c-rg"><span class="c-rune" style="color:${RUNES[id].col}">${RUNES[id].icon} ${RUNES[id].name}</span>` + [0, 1, 2, 3, 4, 5].map(r => `<button class="c-rk" style="border-color:${RRANK[r].col}" title="${RRANK[r].n}" data-cmd="rune ${id} ${r}">${r + 1}</button>`).join('') + '</span>').join('') + '<br>' + B('+100 фрагментов каждого ранга', 'rfrag all 100') + B('🧩 Открыть вкладку рун', 'руны') + '<br><span style="margin-right:4px">Набор под сочетание:</span>' + RCOMBO.map(c => `<button class="c-rk" title="${c.d}" data-cmd="combo ${c.id}">${{ w: '⚔', a: '◈', j: '💍' }[c.it]} ${c.n}</button>`).join('')],
   ];
@@ -7695,7 +7825,7 @@ function runeSakura(dx, dy) { // «Цветение вишни»: враги у 
 function runePack(dx, dy) { // «Стая»: питомец повторяет рывок героини
   const p = G.pet, x0 = p.x, y0 = p.y, x1 = x0 + dx * 167, y1 = y0 + dy * 167, vx = x1 - x0, vy = y1 - y0, L2 = vx * vx + vy * vy || 1;
   for (const e of G.enemies) { if (e.dead) continue; const k = clamp(((e.x - x0) * vx + (e.y - y0) * vy) / L2, 0, 1); if (dist(e.x, e.y, x0 + vx * k, y0 + vy * k) < 40 + (e.r || 14)) dealDamage(e, ST.dmg * (ST.ru.shadeDmg || 0) * ST.skillMul * 0.5, { src: 'shade', noKb: true }); }
-  const tw = S.loc === 4, X = tw ? clamp(x1, TW.AX0 + 20, TW.AX1 - 20) : clamp(x1, hero.x >= baseW() ? baseW() + 20 : 20, CFG.WORLD_W - 20), Y = tw ? clamp(y1, TW.AY0 + 20, TW.AY1 - 20) : clamp(y1, 60, CFG.WORLD_H - 40); if (!pointBlocked(X, Y, 0)) { p.x = X; p.y = Y; } /* не за край мира и не в базу */ if (p.ultT > 0 && PFX.ult !== 'ninelives') p.ultT = Math.max(0, p.ultT - ST.ru.packCd); /* спасение кота «Стая» не ускоряет */ const g = P('glow', x0, y0 - 16, 0, 0, 0.25, 18, '120,70,200'); g.shade = true;
+  const tw = S.loc === LOC_TOWER, X = tw ? clamp(x1, TW.AX0 + 20, TW.AX1 - 20) : clamp(x1, hero.x >= baseW() ? baseW() + 20 : 20, CFG.WORLD_W - 20), Y = tw ? clamp(y1, TW.AY0 + 20, TW.AY1 - 20) : clamp(y1, 60, CFG.WORLD_H - 40); if (!pointBlocked(X, Y, 0)) { p.x = X; p.y = Y; } /* не за край мира и не в базу */ if (p.ultT > 0 && PFX.ult !== 'ninelives') p.ultT = Math.max(0, p.ultT - ST.ru.packCd); /* спасение кота «Стая» не ускоряет */ const g = P('glow', x0, y0 - 16, 0, 0, 0.25, 18, '120,70,200'); g.shade = true;
 }
 function runeZap(e, base) { // ϟ Стихия в катане: удар — «заряд», иногда молния с неба
   const s = eSt(e); s.zap = { t: 2 * runeDur('thunder') }; vReact(e, 'thunder', base); if (e.dead || Math.random() >= ST.ru.zapChance) return;
@@ -7794,6 +7924,8 @@ function runCmd(line) {
       updateResetBtn(); break;
     }
     case 'clear': cLog.innerHTML = ''; break;
+    case 'wboss': fixWb(); S.wb.force = has ? !!n : !S.wb.force; if (!S.unlock3 && WB_UNLOCK_LOC > 1) clog(`Арена откроется с ${WB_UNLOCK_LOC}-й карты (unlock3)`, 'err'); clog(`⚔ «Суббота» для Мирового босса: ${S.wb.force ? 'включена' : 'выключена'}`, 'ok'); save(); break;
+    case 'wbhp': { fixWb(); WB.HP = has && n > 0 ? n : 200e9; fixWb(); const b = G.wb && G.wb.boss; if (b) { b.maxHp = wbMaxHp(); b.hp = Math.max(1, b.maxHp - wbDay().lost); } clog(`⚔ HP Мирового босса на день: ${fmt(WB.HP)} (до перезагрузки)`, 'ok'); break; }
     case 'tower': fixTower(); S.tower.unlocked = true; S.tower.charges = TW.MAX_CH; clog('魔 Башня открыта, заряды: 2', 'ok'); break;
     case 'twfloor': { if (!towerIn() || !G.tw) return clog('Сначала войди в башню', 'err'); const f = clamp(has ? n | 0 : G.tw.floor + 1, 1, TW.FLOORS); towerStartFloor(f); hero.x = TW.AX0 + 110; hero.y = TW.CY; clog(`Этаж ${f}`, 'ok'); break; }
     case 'twclear': { if (!towerIn() || !G.tw) return clog('Сначала войди в башню', 'err'); for (const e of G.enemies) if (!e.dead && !e.lantern && !e.captive) killEnemy(e); G.tw.killed = G.tw.need; G.tw.bossPending = false; clog('Этаж зачищен', 'ok'); break; }
@@ -7812,7 +7944,7 @@ function runCmd(line) {
     case 'open_all': S.unlock2 = true; S.unlock3 = true; S.bossKills = S.bossKills.map(k => Math.max(1, k)); S.bossKills2 = S.bossKills2.map(k => Math.max(1, k)); fixTower(); S.tower.unlocked = true; clog('🗺 Открыты все карты и Башня', 'ok'); break;
     case 'twlvl': { const l = clamp(has ? n | 0 : 8, 1, 99); S.tower.kills = Math.max(S.tower.kills, (l - 1) * 10000); S.tower.lvlSel = l; G.twLvl = l; clog(`魔 Уровень Башни: ${l} (открыто до ${towerMaxLvl()})`, 'ok'); break; }
     case 'fps': if (G.fz) { fpsFinish('остановлен вручную'); clog('⏱ Замер FPS остановлен', 'ok'); } else { fpsStart(has ? n : 30); clog(`⏱ Замер FPS ${G.fz.dur} с`, 'ok'); } break;
-    case 'crowd': { if (towerIn()) return clog('В Башне толпа своя', 'err'); const k = clamp(has ? n : 40, 1, 300), z = Math.max(1, zoneAt(hero.x)), Z = ZONES[z]; for (let i = 0; i < k; i++) { const a = rand(TAU), r = rand(160, 420); G.enemies.push(makeEnemy(pick(Z.mobs), hero.x + Math.cos(a) * r, hero.y + Math.sin(a) * r * 0.7, z, false)); } clog(`👥 Толпа: ${k} врагов района ${z}`, 'ok'); break; }
+    case 'crowd': { if (offMap()) return clog(wbIn() ? 'На арене толпа своя: зайди в зону' : 'В Башне толпа своя', 'err'); const k = clamp(has ? n : 40, 1, 300), z = Math.max(1, zoneAt(hero.x)), Z = ZONES[z]; for (let i = 0; i < k; i++) { const a = rand(TAU), r = rand(160, 420); G.enemies.push(makeEnemy(pick(Z.mobs), hero.x + Math.cos(a) * r, hero.y + Math.sin(a) * r * 0.7, z, false)); } clog(`👥 Толпа: ${k} врагов района ${z}`, 'ok'); break; }
     case 'zamer': if (G.zm) { zamerFinish('остановлен вручную'); clog('📊 Замер остановлен', 'ok'); } else { zamerStart(has ? n : 60); clog(`📊 Замер ${G.zm.dur} с — начнётся с первого удара`, 'ok'); } break;
     case 'physmod': { const k = parseFloat(a1); G.physMod = isFinite(k) && k >= 0 ? k : 1; clog(`Физический урон героини ×${G.physMod} (проверка карт с модификатором)`, 'ok'); break; }
     case 'combo': if (!runeComboSet(a1)) { clog('Сочетания: ' + RCOMBO.map(c => c.id).join(', '), 'err'); break; } clog(`✦ Набор «${RCB[a1].n}» вставлен (мифические руны)`, 'ok'); break;
@@ -7899,7 +8031,7 @@ function updateTouchUI() {
   const sh = (id, on) => { const el = $('#t-' + id); if (el) el.classList.toggle('hidden', !on); };
   sh('oni', !!S.oni); sh('use', !!(G.inPortal || (G.inForgeCircle && !G.forgeOpen) || (G.inBoardCircle && !G.boardOpen)));
   $('#t-use').textContent = G.inPortal ? '⛩' : G.inForgeCircle ? '⚒' : '📜';
-  sh('home', S.loc !== 3 && !towerIn() && !!recallMode()); sh('tree', !towerIn()); sh('pets', !towerIn());
+  sh('home', S.loc !== 3 && !offMap() && !!recallMode()); sh('tree', !towerIn()); sh('pets', !towerIn());
   $('#t-home').textContent = recallMode() === 'back' ? '↩' : '🏠';
   $('#t-auto').classList.toggle('on', !!G.autoHunt);
   const dcd = hero.dashCd > 0 ? hero.dashCd / ST.dashCd : 0; $('#t-dash').style.setProperty('--cd', (dcd * 360).toFixed(0) + 'deg');
@@ -8077,7 +8209,7 @@ function update(dt) {
   { const n = G.enemies.length; G.crowdK = n > 60 ? 0.4 : n > 30 ? 0.7 : 1; } // толпа: меньше частиц (предел и плотность), чтобы не тормозила отрисовка
   updateHero(dt);
   updateRecall(dt);
-  if (!G.petShots) G.petShots = []; updatePet(dt); updatePetShots(dt); if (!towerIn()) updateNurseryCircle();
+  if (!G.petShots) G.petShots = []; updatePet(dt); updatePetShots(dt); if (!offMap()) updateNurseryCircle();
   updateSpawns(dt);
   ensureDummy();
   for (let i = 0; i < G.enemies.length; i++) { const e = G.enemies[i]; if (!e.dead) updateEnemy(e, dt); }
@@ -8089,11 +8221,12 @@ function update(dt) {
   updateParticles(dt);
   updateQuests(dt); vUpdate(dt); starFxUpdate(dt); shellTick(dt);
   if (towerIn()) { towerUpdate(dt); towerAmbient(dt); }
+  if (wbIn()) wbUpdate(dt);
   // атмосфера: лепестки сакуры, брызги дождя, искры горна
   const v = G.view;
   for (const tr of WORLD.trees) if (tr.x > v.x0 && tr.x < v.x1 && tr.y > v.y0 && tr.y < v.y1 + 100 && Math.random() < dt * 1.2) P('petal', tr.x + rand(-30, 30) * tr.s, tr.y - rand(50, 80) * tr.s, rand(10, 40), rand(15, 35), rand(3, 5), rand(2, 3.5), '');
   if (WORLD.theme === 'temple' && Math.random() < dt * 7) P('glow', rand(v.x0, v.x1), rand(v.y0, v.y1), rand(-12, 12), rand(-26, -6), rand(2, 4), rand(2.5, 4.5), pick(['95,240,200', '255,106,213', '255,200,120']));
-  if (WORLD.theme !== 'tower' && Math.random() < dt * 25) P('splash', rand(v.x0, v.x1), rand(v.y0, v.y1), 0, 0, 0.45, rand(4, 9), '');
+  if (WORLD.theme !== 'tower' && WORLD.theme !== 'wb' && Math.random() < dt * 25) P('splash', rand(v.x0, v.x1), rand(v.y0, v.y1), 0, 0, 0.45, rand(4, 9), '');
   if (v.x0 < 700 && Math.random() < dt * 10) P('fire', FORGE.x + rand(-14, 14), FORGE.sy - 20, rand(-15, 15), rand(-90, -50), 0.7, 5, '255,150,60');
   if (v.x0 < 700 && Math.random() < dt * 3) P('smoke', FORGE.x + 31, FORGE.sy - 140, rand(-6, 6), rand(-30, -15), 2.2, 10, '60,55,65');
   const tx = hero.x, ty = hero.y - 20, hw = innerWidth / 2 / G.cam.zoom, hh = innerHeight / 2 / G.cam.zoom;
