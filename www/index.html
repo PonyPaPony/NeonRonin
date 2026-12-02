@@ -1931,7 +1931,7 @@ function damageHero(amount, src, elem) {
 function heroDie() {
   if (G.zm) zamerFinish('смерть');
   if (runeWithYou() || petSaveLife() || tryRevive()) return;
-  hero.dead = true; hero.deadT = 2.8; hero.hp = 0; G.chSouls = 0; G.chKills = 0; SFX.death(); addShake(12);
+  hero.dead = true; hero.deadT = 2.8; hero.hp = 0; if (G.shellN) { G.shellN = 0; refreshStats(); } G.chSouls = 0; G.chKills = 0; SFX.death(); addShake(12);
   burst(hero.x, hero.y - 30, 40, '255,90,120', 300, 0.8, 3); burst(hero.x, hero.y - 20, 14, '30,30,48', 100, 1, 14, 'smoke');
   G.telegraphs.length = 0; G.eprojectiles.length = 0;
 }
@@ -3927,7 +3927,7 @@ function drawHUD(ctx, sw, sh, t) {
   for (const A of WORLD.arenas) { const b = G.bosses[A.z], alive = (b && !b.dead) || G.bossTimers[A.z] <= 0; ctx.fillStyle = alive ? '#ff5a6e' : 'rgba(255,255,255,0.3)'; ctx.fillText('☠', mx + A.x * sc, my + A.y * sc); }
   ctx.fillStyle = '#ff9a3d'; ctx.beginPath(); ctx.arc(mx + FORGE.x * sc, my + FORGE.y * sc, 2.5, 0, TAU); ctx.fill(); ctx.fillStyle = S.quests.active.some(q => q.done) ? '#ffd76a' : '#5ff0c8'; ctx.beginPath(); ctx.arc(mx + BOARD.x * sc, my + BOARD.y * sc, 2.5, 0, TAU); ctx.fill(); ctx.fillStyle = S.unlock2 ? '#9ff8ff' : '#6a6a7a'; ctx.beginPath(); ctx.arc(mx + PORTAL.x * sc, my + PORTAL.y * sc, 2.5, 0, TAU); ctx.fill();
   if (G.autoHunt && G.autoAnchor) { ctx.strokeStyle = 'rgba(125,255,176,0.7)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(mx + G.autoAnchor.x * sc, my + G.autoAnchor.y * sc, AUTO_LEASH * sc, 0, TAU); ctx.stroke(); }
-  ctx.fillStyle = 'rgba(255,80,100,0.8)'; for (const e of G.enemies) if (!e.dead && !e.boss && !e.dummy) ctx.fillRect(mx + e.x * sc - 0.8, my + e.y * sc - 0.8, 1.6, 1.6);
+  ctx.fillStyle = 'rgba(255,80,100,0.8)'; for (const e of G.enemies) if (!e.dead && !e.boss && !e.dummy && !e.lantern && !e.captive) ctx.fillRect(mx + e.x * sc - 0.8, my + e.y * sc - 0.8, 1.6, 1.6);
   const pu = 3 + Math.sin(t * 6); ctx.fillStyle = '#5ff7ff'; ctx.shadowColor = '#5ff7ff'; ctx.shadowBlur = 8; ctx.beginPath(); ctx.arc(mx + hero.x * sc, my + hero.y * sc, pu, 0, TAU); ctx.fill(); ctx.shadowBlur = 0;
   ctx.font = '600 10px "Segoe UI",sans-serif'; ctx.fillStyle = '#9aa3c9'; ZONES.forEach(z => ctx.fillText(z.short, mx + (z.x0 + z.x1) / 2 * sc, my + mh + 12));
   }
@@ -5756,6 +5756,7 @@ function travelTo(loc) {
   if (loc === 3 && S.tower && !S.tower.unlocked) { S.tower.unlocked = true; setTimeout(() => toast('魔 В портале открылась вкладка <b>Башня демонов</b>'), 3600); }
   closeForge(); closeBoard(); closeShop(); closeTravel(); if (G.soulOpen) toggleSoul(false); if (G.treeOpen) toggleTree(false); G.inForgeCircle = G.inBoardCircle = G.inShopCircle = false; G.oniSuperT = 0; closePets(); G.inNurseryCircle = false; G.petShots = []; G.pet = null; G.goldRush = 0; G.petStance = 0;
   setupLocation(loc);
+  G.shellN = 0; G.inVillageCircle = false; // Панцирь и круг Ратуши — заново в каждой локации
   G.enemies.length = 0; G.loot.length = 0; G.telegraphs.length = 0; G.eprojectiles.length = 0; G.waves.length = 0; G.particles.length = 0; G.texts.length = 0;
   G.bosses = [null, null, null, null, null]; G.bossTimers = [0, 0, 0, 0, 0]; G.curZone = -1; G.autoHunt = false; G.autoAnchor = null;
   hero.x = PORTAL.x - 130; hero.y = PORTAL.y + 70; hero.dead = false; hero.hp = ST.maxHp; hero.hair.init = hero.scarf.init = hero.obi.init = false;
@@ -7447,7 +7448,7 @@ const runeItemName = (item, slot) => item === 'j' ? JEWELS[RJ[slot]].short : (it
 function runeArm(act, key) { // подтверждение вторым нажатием (3 с); слишком быстрое второе нажатие (подлаг) не считается
   const c = G.runeConfirm, now = performance.now();
   if (c && c.act === act && c.key === key && now - c.t >= 300 && now - c.t <= 3000) { G.runeConfirm = null; return true; }
-  if (!(c && c.act === act && c.key === key && now - c.t < 300)) G.runeConfirm = { act, key, t: now };
+  if (!(c && c.act === act && c.key === key && now - c.t < 300)) { const rc = G.runeConfirm = { act, key, t: now }; setTimeout(() => { if (G.runeConfirm === rc) { G.runeConfirm = null; if (G.forgeOpen) renderForge(); } }, 3050); } // «Точно?» гаснет само через 3 с
   renderForge(); return false;
 }
 const runeArmed = (act, key) => { const c = G.runeConfirm; return c && c.act === act && c.key === key && performance.now() - c.t <= 3000; };
@@ -7720,7 +7721,7 @@ function runCmd(line) {
     case 'lvl_weapon': case 'lvl_armor': { const k = cmd === 'lvl_weapon' ? 'w' : 'a'; if (!has) return clog('Нужен уровень 0–8', 'err'); S[k].lvl = clamp(n | 0, 0, CFG.MAX_LVL); refreshStats(); clog(`Закалка: +${S[k].lvl}`, 'ok'); break; }
     case 'forge': if (!has) return clog('Нужен уровень 1–10', 'err'); S.forge = clamp(n | 0, 1, 10); clog(`Кузница: ур. ${S.forge}`, 'ok'); break;
     case 'god': G.god = !G.god; clog('Бессмертие: ' + (G.god ? 'ВКЛ' : 'ВЫКЛ'), 'ok'); break;
-    case 'killall': { let c = 0; for (const e of G.enemies) if (!e.dead && dist(e.x, e.y, hero.x, hero.y) < 1400) { killEnemy(e); c++; } clog(`Убито: ${c}`, 'ok'); break; }
+    case 'killall': { let c = 0; for (const e of G.enemies) if (!e.dead && !e.lantern && !e.captive && dist(e.x, e.y, hero.x, hero.y) < 1400) { killEnemy(e); c++; } clog(`Убито: ${c}`, 'ok'); break; }
     case 'speed': if (!has) return clog('Нужен множитель, например speed 2', 'err'); G.speed = clamp(n, 0.1, 10); clog(`Скорость игры ×${G.speed}`, 'ok'); break;
     case 'tp': { const z = clamp(has ? n | 0 : 0, 0, 4); hero.x = z === 0 ? SPAWN.x : ZONES[z].x0 + 160; hero.y = z === 0 ? SPAWN.y : CFG.WORLD_H / 2; if (G.autoHunt) G.autoAnchor = { x: hero.x, y: hero.y }; G.cam.x = hero.x; G.cam.y = hero.y; hero.hair.init = hero.scarf.init = hero.obi.init = false; clog(`Телепорт: ${ZONES[z].name}`, 'ok'); break; }
     case 'heal': hero.hp = ST.maxHp; hero.shield = ST.shieldMax; clog('Здоровье восстановлено', 'ok'); break;
@@ -7755,7 +7756,7 @@ function runCmd(line) {
     case 'clear': cLog.innerHTML = ''; break;
     case 'tower': fixTower(); S.tower.unlocked = true; S.tower.charges = TW.MAX_CH; clog('魔 Башня открыта, заряды: 2', 'ok'); break;
     case 'twfloor': { if (!towerIn() || !G.tw) return clog('Сначала войди в башню', 'err'); const f = clamp(has ? n | 0 : G.tw.floor + 1, 1, TW.FLOORS); towerStartFloor(f); hero.x = TW.AX0 + 110; hero.y = TW.CY; clog(`Этаж ${f}`, 'ok'); break; }
-    case 'twclear': { if (!towerIn() || !G.tw) return clog('Сначала войди в башню', 'err'); for (const e of G.enemies) if (!e.dead) killEnemy(e); G.tw.killed = G.tw.need; G.tw.bossPending = false; clog('Этаж зачищен', 'ok'); break; }
+    case 'twclear': { if (!towerIn() || !G.tw) return clog('Сначала войди в башню', 'err'); for (const e of G.enemies) if (!e.dead && !e.lantern && !e.captive) killEnemy(e); G.tw.killed = G.tw.need; G.tw.bossPending = false; clog('Этаж зачищен', 'ok'); break; }
     case 'twtime': { if (!S.tower.run) return clog('Нет активного захода', 'err'); S.tower.run.endTs = Date.now() + (has ? n : 60) * 1000; clog(`До конца захода: ${mmss(towerLeft() / 1000)}`, 'ok'); break; }
     case 'twkills': S.tower.kills = has ? n : 50000; clog(`Убито в башне: ${S.tower.kills} · уровень ${towerMaxLvl()}`, 'ok'); break;
     case 'twcp': S.tower.cp = clamp(has ? n | 0 : 91, 1, 91); fixTower(); clog(`Контрольная точка: ${S.tower.cp}`, 'ok'); break;
