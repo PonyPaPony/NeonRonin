@@ -1399,6 +1399,8 @@ function rollEnch(id) {
   const D = ENCH[id], t = rollTier(), q = rollQ() * (1 + 0.03 * (S.forge - 1)); // удача — шанс лучшего броска
   const e = { id, t, v: round1(D.vals[t - 1] * q) }; if (D.vals2) e.v2 = round1(D.vals2[t - 1] * q); return e;
 }
+const enchMaxV = (id, t) => round1(ENCH[id].vals[t - 1] * 1.15 * (1 + 0.03 * (S.forge - 1))); // лучший бросок тира: лучший множитель × бонус горна
+const enchMaxed = e => !!e && !!ENCH[e.id] && e.t >= forgeMaxTier(S.forge) && e.v >= enchMaxV(e.id, e.t); // реролл значения уже ничего не улучшит — кнопка заблокирована
 const sumE = (it, id, key = 'v') => it.ench.reduce((s, e) => s + (e && e.id === id ? (e[key] || 0) : 0), 0);
 
 function computeStats() {
@@ -4141,7 +4143,7 @@ function forgeAction(act, item, slot, btn) {
   } else if (act === 'insert' || act === 'replace' || act === 'reroll') {
     if (!(slot >= 0 && slot < it.ench.length)) { SFX.fail(); renderForge(); return; }
     const cur = it.ench[slot]; let id;
-    if (act === 'reroll') { if (!cur || !pay(rerollCost(it))) return; id = cur.id; }
+    if (act === 'reroll') { if (!cur || enchMaxed(cur)) { SFX.fail(); renderForge(); return; } if (!pay(rerollCost(it))) return; id = cur.id; }
     else { const sel = document.getElementById(`sel-${item}-${slot}`); id = sel && sel.value; if (!id || !pay(insertCost(it))) return; }
     const e = rollEnch(id); it.ench[slot] = e; SFX.up();
     G.forgeFlash = { k: `${item}-${slot}`, until: performance.now() + 800 };
@@ -4246,7 +4248,7 @@ function slotsHtml(key, it, total, open, lockText) {
       const D = ENCH[e.id], tc = TIER_COLORS[e.t - 1], pct = clamp(e.v / (D.vals[4] * 1.42) * 100, 4, 100);
       html += `<div class="slot filled t${e.t}${fl}" style="--tc:${tc}"><div class="s-top"><span class="s-icon">${D.icon}</span>${D.name}<span class="tier">Тир ${TIER_NAMES[e.t - 1]}</span></div>
         <div class="s-desc">${D.fmt(e)}</div><div class="meter"><i style="width:${pct.toFixed(0)}%"></i></div>
-        <div class="s-act">${costBtn('reroll', key, i, '↻ Реролл', rerollCost(it))}${sel}${opts.length ? costBtn('replace', key, i, 'Заменить', insertCost(it)) : ''}<button class="ghost" data-act="remove" data-item="${key}" data-slot="${i}" title="Снять чары">✕</button></div></div>`;
+        <div class="s-act">${enchMaxed(e) ? '<button data-act="reroll" disabled title="Уже максимальное значение">↻ Реролл<span class="sub">Уже максимальное значение</span></button>' : costBtn('reroll', key, i, '↻ Реролл', rerollCost(it))}${sel}${opts.length ? costBtn('replace', key, i, 'Заменить', insertCost(it)) : ''}<button class="ghost" data-act="remove" data-item="${key}" data-slot="${i}" title="Снять чары">✕</button></div></div>`;
     } else {
       html += `<div class="slot${fl}" style="--tc:#5a6290"><div class="s-top"><span class="s-icon">+</span>Пустой слот</div><div class="s-desc">Выбери чары — тир и сила выпадут случайно, с учётом жара горна.</div><div class="s-act">${sel}${opts.length ? costBtn('insert', key, i, '✧ Вставить', insertCost(it), 0, 'primary') : ''}</div></div>`;
     }
