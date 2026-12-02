@@ -983,9 +983,10 @@ function chochinMove(p, dt, sp) { // Тётин: фонарь у плеча Ак
 }
 const chochinSoulCap = () => 30 + Math.min(30, towerMaxLvl()); // потолок счётчика душ
 function chochinKill() { if (!(PFX.ult === 'souls' && G.pet && G.pet.sp === 'chochin')) return; G.chKills = (G.chKills || 0) + 1; if (G.chKills >= 25) { G.chKills = 0; if ((G.chSouls || 0) < chochinSoulCap()) { G.chSouls = (G.chSouls || 0) + 1; if (G.pet) P('glow', G.pet.x, G.pet.y - 30, 0, -50, 0.8, 5, '255,220,160'); } } }
-const chochinMul = e => { const F = PFX, p = G.pet; if (!F || !p || p.sp !== 'chochin') return 1; let k = 1; if (F.eliteMark && e.elite) k *= 1 + F.eliteMark; const dx = e.x - p.x, dy = e.y - p.y; if (hero.dead || dx * dx + dy * dy > CHOCHIN_R * CHOCHIN_R) return k; if (F.lightDmg) k *= 1 + F.lightDmg; if (e.boss && F.ult === 'souls' && G.chSouls) k *= 1 + 0.01 * G.chSouls; return k; }; // бонусы Тётина к урону
+const chochinMul = (e, src) => { const F = PFX, p = G.pet; if (!F || !p || p.sp !== 'chochin' || String(src || '').startsWith('pet')) return 1; let k = 1; if (F.eliteMark && e.elite) k *= 1 + F.eliteMark; const dx = e.x - p.x, dy = e.y - p.y; if (hero.dead || dx * dx + dy * dy > CHOCHIN_R * CHOCHIN_R) return k; if (F.lightDmg) k *= 1 + F.lightDmg; if (e.boss && F.ult === 'souls' && G.chSouls) k *= 1 + 0.01 * G.chSouls; return k; }; // бонусы Тётина к урону
 const chochinLight = () => (G.pet && G.pet.sp === 'chochin' && !hero.dead) ? { x: G.pet.x, y: G.pet.y, r: CHOCHIN_R } : null; // свет фонаря Тётина
 const inLight = (x, y) => { const L = chochinLight(); return !!L && dist(x, y, L.x, L.y) <= L.r; };
+const chochinLC = (e, src) => (PFX.lightCritDmg && G.pet && G.pet.sp === 'chochin' && !String(src || '').startsWith('pet') && inLight(e.x, e.y)) ? PFX.lightCritDmg : 0; // «Ясный свет»: +крит. урон героини по цели в свете (катана, стихии, тики горения; не питомцы)
 function petHitArea(x, y, r, mul, col) { for (const e of G.enemies) if (!e.dead && dist(e.x, e.y, x, y) < r) dealDamage(e, ST.dmg * mul, { small: true, noProc: true, noKb: true, col, src: 'petult' }); }
 function updatePetUlt(dt, p, f) {
   const u = f.ult; if (!u || hero.dead) return;
@@ -1784,12 +1785,12 @@ function dealDamage(e, base, o = {}) {
   if (e.eva && !o.small && !o.noEva && Math.random() < Math.max(0, e.eva - ST.acc)) { spawnText(e.x + rand(-10, 10), e.y - (e.boss ? 105 : 55), 'Промах', '#9aa3c9', 12); return 0; }
   const isEl = (o.el && o.el !== 'dark') || o.src === 'react', elc = isEl && !o.kirin; // стихийный урон героини (тьма Они — по-старому); Кирин — своё правило
   const gc = !o.noCrit && !o.small && !o.noProc && G.shadeCrit > G.time; if (gc) G.shadeCrit = 0; // Тень в доспехе: после уклонения — гарантированный крит
-  if (!o.noCrit && (o.crit || gc || Math.random() < (elc ? ST.critChance - (ST.ru.spiritCrit || 0) : ST.critChance) + (o.critBonus || 0))) { crit = true; const lc = (PFX.lightCritDmg && G.pet && G.pet.sp === 'chochin' && inLight(e.x, e.y)) ? PFX.lightCritDmg : 0; dmg *= lc + (elc ? ST.critDmg - (ST.sharpCd || 0) + (ST.surgeCd || 0) : ST.critDmg + (isEl ? (ST.surgeCd || 0) : 0)); if (ST.ru.shatterX && !o.el && PHYS_SRC[o.src || 'katana'] && e.st && ((e.st.ice && e.st.ice.n > 0) || (e.st.frz && e.st.frz.t > 0))) { dmg *= (ST.critDmg + ST.ru.shatterX) / ST.critDmg; e.st.ice = null; if (e.st.frz) e.st.frz.t = 0; } /* Ледяной раскол */ if (ST.ru.dodgeBuff && !o.small && !o.noProc) G.dodgeBuffT = G.time + 2; }
+  if (!o.noCrit && (o.crit || gc || Math.random() < (elc ? ST.critChance - (ST.ru.spiritCrit || 0) : ST.critChance) + (o.critBonus || 0))) { crit = true; const lc = chochinLC(e, o.src); dmg *= lc + (elc ? ST.critDmg - (ST.sharpCd || 0) + (ST.surgeCd || 0) : ST.critDmg + (isEl ? (ST.surgeCd || 0) : 0)); if (ST.ru.shatterX && !o.el && PHYS_SRC[o.src || 'katana'] && e.st && ((e.st.ice && e.st.ice.n > 0) || (e.st.frz && e.st.frz.t > 0))) { dmg *= (ST.critDmg + ST.ru.shatterX) / ST.critDmg; e.st.ice = null; if (e.st.frz) e.st.frz.t = 0; } /* Ледяной раскол */ if (ST.ru.dodgeBuff && !o.small && !o.noProc) G.dodgeBuffT = G.time + 2; }
   if (e.def) dmg *= 1 - e.def * (o.part && o.el ? 0.5 : 1) * (1 - ST.pen) * ((e.st && e.st.smoke && e.st.smoke.t > 0) ? 0.85 : 1) * (1 - runeCrack(e));
   if (ST.ru.crack && !(o.part && o.el) && !String(o.src || '').startsWith('pet')) runeCrackAdd(e); // Пробой: каждое попадание — стак «Раскола»
   if (o.el && e.elem === o.el) dmg *= 0.5; // враг своей стихии
   if (isEl) dmg *= elMul(e); // метки реакций и «Всплеск»
-  dmg *= physMul(o) * chochinMul(e);
+  dmg *= physMul(o) * chochinMul(e, o.src);
   if (G.physMod !== undefined && G.physMod !== 1 && !o.el && PHYS_SRC[o.src || 'katana']) dmg *= G.physMod; // отладка: модификатор карты «физический урон ×k»
   if (mountainWeak()) dmg *= 0.6;
   if (!o.small && !o.noProc) gainOniEnergy(crit ? 1.5 : 1);
@@ -7079,7 +7080,7 @@ function elemDmg(e, el, amount, src, crit) {
   if (!e || e.dead || !(amount > 0) || e.lantern || e.captive) return 0;
   const sm = (e.st && e.st.smoke && e.st.smoke.t > 0) ? 0.85 : 1;
   if (ST.ru.crack && !String(src || '').startsWith('pet')) runeCrackAdd(e);
-  const d = amount * elMul(e) * (e.elem === el ? 0.5 : 1) * (1 - (e.def || 0) * (1 - ST.pen) * 0.5 * sm * (1 - runeCrack(e))) * (mountainWeak() ? 0.6 : 1) * (auraWeak(e) ? 0.45 : 1) * (e.tArm || 1); // своя стихия — вдвое меньше; защита наполовину; Горное давление, Аура Тэнгу и броня башни — как у обычного урона
+  const d = amount * elMul(e) * (e.elem === el ? 0.5 : 1) * (1 - (e.def || 0) * (1 - ST.pen) * 0.5 * sm * (1 - runeCrack(e))) * (mountainWeak() ? 0.6 : 1) * (auraWeak(e) ? 0.45 : 1) * (e.tArm || 1) * chochinMul(e, src); // свет Тётина — и на стихии; своя стихия — вдвое меньше; защита наполовину; Горное давление, Аура Тэнгу и броня башни — как у обычного урона
   const d2 = e.onmyo ? onmyoDmg(e, d) : d; dpsHit(e, src || el, d2, crit); e.hp -= d2;
   if (d2 > 0 && (G.texts.length < 50 || crit || e.boss)) spawnText(e.x + rand(-10, 10), e.y - (e.boss ? 90 : 48), fmt(d2), ELEM[el] ? ELEM[el].col : '#fff', crit ? 13 : 11); // при толпе цифры урона стихий не засоряют экран
   if (e.hp <= 0) killEnemy(e);
@@ -7160,7 +7161,7 @@ function elemTick(e, dt) {
   if (f && f.t > 0) {
     f.t -= dt; f.tick -= dt;
     if (Math.random() < dt * (G.enemies.length > 15 ? 5 : 14)) P('fire', e.x + rand(-10, 10), e.y - rand(10, 45) * (e.boss ? 1.8 : 1), rand(-10, 10), rand(-60, -30), 0.5, 6, '255,140,50');
-    if (f.tick <= 1e-9) { f.tick += 0.5; let d = f.n * fireDpsNow(e) * 0.5, c = false; if (Math.random() < ST.critChance) { d *= ST.critDmg; c = true; } elemDmg(e, 'fire', d, 'fire', c); if (e.dead) return true; }
+    if (f.tick <= 1e-9) { f.tick += 0.5; let d = f.n * fireDpsNow(e) * 0.5, c = false; if (Math.random() < ST.critChance) { d *= ST.critDmg + chochinLC(e, 'fire'); c = true; } elemDmg(e, 'fire', d, 'fire', c); if (e.dead) return true; }
     if (f.t <= 0) { f.n = 0; f.dps = 0; }
   }
   const p = s.poison;
