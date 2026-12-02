@@ -1472,7 +1472,8 @@ function fixSlots() {
   if (!S.tree || typeof S.tree !== 'object') S.tree = {}; for (const n of TREE) S.tree[n.id] = clamp(S.tree[n.id] | 0, 0, n.max);
   if (!S.inv || typeof S.inv !== 'object') S.inv = {}; for (const k in ITEMS) S.inv[k] = Math.max(0, S.inv[k] | 0);
   if (!S.curses || typeof S.curses !== 'object') S.curses = {}; for (const k in CURSES) S.curses[k] = clamp(S.curses[k] | 0, 0, CURSE_MAX);
-  if (!Array.isArray(S.masks) || S.masks.length !== 4) S.masks = [false, false, false, false]; S.masks = S.masks.map(Boolean); S.oni = !!S.oni; S.oniE = clamp(+S.oniE || 0, 0, 100); S.oniCd = Math.max(0, +S.oniCd || 0);
+  if (!Array.isArray(S.masks) || S.masks.length !== 4) S.masks = [false, false, false, false]; S.masks = S.masks.map(Boolean);
+  if (!Array.isArray(S.maskTry) || S.maskTry.length !== 4) S.maskTry = S.masks.map((m, i) => m ? 0 : S.bossKills3[i] | 0); S.maskTry = S.maskTry.map(v => clamp(v | 0, 0, 99)); // старым сейвам — засчитать прошлые победы над боссом, чей кусок ещё не выпал S.oni = !!S.oni; S.oniE = clamp(+S.oniE || 0, 0, 100); S.oniCd = Math.max(0, +S.oniCd || 0);
   if (S.scrollStock === undefined) S.scrollStock = 1; S.scrollStock = clamp(S.scrollStock | 0, 0, 1); S.scrollRestock = +S.scrollRestock || SCROLL_RESTOCK; if (!Array.isArray(S.bossKills2) || S.bossKills2.length !== 4) S.bossKills2 = [0, 0, 0, 0]; S.maxZone2 = clamp(S.maxZone2 | 0, 1, 4); S.xp = Math.max(0, +S.xp || 0);
   if (!S.soul || typeof S.soul !== 'object') S.soul = {}; for (const so of SOUL) S.soul[so.id] = clamp(S.soul[so.id] | 0, 0, SOUL_MAX);
   if (!S.look || typeof S.look !== 'object') S.look = { w: 0, a: 0 }; S.unlock2 = !!S.unlock2 || S.bossKills.every(k => k > 0); S.unlock3 = !!S.unlock3 || (S.unlock2 && S.bossKills2.every(k => k > 0)); if ((S.loc === 2 && !S.unlock2) || (S.loc === 3 && !S.unlock3)) S.loc = 1;
@@ -5547,15 +5548,17 @@ $('#travel').addEventListener('click', ev => {
 });
 
 // ---------- Древняя кузница и маски Они ----------
+const MASK_P = n => n >= 100 ? 1 : 0.01 + (n > 10 ? 0.0008 * (n - 10) : 0); // n-я победа над боссом без его куска: 1% первые 10, дальше растёт (в среднем ~40-я), 100-я — наверняка
 function onKill3(e) {
   if (e.loc !== 3) return;
   const before = aforgeLevel(); S.kills3 = (S.kills3 || 0) + 1; const after = aforgeLevel();
   if (after > before) { banner(after === 1 ? 'Древняя кузница пробудилась!' : 'Древняя кузница разгорается', `Уровень ${after} · открыт ранг ${8 + after} для катаны и облачения`); SFX.up(); }
   if (e.boss) {
     if (!Array.isArray(S.masks)) S.masks = [false, false, false, false];
-    const i = e.z - 1;
-    if (!S.masks[i] && Math.random() < (G.maskRate || 0.01) * (1 + (PFX.mask || 0))) {
-      S.masks[i] = true; dropLoot('soul', e.x, e.y, 1);
+    const i = e.z - 1, T = Array.isArray(S.maskTry) ? S.maskTry : (S.maskTry = [0, 0, 0, 0]), n = (T[i] | 0) + 1;
+    if (!S.masks[i] && Math.random() >= (G.maskRate || MASK_P(n)) * (1 + (PFX.mask || 0))) T[i] = Math.min(99, n);
+    else if (!S.masks[i]) {
+      S.masks[i] = true; T[i] = 0; dropLoot('soul', e.x, e.y, 1);
       banner('👹 Кусок маски Они!', `${ONI_MASKS[i]} · собрано ${S.masks.filter(Boolean).length}/4`); SFX.boom(); flashScreen(0.3);
       if (S.masks.every(Boolean)) setTimeout(() => banner('Маска Они собрана!', 'В Древней кузнице можно пробудить класс Они'), 3400);
       save();
@@ -5569,11 +5572,11 @@ function aforgeHtml() {
   if (S.oni) oni = `<div class="note" style="color:#ff8a7a">👹 Класс Они пробуждён. Парные катаны, доспех Они, энергия от бижутерии и супер-режим на клавишу <b>Q</b>.</div>`;
   else if (masks.every(Boolean)) oni = `<button class="danger big" data-act="oniwake">${G.oniArm && performance.now() < G.oniArm ? '⚠ Точно? Нажми ещё раз — прогресс снаряжения сбросится' : '👹 Пробудить класс Они'}</button>
     <div class="note">При пробуждении героиня возвращается в Неоновый Токио: сбрасываются ранги и закалка катаны и облачения, чары на них, бижутерия и прохождение локаций. Душа, Древо Жизни, ресурсы, предметы и кузница остаются.</div>`;
-  else oni = `<div class="note">С каждого босса Горного пика с шансом 1% выпадает кусок маски Они (с одного босса — только один раз). Собери все 4, чтобы пробудить класс Они.</div>`;
+  else oni = `<div class="note">Каждый босс Горного пика роняет свой кусок маски Они (один раз). Первые 10 побед над боссом — шанс 1%, дальше он растёт с каждой победой, а на 100-й кусок выпадет наверняка. Собери все 4, чтобы пробудить класс Они.</div>`;
   return `<div class="card itemcard" style="--rc:#8fd8ff"><div class="irow"><div><div class="iname" style="color:#9fe6ff">⛰ Древняя кузница · уровень ${lv}/4</div><div class="stars">${'◆'.repeat(lv)}${'◇'.repeat(4 - lv)}</div></div><div class="badge" style="color:#9fe6ff">${here ? 'ты у горна' : 'находится в Горном пике'}</div></div>
     <div class="desc">Разгорается только от убитых врагов в Горном пике. Каждый уровень открывает следующий горный ранг (9–12) катаны и облачения. Горные ранги и их закалка доступны <b>только здесь</b>.</div>
     <div class="ctitle">Убито в горах: ${fmt(k)}${nx ? ` / ${fmt(nx)}` : ''}</div><div class="heat"><i style="width:${nx ? clamp(k / nx * 100, 0, 100) : 100}%"></i></div>
-    <div class="ctitle">Маска Они</div><div class="masks">${masks.map((m, i) => `<div class="mask ${m ? 'got' : ''}" title="${ONI_MASKS[i]}"><span>${m ? '👹' : '?'}</span><small>${ONI_MASKS[i]}</small></div>`).join('')}</div>
+    <div class="ctitle">Маска Они</div><div class="masks">${masks.map((m, i) => `<div class="mask ${m ? 'got' : ''}" title="${ONI_MASKS[i]}"><span>${m ? '👹' : '?'}</span><small>${ONI_MASKS[i]}</small>${m || S.oni ? '' : `<small style="opacity:.7">побед: ${(S.maskTry && S.maskTry[i]) | 0}</small>`}</div>`).join('')}</div>
     ${oni}</div>`;
 }
 function oniAwaken() {
