@@ -6468,6 +6468,9 @@ function wbUpdate(dt) {
   if (!g.endAt && !wbOpen()) { g.endAt = performance.now() + 5000; banner('⚔ Суббота закончилась!', 'Через 5 секунд героиня вернётся домой'); SFX.warn(); }
   if (g.endAt && performance.now() >= g.endAt) { wbExit(true); return; }
   wbZoneTick(dt); if (!G.wb) return;
+  if (g.thPending) { const i = g.thPending; g.thPending = 0; wbFreeze(i); }
+  if (g.frzT > 0) { g.frzT -= dt; if (g.frzT <= 0) { g.frzT = 0; const e = g.boss; banner('Лёд растаял', e && wbRage(e) ? 'Тэнрай в ярости!' : 'Бой продолжается'); } }
+  wbRocksTick();
   if (wbModOn('noshield')) hero.shield = 0;
   g.saveT -= dt; if (g.saveT <= 0) { g.saveT = 5; wbSaveHp(); save(); }
 }
@@ -6545,18 +6548,112 @@ function wbSpawnBoss() {
   if (!wbZonesLeft()) wbBossWake(e);
 }
 function wbBossWake(e) { if (e.state !== 'sleep') return; e.state = 'move'; e.engaged = true; e.cd = 2.5; SFX.warn(); }
-function wbBossDmg(e, dmg) { // неуязвим, пока есть слои защиты (фаза 1)
-  if (e.state === 'sleep') { if (!(G.wbImmT > G.time) && textRoom()) { G.wbImmT = G.time + 0.8; spawnText(e.x, e.y - 150, `Неуязвим · слоёв защиты: ${wbZonesLeft()}`, '#8fd8ff', 14); } return 0; }
-  return dmg;
-}
-function wbBossUpdate(e, dt, dx, dy, d) {
-  e.x = clamp(e.x, WB.AX0 + 80, WB.AX1 - 80); e.y = clamp(e.y, WB.AY0 + 90, WB.AY1 - 40); e.kx = e.ky = 0;
-  e.face = dx >= 0 ? 1 : -1;
-  if (e.state === 'sleep' || hero.dead || hero.x < CFG.BASE_X) return;
-  if (d > 160) moveEnemy(e, dx / d, dy / d, e.speed, dt);
-}
 function wbSaveHp() { const g = G.wb, e = g && g.boss; if (!e) return; const D = wbDay(); D.lost = clamp(e.maxHp - Math.max(0, e.hp), 0, e.maxHp); }
 function wbReward(kind, i) { }
+// ---------- Фаза 2: умения босса, пороги, ярость ----------
+Object.assign(WB, { TH: [0.8, 0.6, 0.4, 0.2], FRZ: 3, SAFE_X: 860, PULL_R0: 90, PULL_R1: 470, BOLT_R: 230, FAR_R: 400, LOW_T: 5, LOW_R: 300, SH_T: 15, SH_MAX: 5, SH_V: 0.01, SH_DMG: 0.05, ROCK_T: 15 });
+const WB_ROT = ['pull', 'slam', 'pull', 'slam'], WB_ROT_RAGE = ['far', 'pull', 'lower', 'slam']; // в ярости (с 50%) к умениям добавляются 6.1 и 6.2
+const wbRage = e => e.hp < e.maxHp * 0.5;
+const wbFrozen = () => !!G.wb && (G.wb.frzT || 0) > 0;
+function wbBossDmg(e, dmg) { // неуязвим, пока есть слои защиты (фаза 1) и пока арена заморожена; пороги 80/60/40/20% — удар не уносит ниже порога
+  if (e.state === 'sleep') { if (!(G.wbImmT > G.time) && textRoom()) { G.wbImmT = G.time + 0.8; spawnText(e.x, e.y - 150, `Неуязвим · слоёв защиты: ${wbZonesLeft()}`, '#8fd8ff', 14); } return 0; }
+  if (wbFrozen()) return 0;
+  if (e.wbSh > 0) { const a = Math.min(e.wbSh, dmg); e.wbSh -= a; dmg -= a; if (e.wbSh <= 0) { e.wbSh = 0; textRoom() && spawnText(e.x, e.y - 160, 'Щит ярости разбит', '#ffd76a', 15, true); } if (dmg <= 0) return 0; }
+  if (e.state === 'lower') G.wb.lowDmg = (G.wb.lowDmg || 0) + dmg; // 6.2: копит полученный урон
+  const D = wbDay();
+  for (let i = 0; i < WB.TH.length; i++) { const th = e.maxHp * WB.TH[i]; if (!(D.ph & (1 << i)) && e.hp - dmg <= th) { dmg = Math.max(0, e.hp - th); D.ph |= 1 << i; G.wb.thPending = i + 1; break; } }
+  return dmg;
+}
+function wbFreeze(i) { // заморозка арены на 3 с: героиню откидывает в безопасную зону (союзники из Деревни — этап 2)
+  const g = G.wb, e = g.boss; g.frzT = WB.FRZ; e.wbFrz = G.time + WB.FRZ; e.state = 'move'; e.cast = null; e.cd = Math.max(e.cd, 1.5);
+  G.telegraphs.length = 0; G.eprojectiles.length = 0;
+  hero.x = WB.SAFE_X; hero.y = WB.CY; hero.iframe = WB.FRZ + 0.3; hero.dashT = 0; hero.swing = null; hero.hair.init = hero.scarf.init = hero.obi.init = false;
+  if (G.autoHunt) { G.autoAnchor = { x: WB.CX - 300, y: WB.CY }; G.autoTarget = null; }
+  burst(hero.x, hero.y - 30, 24, '150,220,255', 220, 0.7, 3, 'glow'); addShake(6); flashScreen(0.1); SFX.boom();
+  banner(`❄ Арена заморожена · ${Math.round(WB.TH[i - 1] * 100)}%`, 'Тэнрай сковал арену льдом и отбросил тебя к холлу · через 3 секунды бой продолжится');
+}
+function wbBossUpdate(e, dt, dx, dy, d) {
+  const g = G.wb; e.x = clamp(e.x, WB.AX0 + 80, WB.AX1 - 80); e.y = clamp(e.y, WB.AY0 + 90, WB.AY1 - 40); e.kx = e.ky = 0;
+  if (g.frzT > 0) return;
+  if (e.state === 'sleep') { e.face = dx >= 0 ? 1 : -1; return; }
+  if (wbRage(e) && !e.rage) { e.rage = true; e.shT = WB.SH_T; banner('⚡ Ярость Тэнрая', 'Новые удары · каждые 15 с — щит ярости и +5% к его урону'); SFX.warn(); }
+  if (e.rage) { e.shT -= dt; if (e.shT <= 0) { e.shT = WB.SH_T; wbRageShield(e); } }
+  if (e.state === 'lower') { wbLowerTick(e, dt); return; }
+  if (e.cast) return; // идёт замах умения (телеграф)
+  if (hero.dead || hero.x < CFG.BASE_X) return;
+  e.face = dx >= 0 ? 1 : -1; if (d > 170) moveEnemy(e, dx / d, dy / d, e.speed, dt);
+  if (e.cd > 0) return;
+  const rot = e.rage ? WB_ROT_RAGE : WB_ROT; e.rot = ((e.rot || 0) + 1) % rot.length; const a = rot[e.rot];
+  if (a === 'pull') wbPull(e); else if (a === 'slam') wbSlam(e, dx, dy, d); else if (a === 'far') wbFar(e); else wbLower(e);
+}
+const wbDmgK = e => 1 + WB.SH_DMG * (e.shN || 0);
+function wbPull(e) { // 4.1: 2 с заряд, красное кольцо с безопасным островком; притягивает всех из кольца → сразу 4.2
+  e.cast = 'pull'; e.state = 'cast';
+  addTele({ type: 'ring', x: e.x, y: e.y, r0: WB.PULL_R0, r1: WB.PULL_R1, dur: 2, owner: e, follow: true, col: '255,70,90', onFire: () => {
+    const pulled = heroInTele({ type: 'ring', x: e.x, y: e.y, r0: WB.PULL_R0, r1: WB.PULL_R1 }) && !hero.dead && hero.iframe <= 0 && hero.dashT <= 0;
+    if (pulled) { const a = Math.atan2(hero.y - e.y, hero.x - e.x); hero.x = e.x + Math.cos(a) * 130; hero.y = e.y + Math.sin(a) * 130; resolveRects(hero, hero.r); P('ring', hero.x, hero.y, 0, 0, 0.4, 90, '120,200,255'); }
+    wbBolt(e, pulled);
+  } });
+}
+function wbBolt(e, pulled) { // 4.2: молния по целям рядом; кто не был притянут (стоял на островке) — урон вчетверо ниже
+  const d = dist(hero.x, hero.y, e.x, e.y);
+  for (let i = 0; i < 6; i++) { const a = i / 6 * TAU + rand(-0.3, 0.3), r = rand(60, WB.BOLT_R), x = e.x + Math.cos(a) * r, y = e.y + Math.sin(a) * r * 0.62; addBolt(x, y - 420, x, y, '120,210,255', 3); }
+  if (d < WB.BOLT_R && !hero.dead) { addBolt(hero.x, hero.y - 420, hero.x, hero.y - 20, '160,230,255', 4); damageHero(e.dmg * 2.5 * wbDmgK(e) * (pulled ? 1 : 0.25), e, 'thunder'); }
+  P('ring', e.x, e.y, 0, 0, 0.5, WB.BOLT_R, '120,210,255'); addShake(8); flashScreen(0.1); SFX.boom();
+  e.cast = null; e.state = 'move'; e.cd = 2.6;
+}
+function wbSlam(e, dx, dy, d) { // 4.3: мощный удар перед собой — расталкивает и оставляет непроходимые камни на 15 с
+  e.cast = 'slam'; e.state = 'cast'; const ang = Math.atan2(dy, dx), len = 540, w = 170;
+  addTele({ type: 'rect', x: e.x, y: e.y, ang, len, w, dur: 1.3, owner: e, col: '255,170,80', onFire: () => {
+    const o = { type: 'rect', x: e.x, y: e.y, ang, len, w };
+    if (heroInTele(o) && !hero.dead) { damageHero(e.dmg * 2 * wbDmgK(e), e); const c = Math.cos(ang), s = Math.sin(ang), side = (-(hero.x - e.x) * s + (hero.y - e.y) * c) >= 0 ? 1 : -1; hero.x += -s * side * 170; hero.y += c * side * 170; }
+    const now = G.time; for (const k of [190, 320, 450]) { const x = e.x + Math.cos(ang) * k, y = e.y + Math.sin(ang) * k; if (x < WB.AX0 + 60 || x > WB.AX1 - 60 || y < WB.AY0 + 60 || y > WB.AY1 - 50) continue; WORLD.obstacles.push({ kind: 'wbrock', x: x - 38, y: y - 26, w: 76, h: 52, until: now + WB.ROCK_T }); burst(x, y - 10, 10, '90,110,150', 160, 0.7, 10, 'smoke'); }
+    resolveRects(hero, hero.r); for (const m of G.enemies) if (!m.dead && !m.wbBoss) resolveRects(m, m.r);
+    addShake(10); SFX.boom(); e.cast = null; e.state = 'move'; e.cd = 2.4;
+  } });
+}
+function wbFar(e) { // 6.1: 2 с отмечает самую дальнюю от себя область — удар даёт 3 стака «Хрупкости»
+  e.cast = 'far'; e.state = 'cast';
+  addTele({ type: 'ring', x: e.x, y: e.y, r0: WB.FAR_R, r1: 2400, dur: 2, owner: e, follow: true, col: '200,110,255', onFire: () => {
+    if (heroInTele({ type: 'ring', x: e.x, y: e.y, r0: WB.FAR_R, r1: 2400 }) && !hero.dead && hero.iframe <= 0 && hero.dashT <= 0 && !G.god) {
+      damageHero(e.dmg * wbDmgK(e), e); if (!S.curses) S.curses = {}; S.curses.frail = Math.min(CURSE_MAX, curseN('frail') + 3); refreshStats();
+      spawnText(hero.x, hero.y - 96, `☠ ${CURSES.frail.name} ×${S.curses.frail}`, CURSES.frail.col, 15, true);
+    }
+    SFX.boom(); e.cast = null; e.state = 'move'; e.cd = 2.2;
+  } });
+}
+function wbLower(e) { // 6.2: опускает оружие на 5 с — копит полученный урон и отдаёт его всем вокруг. Совет: отбеги и не бей
+  e.state = 'lower'; e.lowT = WB.LOW_T; G.wb.lowDmg = 0; e.cast = 'lower';
+  banner('⚠ Тэнрай опустил меч', 'Отбеги и не бей! Через 5 секунд он вернёт весь полученный урон тем, кто рядом'); SFX.warn();
+}
+function wbLowerTick(e, dt) {
+  e.lowT -= dt; if (e.lowT > 0) return;
+  const got = G.wb.lowDmg || 0; G.wb.lowDmg = 0; e.state = 'move'; e.cast = null; e.cd = 2.4;
+  P('ring', e.x, e.y, 0, 0, 0.5, WB.LOW_R, '255,215,106'); burst(e.x, e.y - 30, 30, '255,215,106', 300, 0.6, 3); addShake(got > 0 ? 12 : 4); SFX.boom();
+  if (got > 0 && !hero.dead && dist(hero.x, hero.y, e.x, e.y) < WB.LOW_R + hero.r) damageHero(Math.min(got, ST.maxHp * 3), e); // столько, сколько получил (не больше 3 запасов здоровья — чтобы цифра не была бессмысленной)
+  else if (got > 0) spawnText(e.x, e.y - 160, 'Ответный удар мимо — ты далеко', '#ffd76a', 14);
+}
+function wbRageShield(e) { // 6.3: каждые 15 с щит (1% здоровья, копится до 5%) и +5% урона за слой, не больше 5 слоёв
+  e.shN = Math.min(WB.SH_MAX, (e.shN || 0) + 1); e.wbSh = Math.min(e.maxHp * WB.SH_V * WB.SH_MAX, (e.wbSh || 0) + e.maxHp * WB.SH_V);
+  spawnText(e.x, e.y - 170, `⛨ Щит ярости · слой ${e.shN}/${WB.SH_MAX} · урон +${Math.round(WB.SH_DMG * e.shN * 100)}%`, '#ffd76a', 15, true); SFX.warn();
+}
+function wbRocksTick() { if (!WORLD.obstacles.some(o => o.kind === 'wbrock')) return; const now = G.time; WORLD.obstacles = WORLD.obstacles.filter(o => o.kind !== 'wbrock' || o.until > now); }
+function drawWbRocks(ctx, v, t) {
+  for (const o of WORLD.obstacles) {
+    if (o.kind !== 'wbrock' || o.x > v.x1 || o.x + o.w < v.x0) continue; const left = o.until - G.time, a = clamp(left / 1.5, 0, 1), cx = o.x + o.w / 2, by = o.y + o.h;
+    ctx.save(); ctx.globalAlpha = a; ctx.fillStyle = 'rgba(0,0,0,0.4)'; ctx.beginPath(); ctx.ellipse(cx, by - 4, o.w * 0.55, 10, 0, 0, TAU); ctx.fill();
+    ctx.fillStyle = '#34486c'; ctx.beginPath(); ctx.moveTo(o.x + 4, by - 6); ctx.lineTo(o.x + 14, o.y - 30); ctx.lineTo(cx, o.y - 54); ctx.lineTo(o.x + o.w - 12, o.y - 24); ctx.lineTo(o.x + o.w - 4, by - 6); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#4f6a98'; ctx.beginPath(); ctx.moveTo(cx, o.y - 54); ctx.lineTo(o.x + o.w - 12, o.y - 24); ctx.lineTo(cx + 4, by - 8); ctx.closePath(); ctx.fill();
+    ctx.globalCompositeOperation = 'lighter'; ctx.strokeStyle = `rgba(90,208,255,${0.3 + 0.15 * Math.sin(t * 2 + o.x)})`; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(cx - 6, o.y - 40); ctx.lineTo(cx + 2, o.y - 22); ctx.lineTo(cx - 4, o.y - 4); ctx.stroke();
+    ctx.restore();
+  }
+}
+function drawWbFx(ctx, v, t) { // мягкое ледяное покрывало при заморозке и круг 6.2 (без белого, без мерцаний)
+  const g = G.wb, e = g && g.boss; if (!e || e.dead) return;
+  if (g.frzT > 0) { const k = clamp(Math.min(g.frzT, WB.FRZ - g.frzT + 0.3) / 0.5, 0, 1); ctx.save(); ctx.fillStyle = `rgba(120,190,255,${0.12 * k})`; ctx.fillRect(WB.AX0, WB.AY0, WB.AX1 - WB.AX0, WB.AY1 - WB.AY0); ctx.restore(); }
+  if (e.state === 'lower') { const k = 1 - e.lowT / WB.LOW_T; ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = `rgba(255,190,80,${0.06 + 0.1 * k})`; ctx.strokeStyle = `rgba(255,215,106,${0.5 + 0.3 * k})`; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(e.x, e.y, WB.LOW_R, WB.LOW_R * 0.62, 0, 0, TAU); ctx.fill(); ctx.stroke(); ctx.restore();
+    ctx.textAlign = 'center'; ctx.font = '800 22px "Segoe UI",sans-serif'; ctx.fillStyle = '#ffd76a'; ctx.fillText(`${Math.ceil(e.lowT)} · не бей — отбеги!`, e.x, e.y + WB.LOW_R * 0.62 + 30); }
+}
 function wbOnKill(e) { // мобы арены: немного золота, без ✧ и душ
   if (e.wbBoss) return;
   dropLoot('gold', e.x, e.y, Math.max(1, Math.round(e.gold)));
@@ -6595,7 +6692,7 @@ function drawWbGround(ctx, v, t) {
     ctx.fillStyle = 'rgba(40,90,150,0.25)'; ctx.fillRect(0, WB.CY - 46, WB.AX0, 92); ctx.strokeStyle = 'rgba(255,215,106,0.3)'; ctx.lineWidth = 2; ctx.strokeRect(-4, WB.CY - 40, WB.AX0 + 4, 80);
   }
   if (v.x1 > WB.AX0) ctx.drawImage(G.wbFloorCv, WB.AX0, WB.AY0, WB.AX1 - WB.AX0, WB.AY1 - WB.AY0);
-  if (G.wb && v.x1 > WB.AX0) drawWbZones(ctx, v, t);
+  if (G.wb && v.x1 > WB.AX0) { drawWbZones(ctx, v, t); drawWbRocks(ctx, v, t); drawWbFx(ctx, v, t); }
   ctx.fillStyle = '#070b14'; ctx.fillRect(v.x0, v.y0, v.x1 - v.x0, Math.max(0, WB.AY0 - v.y0)); ctx.fillRect(v.x0, WB.AY1, v.x1 - v.x0, Math.max(0, v.y1 - WB.AY1)); if (v.x1 > WB.AX1) ctx.fillRect(WB.AX1, v.y0, v.x1 - WB.AX1, v.y1 - v.y0);
   ctx.strokeStyle = 'rgba(90,208,255,0.45)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(0, WB.AY0); ctx.lineTo(WB.AX1, WB.AY0); ctx.moveTo(0, WB.AY1); ctx.lineTo(WB.AX1, WB.AY1); ctx.lineTo(WB.AX1, WB.AY0); ctx.stroke();
   ctx.save(); ctx.globalCompositeOperation = 'lighter';

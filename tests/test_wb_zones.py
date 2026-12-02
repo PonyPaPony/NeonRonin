@@ -43,12 +43,12 @@ def test_return_within_10s_keeps_timer(page):
 
 def test_boss_invulnerable_until_all_zones(page):
     run(page, PREP)
-    r = js(page, "(() => { const b = G.wb.boss, h0 = b.hp; dealDamage(b, 1e9, {noKb: true}); elemDmg(b, 'fire', 1e9, 'fire'); return [b.hp === h0, b.state]; })()")
+    r = js(page, "(() => { const b = G.wb.boss, h0 = b.hp; dealDamage(b, 1e9, {noKb: true, noEva: true}); elemDmg(b, 'fire', 1e9, 'fire'); return [b.hp === h0, b.state]; })()")
     assert r == [True, 'sleep']
     run(page, "for (let i = 0; i < 4; i++) wbDay().zt[i] = wbZoneNeed() - (i ? 0 : 0.01);")
     to_zone(page, 0)
     run(page, "update(0.016); update(0.1);")
-    r = js(page, "(() => { const b = G.wb.boss, h0 = b.hp; dealDamage(b, 1e9, {noKb: true, noCrit: true}); return [wbZonesLeft(), b.state !== 'sleep', b.hp < h0]; })()")
+    r = js(page, "(() => { const b = G.wb.boss, h0 = b.hp; dealDamage(b, 1e9, {noKb: true, noEva: true, noCrit: true}); return [wbZonesLeft(), b.state !== 'sleep', b.hp < h0]; })()")
     assert r == [0, True, True]
 
 
