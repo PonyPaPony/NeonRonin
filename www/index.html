@@ -6075,13 +6075,14 @@ function towerOnKill(e) {
 function towerFloorCleared() {
   const tw = G.tw; return tw.state === 'fight' && !tw.bossPending && !tw.boss && (tw.kind === 'boss' || tw.killed >= tw.need);
 }
-function towerAdvance() {
+const TW_BACK = { x: TW.CX - 260, y: TW.CY, r: 60, t: 12, to: 91 }; // портал «Вернуться на 91-й» после зачистки 100-го этажа (временно — до «Бесконечного восхождения»)
+function towerAdvance(to) {
   const T = S.tower, R = T.run, tw = G.tw, f = tw.floor;
   T.best = Math.max(T.best, f);
   if (f % 10 === 0 && f < TW.FLOORS && T.cp < f + 1) { T.cp = f + 1; toast(`🏁 Открыта контрольная точка: этаж ${f + 1} — с неё можно начинать заход`); }
   if (f % 5 === 0) { let id = pick(Object.keys(TRIAL_MODS)); if (id === 'curse' && R.mods.includes('curse')) id = pick(['hp', 'dmg', 'speed', 'armor', 'elite', 'horde']); R.mods.push(id); setTimeout(() => toast(`${TRIAL_MODS[id].icon} Новый модификатор башни: <b>${TRIAL_MODS[id].name}</b> — ${TRIAL_MODS[id].desc} · награда +12%`), 900); }
   if (f >= TW.FLOORS) { toast('魔 <b>Башня покорена!</b> Сотый этаж пройден — можно сражаться дальше на вершине'); SFX.up(); }
-  towerStartFloor(Math.min(TW.FLOORS, f + 1));
+  towerStartFloor(to || Math.min(TW.FLOORS, f + 1));
   banner(`Этаж ${tw.floor}`, (tw.floor % 10 === 1 ? towerTheme().k + ' ' + towerTheme().name + ' · ' : '') + (tw.kind === 'boss' ? 'Этаж босса' : tw.kind === 'mini' ? 'Этаж стража' : `Победи ${tw.need} врагов`));
 }
 function towerUpdate(dt) {
@@ -6092,7 +6093,8 @@ function towerUpdate(dt) {
   if (tw.state === 'fight' && towerFloorCleared()) {
     tw.state = 'clear'; tw.clearT = 2.4; for (const l of G.loot) l.attract = true;
     banner(`Этаж ${tw.floor} пройден!`, tw.floor >= TW.FLOORS ? 'Вершина башни' : 'Проход на следующий этаж открывается…'); SFX.up();
-  } else if (tw.state === 'clear') { tw.clearT -= dt; if (tw.clearT <= 0 && !hero.dead) towerAdvance(); }
+  } else if (tw.state === 'clear') { tw.clearT -= dt; if (tw.clearT <= 0 && !hero.dead) { if (tw.floor >= TW.FLOORS) { tw.state = 'top'; tw.topT = TW_BACK.t; banner('↩ Портал на 91-й этаж', `Войди в портал за ${TW_BACK.t} с — заход продолжится с 91-го. Не вошла — сотый этаж снова`); SFX.up(); } else towerAdvance(); } }
+  else if (tw.state === 'top') { tw.topT -= dt; if (!hero.dead && dist(hero.x, hero.y, TW_BACK.x, TW_BACK.y) < TW_BACK.r) { towerAdvance(TW_BACK.to); SFX.up(); } else if (tw.topT <= 0 && !hero.dead) towerAdvance(); }
 }
 // Смерть в башне: возрождение у входа на арену, этаж — начало текущего десятка
 function towerRespawn() {
@@ -6225,7 +6227,15 @@ function drawTowerGround(ctx, v, t) {
   }
   ctx.restore();
   const tw = G.tw;
+  if (tw && tw.state === 'top') drawTowerBack(ctx, t, tw);
   if (tw && tw.state === 'clear') { ctx.save(); ctx.globalCompositeOperation = 'lighter'; const k = clamp(1 - tw.clearT / 2.4, 0, 1); ctx.strokeStyle = `rgba(${th.acc},${0.5 * k})`; ctx.lineWidth = 4; ctx.beginPath(); ctx.ellipse(TW.CX, TW.CY, 200 + 300 * k, (200 + 300 * k) * 0.55, 0, 0, TAU); ctx.stroke(); ctx.restore(); }
+}
+function drawTowerBack(ctx, t, tw) { // портал «↩ 91-й»: медленно вращающееся кольцо, без мерцания
+  const P0 = TW_BACK, a = clamp((TW_BACK.t - tw.topT) / 0.6, 0, 1);
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  const g = ctx.createRadialGradient(P0.x, P0.y, 0, P0.x, P0.y, P0.r * 1.4); g.addColorStop(0, `rgba(190,120,255,${0.35 * a})`); g.addColorStop(1, 'rgba(190,120,255,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(P0.x, P0.y, P0.r * 1.4, P0.r * 0.8, 0, 0, TAU); ctx.fill();
+  ctx.lineWidth = 4; for (let i = 0; i < 3; i++) { ctx.strokeStyle = `rgba(${i === 1 ? '255,140,210' : '170,130,255'},${0.6 * a})`; ctx.beginPath(); ctx.ellipse(P0.x, P0.y, P0.r - i * 12, (P0.r - i * 12) * 0.55, 0, t * (0.8 + i * 0.3) + i, t * (0.8 + i * 0.3) + i + 4.4); ctx.stroke(); }
+  ctx.restore(); ctx.textAlign = 'center'; ctx.font = '800 15px "Segoe UI",sans-serif'; ctx.fillStyle = `rgba(240,215,255,${a})`; ctx.fillText(`↩ ${TW_BACK.to}-й этаж · ${Math.max(0, Math.ceil(tw.topT))} с`, P0.x, P0.y - P0.r * 0.8 - 12);
 }
 // Медленные частицы темы (угольки, снежинки, искры, тени, лепестки) — плавно, без мерцания
 function towerAmbient(dt) {
