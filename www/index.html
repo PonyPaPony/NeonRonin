@@ -1718,9 +1718,10 @@ let ST = computeStats();
 function refreshStats() { ST = computeStats(); hero.hp = Math.min(hero.hp, ST.maxHp); hero.shield = Math.min(hero.shield, Math.max(runeShCap(), G.breathT > G.time ? hero.shield : 0)); }
 
 // ---------- Эффекты / частицы ----------
-function P(type, x, y, vx, vy, life, size, color) { if (G.particles.length > [160, 420, 1000][GFX.level] || (GFX.level < 2 && Math.random() < (GFX.level ? 0.35 : 0.65))) return {}; const o = { type, x, y, vx, vy, life, max: life, size, color, rot: Math.random() * TAU, vr: rand(-4, 4) }; G.particles.push(o); return o; }
+function P(type, x, y, vx, vy, life, size, color) { const ck = G.crowdK || 1; if (G.particles.length > [160, 420, 1000][GFX.level] * ck || (GFX.level < 2 && Math.random() < (GFX.level ? 0.35 : 0.65)) || (ck < 1 && Math.random() > ck)) return {}; const o = { type, x, y, vx, vy, life, max: life, size, color, rot: Math.random() * TAU, vr: rand(-4, 4) }; G.particles.push(o); return o; }
 function burst(x, y, n, color, speed = 200, life = 0.5, size = 3, type = 'spark') { for (let i = 0; i < n; i++) { const a = rand(TAU), s = rand(speed * 0.3, speed); P(type, x, y, Math.cos(a) * s, Math.sin(a) * s, rand(life * 0.5, life), rand(size * 0.5, size), color); } }
 const dmgNumOn = () => SET.dmgNum !== false; // Меню → Графика → «Цифры урона» (по умолчанию вкл.; выкл. — меньше нагрузки в толпе)
+const textRoom = () => G.texts.length < 40; // служебные надписи («Промах», «КАЗНЬ», «Заморозка», «Уклон») — только пока на экране мало надписей
 function spawnText(x, y, txt, col, size = 15, crit = false) { if (G.texts.length > 120) G.texts.shift(); G.texts.push({ x, y, txt, col, size, crit, life: crit ? 1.1 : 0.85, max: crit ? 1.1 : 0.85, vx: rand(-20, 20) }); }
 // ---------- Безопасность вспышек ----------
 // Никаких белых вспышек тела врага: только мягкий светлый оттенок (≤35%).
@@ -1804,7 +1805,7 @@ function heroAttack(target) {
 const PHYS_SRC = { katana: 1, whirl: 1, wave: 1, shadow: 1, aura: 1, spirit: 1, shade: 1 };
 const physMul = o => (!o.el && PHYS_SRC[o.src || 'katana']) ? (1 + (ST.sharp || 0)) * (1 + ((ST.ru && ST.ru.spiritPhys) || 0)) : 1; // Острота — только физический урон катаны и её приёмов
 function splitHit(e, base, o) { // Волна/Вихрь при 2+ стихийных чарах: часть урона — стихиями; проки — один раз от полного удара, одна надпись
-  if (e.eva && Math.random() < Math.max(0, e.eva - ST.acc)) { spawnText(e.x + rand(-10, 10), e.y - (e.boss ? 105 : 55), 'Промах', '#9aa3c9', 12); return 0; }
+  if (e.eva && Math.random() < Math.max(0, e.eva - ST.acc)) { textRoom() && spawnText(e.x + rand(-10, 10), e.y - (e.boss ? 105 : 55), 'Промах', '#9aa3c9', 12); return 0; }
   const S2 = ST.split; G.lastCrit = false;
   let tot = dealDamage(e, base * Math.max(0, 1 - S2.sum), Object.assign({}, o, { part: true, noEva: true, noText: true, noVamp: true, noHeart: true, procBase: base })) || 0; const crit = G.lastCrit;
   for (const el of SPLIT_EL) { const k = S2[el]; if (k > 0 && !e.dead) tot += dealDamage(e, base * k, { src: o.src + '_el', el, part: true, noEva: true, noProc: true, noKb: true, noText: true, noCrit: !(ST.surge > 0), col: ELEM[el].col }) || 0; }
@@ -1819,7 +1820,7 @@ function dealDamage(e, base, o = {}) {
   if (e.captive) { captiveFree(e); return 0; } // пленный дух: удар освобождает
   if (!o.el && !o.part && (o.src === 'wave' || o.src === 'whirl') && ST.split && ST.split.sum > 0) return splitHit(e, base, o);
   let dmg = base * rand(0.9, 1.1), crit = false;
-  if (e.eva && !o.small && !o.noEva && Math.random() < Math.max(0, e.eva - ST.acc)) { spawnText(e.x + rand(-10, 10), e.y - (e.boss ? 105 : 55), 'Промах', '#9aa3c9', 12); return 0; }
+  if (e.eva && !o.small && !o.noEva && Math.random() < Math.max(0, e.eva - ST.acc)) { textRoom() && spawnText(e.x + rand(-10, 10), e.y - (e.boss ? 105 : 55), 'Промах', '#9aa3c9', 12); return 0; }
   const isEl = (o.el && o.el !== 'dark') || o.src === 'react', elc = isEl && !o.kirin; // стихийный урон героини (тьма Они — по-старому); Кирин — своё правило
   const gc = !o.noCrit && !o.small && !o.noProc && G.shadeCrit > G.time; if (gc) G.shadeCrit = 0; // Тень в доспехе: после уклонения — гарантированный крит
   const catK = catCrit(o.src);
@@ -1852,7 +1853,7 @@ function dealDamage(e, base, o = {}) {
     if (ST.chain > 0 && Math.random() < ST.chain) chainLightning(e, ST.chainN, ST.dmg * 0.5 * ST.skillMul);
     if (crit && S.w.rank >= 4) shadowDance(e);
   }
-  if (e.hp > 0 && ST.execute > 0 && !(e.onmyo && e.onmyo.ph < 4) && e.hp / e.maxHp < (e.boss ? ST.execute / 2 : ST.execute)) { spawnText(e.x, top - 18, 'КАЗНЬ', '#ff4d6d', 17, true); burst(e.x, e.y - 26, 18, '255,60,90', 320, 0.5, 3); dpsHit(e, 'execute', e.hp); e.hp = 0; }
+  if (e.hp > 0 && ST.execute > 0 && !(e.onmyo && e.onmyo.ph < 4) && e.hp / e.maxHp < (e.boss ? ST.execute / 2 : ST.execute)) { textRoom() && spawnText(e.x, top - 18, 'КАЗНЬ', '#ff4d6d', 17, true); burst(e.x, e.y - 26, 18, '255,60,90', 320, 0.5, 3); dpsHit(e, 'execute', e.hp); e.hp = 0; }
   G.lastCrit = crit; if (e.hp <= 0) killEnemy(e);
   return dmg;
 }
@@ -1902,10 +1903,13 @@ function killEnemy(e) {
     else if (Math.random() < 0.03 * ST.luck * (e.loc === 3 ? 2 : e.loc === 2 ? 1.5 : 1) * (ST.vDrop || 1)) dropLoot('jade', e.x, e.y, 1);
   }
 }
-function dropLoot(type, x, y, val) { G.loot.push({ type, x, y, z: 0, vz: rand(180, 320), vx: rand(-170, 170), vy: rand(-130, 130), val, t: 0, spin: rand(TAU), attract: false }); }
+const LOOT_MERGE = { gold: 1, jade: 1, soul: 1 }; // много лута на земле — новые монеты, ✧ и ◆ вливаются в лежащие рядом (сумма сохраняется)
+function dropLoot(type, x, y, val) {
+  if (G.loot.length > 100 && LOOT_MERGE[type]) for (let i = G.loot.length - 1, k = 0; i >= 0 && k < 80; i--, k++) { const l = G.loot[i]; if (l.type === type && !l.attract && Math.abs(l.x - x) < 70 && Math.abs(l.y - y) < 70) { l.val += val; l.big = 1; return; } }
+  G.loot.push({ type, x, y, z: 0, vz: rand(180, 320), vx: rand(-170, 170), vy: rand(-130, 130), val, t: 0, spin: rand(TAU), attract: false }); }
 function damageHero(amount, src, elem) {
   if (hero.dead || G.god || hero.dashT > 0 || hero.iframe > 0) return;
-  if (Math.random() < runeDodge()) { if (ST.ru.shadeArm && !((G.shadeCritCd || 0) > G.time)) { G.shadeCrit = G.time + 3; G.shadeCritCd = G.time + ST.ru.shadeArm; } if (ST.ru.rc && ST.ru.rc.ghost >= 0 && !((G.ghostCd || 0) > G.time)) { hero.dashCd = 0; G.ghostCd = G.time + 3; } spawnText(hero.x, hero.y - 70, 'Уклон', '#7fe8ff', 14); burst(hero.x, hero.y - 30, 6, '120,230,255', 160, 0.3, 2); shellGain(); return; }
+  if (Math.random() < runeDodge()) { if (ST.ru.shadeArm && !((G.shadeCritCd || 0) > G.time)) { G.shadeCrit = G.time + 3; G.shadeCritCd = G.time + ST.ru.shadeArm; } if (ST.ru.rc && ST.ru.rc.ghost >= 0 && !((G.ghostCd || 0) > G.time)) { hero.dashCd = 0; G.ghostCd = G.time + 3; } textRoom() && spawnText(hero.x, hero.y - 70, 'Уклон', '#7fe8ff', 14); burst(hero.x, hero.y - 30, 6, '120,230,255', 160, 0.3, 2); shellGain(); return; }
   elem = elem || (src && src.elem) || null;
   if (G.zm && G.zm.t0 !== null) G.zm.taken += amount;
   if (!elem && ST.ru.physRes) amount *= 1 - ST.ru.physRes; // Дух Клинка в доспехе: меньше нестихийного урона
@@ -3768,7 +3772,7 @@ function drawLoot(ctx, t) {
     ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.beginPath(); ctx.ellipse(l.x, l.y, 6, 2.2, 0, 0, TAU); ctx.fill();
     if (l.type === 'gold') {
       const sx = Math.abs(Math.cos(l.spin)) * 5 + 1;
-      ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(255,200,80,0.25)'; ctx.beginPath(); ctx.arc(l.x, y, 10, 0, TAU); ctx.fill(); ctx.restore();
+      if (G.loot.length < 150 || l.big) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(255,200,80,0.25)'; ctx.beginPath(); ctx.arc(l.x, y, l.big ? 13 : 10, 0, TAU); ctx.fill(); ctx.restore(); } // в куче монет свечение только у «больших»
       const g = ctx.createLinearGradient(l.x, y - 6, l.x, y + 6); g.addColorStop(0, '#fff1a8'); g.addColorStop(1, '#d08a18');
       ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(l.x, y, sx, 6, 0, 0, TAU); ctx.fill(); ctx.strokeStyle = '#a8650e'; ctx.lineWidth = 0.8; ctx.stroke();
     } else if (l.type === 'vshard') { drawShardLoot(ctx, l, y, t);
@@ -7155,7 +7159,7 @@ function applyElem(e, el, base, src, o = {}) {
   else if (el === 'ice') {
     const c = s.ice || (s.ice = { n: 0, t: 0 }); if (c.t <= 0) c.n = 0; c.n = Math.min(5, c.n + (o.n || 1)); c.t = 3 * runeDur('ice');
     if (base > 0 && ST.elV.ice > 0) elemDmg(e, 'ice', base * ST.elV.ice, 'ice'); if (e.dead) return;
-    const fz = s.frz || (s.frz = { t: 0, cd: 0 }); if (c.n >= 5 && !e.boss && !e.mini && fz.cd <= G.time) { fz.t = 1; fz.cd = G.time + 4; spawnText(e.x, e.y - 70, 'Заморозка', '#8fd8ff', 12); }
+    const fz = s.frz || (s.frz = { t: 0, cd: 0 }); if (c.n >= 5 && !e.boss && !e.mini && fz.cd <= G.time) { fz.t = 1; fz.cd = G.time + 4; textRoom() && spawnText(e.x, e.y - 70, 'Заморозка', '#8fd8ff', 12); }
   }
   else if (el === 'dark') { s.shadow = { t: 2 }; }
   else if (el === 'thunder') {
@@ -8066,6 +8070,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:' && !window.Ca
 
 function update(dt) {
   G.time += dt;
+  { const n = G.enemies.length; G.crowdK = n > 60 ? 0.4 : n > 30 ? 0.7 : 1; } // толпа: меньше частиц (предел и плотность), чтобы не тормозила отрисовка
   updateHero(dt);
   updateRecall(dt);
   if (!G.petShots) G.petShots = []; updatePet(dt); updatePetShots(dt); if (!towerIn()) updateNurseryCircle();
