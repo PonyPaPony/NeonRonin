@@ -1474,7 +1474,7 @@ function computeStats() {
   st.res = { fire: Math.min(0.8, (bark + treeVal('fire')) / 100), ice: Math.min(0.8, (bark + treeVal('ice')) / 100), thunder: Math.min(0.8, (bark + treeVal('thunder')) / 100), poison: Math.min(0.8, treeVal('poison') / 100), dark: 0 };
   st.curseRes = Math.min(0.9, treeVal('curse') / 100);
   st.acc = treeVal('eye') / 100; st.pen = Math.min(0.8, treeVal('pierce') / 100);
-  applyPetStats(st); applyVillageStats(st); applyStarStats(st); applyShellStats(st); applyRuneStats(st);
+  applyPetStats(st); applyVillageStats(st); applyStarStats(st); applyShellStats(st); applyRuneStats(st); applyAncStats(st);
   st.spdOver = Math.max(0, 0.16 / st.atkRaw - 1); st.dmg *= 1 + SPD_OVER_K * st.spdOver; // скорость атаки сверх предела 0,16 с → урон (1% → +0,5%)
   return st;
 }
@@ -1828,7 +1828,7 @@ function dealDamage(e, base, o = {}) {
   if (ST.ru.crack && !(o.part && o.el) && !String(o.src || '').startsWith('pet')) runeCrackAdd(e); // Пробой: каждое попадание — стак «Раскола»
   if (o.el && e.elem === o.el) dmg *= 0.5; // враг своей стихии
   if (isEl) dmg *= elMul(e); // метки реакций и «Всплеск»
-  dmg *= physMul(o) * chochinMul(e, o.src) * spdOverDyn(o.src) * furyMul(o.src); if (!String(o.src || '').startsWith('pet')) G.heroHitT = G.time;
+  dmg *= physMul(o) * chochinMul(e, o.src) * spdOverDyn(o.src) * furyMul(o.src) * ancMul(e, o.src); if (!String(o.src || '').startsWith('pet')) G.heroHitT = G.time;
   if (G.physMod !== undefined && G.physMod !== 1 && !o.el && PHYS_SRC[o.src || 'katana']) dmg *= G.physMod; // отладка: модификатор карты «физический урон ×k»
   if (mountainWeak()) dmg *= 0.6;
   if (!o.small && !o.noProc) gainOniEnergy(crit ? 1.5 : 1);
@@ -1854,6 +1854,7 @@ function dealDamage(e, base, o = {}) {
     if (crit && S.w.rank >= 4) shadowDance(e);
   }
   if (e.hp > 0 && ST.execute > 0 && !(e.onmyo && e.onmyo.ph < 4) && !e.wbBoss && e.hp / e.maxHp < (e.boss ? ST.execute / 2 : ST.execute)) { textRoom() && spawnText(e.x, top - 18, 'КАЗНЬ', '#ff4d6d', 17, true); burst(e.x, e.y - 26, 18, '255,60,90', 320, 0.5, 3); dpsHit(e, 'execute', e.hp); e.hp = 0; }
+  if (ST.ancDbl > 0 && (o.src || 'katana') === 'katana' && !o.dbl && !o.part && !o.small && e.hp > 0 && Math.random() < ST.ancDbl) { dealDamage(e, base, Object.assign({}, o, { dbl: true })); textRoom() && spawnText(e.x + 14, top - 34, '🜂 Двойной', '#ffd76a', 12); } // древняя чара «Двойной удар»
   G.lastCrit = crit; if (e.hp <= 0) killEnemy(e);
   return dmg;
 }
@@ -1923,7 +1924,7 @@ function damageHero(amount, src, elem) {
   if (elem && ST.res && ST.res[elem]) amount *= 1 - ST.res[elem];
   const shellOn = (G.shellN | 0) >= 5 && ST.shellRefl > 0; if (G.shellN > 0 && ST.shellR > 0) amount *= 1 - ST.shellR * G.shellN; // Панцирь
   let blocked = false; if (ST.block > 0 && Math.random() < ST.block) { amount *= 0.4; blocked = true; spawnText(hero.x, hero.y - 84, 'Блок', '#ffd76a', 13); P('ring', hero.x, hero.y - 28, 0, 0, 0.25, 30, '255,215,110'); }
-  const raw = amount; amount *= (1 - ST.reduce) * (1 - (ST.vReduce || 0)); hero.lastHurt = 0; hero.iframe = 0.12;
+  const raw = amount; amount *= (1 - ST.reduce) * (1 - (ST.vReduce || 0)) * (1 - (ST.ancRed || 0)); hero.lastHurt = 0; hero.iframe = 0.12;
   if (hero.shield > 0) { const a = Math.min(hero.shield, amount); hero.shield -= a; amount -= a; P('ring', hero.x, hero.y - 28, 0, 0, 0.25, 36, '90,220,255'); }
   if (blocked && ST.ru.fortSh) hero.shield = Math.max(hero.shield, Math.min(runeShCap(), hero.shield + ST.maxHp * ST.ru.fortSh)); // Крепость: блок → щит
   if (amount > 0) { const hp0 = hero.hp; hero.hp -= amount; if (ST.ru.breath && hero.hp > 0) runeBreath(hp0); hero.hurtFlash = 0.18; spawnText(hero.x + rand(-8, 8), hero.y - 72, '-' + fmt(amount), elem ? ELEM[elem].col : '#ff5a6e', 15); SFX.hurt(); if (elem && hero.hp > 0) applyElemEffect(elem, amount * (1 - (ST.res && ST.res[elem] || 0))); }
@@ -1931,11 +1932,12 @@ function damageHero(amount, src, elem) {
   shellGain();
   if (src && !src.dead && shellOn) { const t = src.onmyo ? onmyoDmg(src, raw * ST.shellRefl) : src.wbBoss ? wbBossDmg(src, raw * ST.shellRefl) : raw * ST.shellRefl; dpsHit(src, 'thorns', t); src.hp -= t; if (dmgNumOn()) spawnText(src.x, src.y - 60, fmt(t), '#7dff9a', 12); burst(src.x, src.y - 26, 5, '120,255,150', 160, 0.3, 2); if (src.hp <= 0) killEnemy(src); }
   if (ST.ru.friendCd && G.pet && hero.hp > 0 && hero.hp < ST.maxHp * 0.3 && !((G.friendCd || 0) > G.time)) { G.friendT = G.time + 3; G.friendCd = G.time + ST.ru.friendCd; spawnText(hero.x, hero.y - 96, '💚 Верный друг', '#c8ffdc', 14); } // Верный друг
+  if (hero.hp > 0 && amount > 0) ancHealTick();
   if (hero.hp <= 0) heroDie();
 }
 function heroDie() {
   if (G.zm) zamerFinish('смерть');
-  if (runeWithYou() || petSaveLife() || tryRevive()) return;
+  if (runeWithYou() || petSaveLife() || ancRevive() || tryRevive()) return;
   hero.dead = true; hero.deadT = 2.8; hero.hp = 0; if (G.shellN) { G.shellN = 0; refreshStats(); } G.chSouls = 0; G.chKills = 0; SFX.death(); addShake(12);
   burst(hero.x, hero.y - 30, 40, '255,90,120', 300, 0.8, 3); burst(hero.x, hero.y - 20, 14, '30,30,48', 100, 1, 14, 'smoke');
   G.telegraphs.length = 0; G.eprojectiles.length = 0;
@@ -4167,12 +4169,13 @@ function renderForge() {
     <div class="desc">${info.desc}</div>${looksHtml}<div class="ctitle">Закалка ${it.lvl}/${CFG.MAX_LVL} · +20% к ${key === 'w' ? 'урону' : 'здоровью'} за уровень</div>
     <div class="pips">${Array.from({ length: CFG.MAX_LVL }, (_, i) => `<div class="pip ${i < it.lvl ? 'on' : i === it.lvl ? 'next' : ''}"></div>`).join('')}</div>
     <div class="btns">${action}</div>${next}${abil}</div>
-    <div class="card"><div class="ctitle">Слоты чар (${Math.min(4, it.rank)}/4) · ${key === 'w' ? 'чары клинка' : 'чары облачения'}</div>${wbTearHtml()}<div class="slots">${slots}</div></div>`;
+    <div class="card"><div class="ctitle">Слоты чар (${Math.min(4, it.rank)}/4) · ${key === 'w' ? 'чары клинка' : 'чары облачения'}</div>${wbTearHtml()}${wbAncHtml(key)}<div class="slots">${slots}</div></div>`;
 }
 function forgeAction(act, item, slot, btn) {
   if (act === 'close') { closeForge(); return; }
   if (act === 'tab') { G.forgeTab = btn.dataset.tab; SFX.click(); renderForge(); return; }
   if (act === 'jsel') { G.jewelSel = item; SFX.click(); renderForge(); return; }
+  if (act === 'ancopen') { const now = performance.now(); if (G.ancArm && now - G.ancArm >= 300 && now - G.ancArm <= 3000) { G.ancArm = 0; wbAncUnlock(); } else if (!(G.ancArm && now - G.ancArm < 300)) { const t0 = G.ancArm = now; setTimeout(() => { if (G.ancArm === t0) { G.ancArm = 0; if (G.forgeOpen) renderForge(); } }, 3050); } renderForge(); return; }
   if (act === 'tear') { G.tearOn = !G.tearOn && wbTearCan(); SFX.click(); renderForge(); return; }
   if (RUNE_ACTS[act]) { runeAction(act, item, slot, btn); return; }
   if (act === 'look') { S.look[item] = slot === S[item].rank ? 0 : slot; SFX.click(); save(); renderForge(); return; }
@@ -4288,7 +4291,7 @@ function slotsHtml(key, it, total, open, lockText) {
   for (let i = 0; i < total; i++) {
     if (i >= open) { html += `<div class="slot locked">🔒 ${lockText(i)}</div>`; continue; }
     const e = it.ench[i], used = it.ench.filter((x, j) => x && j !== i).map(x => x.id);
-    const opts = Object.keys(ENCH).filter(id => ENCH[id].slot === pool && !used.includes(id) && (!e || id !== e.id));
+    const opts = Object.keys(ENCH).filter(id => ENCH[id].slot === pool && !used.includes(id) && (!e || id !== e.id) && (!ENCH[id].anc || (wbAncOpen(id) && !towerIn())));
     const sel = opts.length ? `<select id="sel-${key}-${i}">${opts.map(id => `<option value="${id}">${ENCH[id].icon} ${ENCH[id].name}</option>`).join('')}</select>` : '';
     const fl = G.forgeFlash && G.forgeFlash.k === `${key}-${i}` && performance.now() < G.forgeFlash.until ? ' flash' : '';
     if (e) {
@@ -6441,6 +6444,7 @@ function fixWb() {
   W.force = !!W.force; W.fromLoc = [1, 2, 3].includes(W.fromLoc) ? W.fromLoc : 1;
   for (const k of ['frM', 'frA', 'tears']) W[k] = Math.max(0, Math.floor(+W[k] || 0));
   if (!W.pool || typeof W.pool !== 'object') W.pool = {};
+  W.anc = Array.isArray(W.anc) ? [...new Set(W.anc.filter(id => typeof id === 'string' && id.startsWith('anc')))] : []; // открытые древние чары (проверка по ENCH — в fixSlots, после объявления)
   const D = W.d;
   if (D && (typeof D !== 'object' || typeof D.day !== 'string')) W.d = null;
   else if (D) { D.lost = clamp(+D.lost || 0, 0, wbMaxHp()); if (!Array.isArray(D.zt) || D.zt.length !== 4) D.zt = [0, 0, 0, 0]; D.zt = D.zt.map(v => clamp(+v || 0, 0, 3600)); D.th = clamp(D.th | 0, 0, 10); D.ph = (D.ph | 0) & 15; D.killed = !!D.killed; }
@@ -6831,6 +6835,43 @@ function wbTearRoll(id) { // вызывается при вставке, зам�
 function wbTearHtml() {
   if (!wbTearCan()) { G.tearOn = false; return ''; }
   return `<label class="wb-tear" data-act="tear" style="display:flex;gap:8px;align-items:center;margin:4px 0 8px;padding:6px 10px;border-radius:10px;cursor:pointer;background:${G.tearOn ? 'rgba(90,208,255,.18)' : 'rgba(90,208,255,.06)'};border:1px solid rgba(90,208,255,${G.tearOn ? '.6' : '.25'})"><input type="checkbox" ${G.tearOn ? 'checked' : ''} style="pointer-events:none"> <span>💧 <b>Слеза мастера</b> ×${S.wb.tears} — ${G.tearOn ? 'следующий бросок чары (вставка, замена или реролл) будет <b>максимальным</b>: тир горна и лучшее значение' : 'отметь, чтобы следующий бросок чары был максимальным (не для древних чар)'}</span></label>`;
+}
+// ---------- Древние зачарования: 10 древних фрагментов → случайная древняя чара без повторов; занимают обычные слоты ----------
+Object.assign(ENCH, {
+  ancBoss:   { slot: 'w', anc: true, name: 'Древняя: Гроза боссов', icon: '🜂', vals: [8, 12, 16, 21, 27], fmt: e => `🜂 +${e.v}% урона героини по боссам и стражам` },
+  ancMob:    { slot: 'w', anc: true, name: 'Древняя: Жнец толпы', icon: '🜂', vals: [10, 15, 20, 26, 33], fmt: e => `🜂 +${e.v}% урона героини по обычным врагам` },
+  ancDouble: { slot: 'w', anc: true, name: 'Древняя: Двойной удар', icon: '🜂', vals: [4, 6, 8, 11, 14], fmt: e => `🜂 ${e.v}% шанс, что удар катаны ударит дважды` },
+  ancReduce: { slot: 'a', anc: true, name: 'Древняя: Каменная кожа', icon: '🜁', vals: [7, 10, 12, 15, 17], fmt: e => `🜁 −${Math.min(WB_ANC_CAP.reduce * 100, e.v)}% получаемого урона (вместе с бронёй — не больше ${Math.round(WB_ANC_CAP.total * 100)}%)` },
+  ancRevive: { slot: 'a', anc: true, name: 'Древняя: Второй шанс', icon: '🜁', vals: [20, 30, 40, 50, 60], fmt: e => `🜁 ${e.v}% шанс встать с половиной здоровья · не чаще раза в 10 минут · в Башне не работает` },
+  ancHeal:   { slot: 'a', anc: true, name: 'Древняя: Живой родник', icon: '🜁', vals: [10, 14, 18, 23, 28], fmt: e => `🜁 ${e.v}% шанс при получении урона восстановить 8% здоровья · откат ${WB_ANC_HEAL_CD[e.t - 1]} с` },
+});
+const WB_ANC = ['ancBoss', 'ancMob', 'ancDouble', 'ancReduce', 'ancRevive', 'ancHeal'], WB_ANC_COST = 10;
+const WB_ANC_CAP = { reduce: 25, total: 0.8 }, WB_ANC_HEAL_CD = [7, 6, 5, 4, 3], WB_ANC_REVIVE_CD = 600;
+const wbAncOpen = id => !!S.wb && Array.isArray(S.wb.anc) && S.wb.anc.includes(id);
+function applyAncStats(st) { // только основной комплект: в Башне свой профиль, древних чар там нет. Без констант блока: computeStats зовут до их объявления
+  const CAP_R = 25, CAP_T = 0.8, HCD = [7, 6, 5, 4, 3];
+  const w = S.w && S.w.ench ? S.w.ench : [], a = S.a && S.a.ench ? S.a.ench : [], v = (L, id) => { let s = 0, t = 0; for (const e of L) if (e && e.id === id) { s += e.v; t = Math.max(t, e.t); } return [s, t]; };
+  st.ancBoss = v(w, 'ancBoss')[0] / 100; st.ancMob = v(w, 'ancMob')[0] / 100; st.ancDbl = v(w, 'ancDouble')[0] / 100;
+  st.ancRed = Math.min(CAP_R, v(a, 'ancReduce')[0]) / 100; st.ancRev = v(a, 'ancRevive')[0] / 100;
+  const h = v(a, 'ancHeal'); st.ancHeal = h[0] / 100; st.ancHealCd = h[1] ? HCD[h[1] - 1] : 0;
+  if (st.ancRed > 0) st.reduce = Math.min(st.reduce, 1 - (1 - CAP_T) / (1 - st.ancRed)); // общий потолок вместе с бронёй
+}
+const ancMul = (e, src) => String(src || '').startsWith('pet') || !ST.ancBoss && !ST.ancMob ? 1 : 1 + ((e.boss || e.mini) ? (ST.ancBoss || 0) : (ST.ancMob || 0)); // только урон героини
+function ancRevive() {
+  if (!(ST.ancRev > 0) || towerIn() || (G.ancRevAt && Date.now() - G.ancRevAt < WB_ANC_REVIVE_CD * 1000) || Math.random() >= ST.ancRev) return false;
+  G.ancRevAt = Date.now(); hero.hp = ST.maxHp * 0.5; hero.iframe = 1.5; burst(hero.x, hero.y - 30, 30, '255,215,106', 260, 0.8, 3, 'glow'); spawnText(hero.x, hero.y - 100, '🜁 Второй шанс!', '#ffd76a', 18, true); SFX.up(); return true;
+}
+function ancHealTick() { if (!(ST.ancHeal > 0) || hero.dead || hero.hp <= 0 || (G.ancHealT || 0) > G.time || Math.random() >= ST.ancHeal) return; G.ancHealT = G.time + ST.ancHealCd; heal(ST.maxHp * 0.08); spawnText(hero.x, hero.y - 92, '🜁 +8%', '#9dffb8', 13); }
+function wbAncUnlock() { // 10 древних фрагментов → случайная ещё не открытая древняя чара
+  const W = S.wb, left = WB_ANC.filter(id => !wbAncOpen(id)); if (W.frA < WB_ANC_COST || !left.length) return null;
+  const id = pick(left); W.frA -= WB_ANC_COST; W.anc.push(id); save();
+  banner(`🜂 Древняя чара: ${ENCH[id].name.replace('Древняя: ', '')}`, `${ENCH[id].slot === 'w' ? 'Катана' : 'Облачение'} · вставляется в обычный слот чар · ${ENCH[id].fmt({ v: ENCH[id].vals[4], t: 5 })}`); SFX.up(); return id;
+}
+function wbAncHtml(key) {
+  if (towerIn() || !S.wb || (!S.wb.frA && !S.wb.anc.length)) return '';
+  const own = WB_ANC.filter(id => wbAncOpen(id) && ENCH[id].slot === key), left = WB_ANC.filter(id => !wbAncOpen(id)).length, can = S.wb.frA >= WB_ANC_COST && left;
+  return `<div style="margin:2px 0 8px;padding:6px 10px;border-radius:10px;background:rgba(255,215,106,.06);border:1px solid rgba(255,215,106,.25)">🜂 <b>Древние чары</b> · фрагменты ${S.wb.frA}/${WB_ANC_COST}${own.length ? ' · открыты здесь: ' + own.map(id => ENCH[id].name.replace('Древняя: ', '')).join(', ') : ''}${left ? '' : ' · все 6 открыты'}
+    ${left ? `<button style="margin-left:8px" data-act="ancopen" ${can ? '' : 'disabled'}>${G.ancArm && performance.now() - G.ancArm <= 3000 ? '⚠ Точно? Ещё раз' : `🜂 Пробудить древнюю чару (${WB_ANC_COST})`}</button>` : ''}</div>`;
 }
 // ---------- Вкладка портала ----------
 function wbTabHtml() {
@@ -7587,7 +7628,7 @@ function elemDmg(e, el, amount, src, crit) {
   if (!e || e.dead || !(amount > 0) || e.lantern || e.captive) return 0;
   const sm = (e.st && e.st.smoke && e.st.smoke.t > 0) ? 0.85 : 1;
   if (ST.ru.crack && !String(src || '').startsWith('pet')) runeCrackAdd(e);
-  const d = amount * elMul(e) * (e.elem === el ? 0.5 : 1) * (1 - (e.def || 0) * (1 - ST.pen) * 0.5 * sm * (1 - runeCrack(e))) * (mountainWeak() ? 0.6 : 1) * (auraWeak(e) ? 0.45 : 1) * (e.tArm || 1) * chochinMul(e, src) * spdOverDyn(src) * furyMul(src); // свет Тётина — и на стихии; своя стихия — вдвое меньше; защита наполовину; Горное давление, Аура Тэнгу и броня башни — как у обычного урона
+  const d = amount * elMul(e) * (e.elem === el ? 0.5 : 1) * (1 - (e.def || 0) * (1 - ST.pen) * 0.5 * sm * (1 - runeCrack(e))) * (mountainWeak() ? 0.6 : 1) * (auraWeak(e) ? 0.45 : 1) * (e.tArm || 1) * chochinMul(e, src) * spdOverDyn(src) * furyMul(src) * ancMul(e, src); // свет Тётина — и на стихии; своя стихия — вдвое меньше; защита наполовину; Горное давление, Аура Тэнгу и броня башни — как у обычного урона
   const d2 = e.onmyo ? onmyoDmg(e, d) : e.wbBoss ? wbBossDmg(e, d) : d; dpsHit(e, src || el, d2, crit); e.hp -= d2;
   if (d2 > 0 && dmgNumOn() && (G.texts.length < 50 || crit || e.boss)) spawnText(e.x + rand(-10, 10), e.y - (e.boss ? 90 : 48), fmt(d2), ELEM[el] ? ELEM[el].col : '#fff', crit ? 13 : 11); // при толпе цифры урона стихий не засоряют экран
   if (e.hp <= 0) killEnemy(e);
