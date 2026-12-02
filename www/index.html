@@ -4167,12 +4167,13 @@ function renderForge() {
     <div class="desc">${info.desc}</div>${looksHtml}<div class="ctitle">Закалка ${it.lvl}/${CFG.MAX_LVL} · +20% к ${key === 'w' ? 'урону' : 'здоровью'} за уровень</div>
     <div class="pips">${Array.from({ length: CFG.MAX_LVL }, (_, i) => `<div class="pip ${i < it.lvl ? 'on' : i === it.lvl ? 'next' : ''}"></div>`).join('')}</div>
     <div class="btns">${action}</div>${next}${abil}</div>
-    <div class="card"><div class="ctitle">Слоты чар (${Math.min(4, it.rank)}/4) · ${key === 'w' ? 'чары клинка' : 'чары облачения'}</div><div class="slots">${slots}</div></div>`;
+    <div class="card"><div class="ctitle">Слоты чар (${Math.min(4, it.rank)}/4) · ${key === 'w' ? 'чары клинка' : 'чары облачения'}</div>${wbTearHtml()}<div class="slots">${slots}</div></div>`;
 }
 function forgeAction(act, item, slot, btn) {
   if (act === 'close') { closeForge(); return; }
   if (act === 'tab') { G.forgeTab = btn.dataset.tab; SFX.click(); renderForge(); return; }
   if (act === 'jsel') { G.jewelSel = item; SFX.click(); renderForge(); return; }
+  if (act === 'tear') { G.tearOn = !G.tearOn && wbTearCan(); SFX.click(); renderForge(); return; }
   if (RUNE_ACTS[act]) { runeAction(act, item, slot, btn); return; }
   if (act === 'look') { S.look[item] = slot === S[item].rank ? 0 : slot; SFX.click(); save(); renderForge(); return; }
   const it = item ? S[item] : null, name = item === 'w' ? 'Катана' : 'Одежда';
@@ -4191,7 +4192,7 @@ function forgeAction(act, item, slot, btn) {
     const cur = it.ench[slot]; let id;
     if (act === 'reroll') { if (!cur || enchMaxed(cur)) { SFX.fail(); renderForge(); return; } if (!pay(rerollCost(it))) return; id = cur.id; }
     else { const sel = document.getElementById(`sel-${item}-${slot}`); id = sel && sel.value; if (!id || !pay(insertCost(it))) return; }
-    const e = rollEnch(id); it.ench[slot] = e; SFX.up();
+    const e = wbTearRoll(id) || rollEnch(id); it.ench[slot] = e; SFX.up();
     G.forgeFlash = { k: `${item}-${slot}`, until: performance.now() + 800 };
     prevBurst(hexRGB(TIER_COLORS[e.t - 1]), 18 + e.t * 10, 150 + e.t * 30); if (e.t >= 4) { PREV.flash = 0.5; emberBurst(30); }
     if (act === 'reroll') toast(`${ENCH[id].name}: <span style="color:${TIER_COLORS[cur.t - 1]}">${TIER_NAMES[cur.t - 1]} (${cur.v})</span> → <b style="color:${TIER_COLORS[e.t - 1]}">${TIER_NAMES[e.t - 1]} (${e.v})</b>`);
@@ -4318,7 +4319,7 @@ function renderJewelTabRaw(R) {
     <div class="pips">${Array.from({ length: JMAX }, (_, i) => `<div class="pip ${i < lv ? 'on' : i === lv ? 'next' : ''}"></div>`).join('')}</div>
     <div class="btns">${action}</div>
     <div class="note">✧ Осколки нефрита выпадают с обычных врагов (≈3%, больше с чарой «Удача»), с элиты и боссов — всегда. У тебя: <b style="color:#7dffb0">${fmt(S.jade)} ✧</b></div></div>
-    <div class="card"><div class="ctitle">Слоты чар (${jewelSlots(lv, it.slot4)}/4) · чары украшений</div><div class="slots">${slotsHtml(k, it, 4, jewelSlots(lv, it.slot4), i => lv === 0 ? 'Сначала выкуй украшение' : i === 3 ? (towerIn() ? 'Ур. 15 + Демоническая печать (с 60-го этажа)' : 'Ур. 15 + Печать Четырёх Ветров') : `Откроется на ур. ${[1, 4, 8][i]}`)}</div></div>`;
+    <div class="card"><div class="ctitle">Слоты чар (${jewelSlots(lv, it.slot4)}/4) · чары украшений</div>${wbTearHtml()}<div class="slots">${slotsHtml(k, it, 4, jewelSlots(lv, it.slot4), i => lv === 0 ? 'Сначала выкуй украшение' : i === 3 ? (towerIn() ? 'Ур. 15 + Демоническая печать (с 60-го этажа)' : 'Ур. 15 + Печать Четырёх Ветров') : `Откроется на ур. ${[1, 4, 8][i]}`)}</div></div>`;
 }
 function goldGrad(ctx, y0, y1) { const g = ctx.createLinearGradient(0, y0, 0, y1); g.addColorStop(0, '#fff3c0'); g.addColorStop(0.45, '#e2b04e'); g.addColorStop(1, '#7a4e10'); return g; }
 function magatamaPath(ctx, x, y, r) { ctx.beginPath(); ctx.arc(x, y, r, Math.PI, 0); ctx.quadraticCurveTo(x + r, y + r * 1.6, x - r * 0.4, y + r * 2.3); ctx.quadraticCurveTo(x - r * 0.1, y + r * 1.2, x - r, y); ctx.closePath(); }
@@ -6819,6 +6820,17 @@ function drawWbHUD(ctx, sw, sh, t) {
   ctx.font = '600 11.5px "Segoe UI",sans-serif';
   for (let i = 0; i < 4; i++) { const done = wbZoneDone(i), m = WB_MODS[mods[i]]; ctx.fillStyle = done ? '#ffd76a' : g.zi === i ? '#9fe0ff' : '#e8ecff'; ctx.fillText(`${done ? '✓' : i + 1 + '.'} ${m.icon} ${m.name}${done ? '' : ' · ' + mmss(D.zt[i]) + '/' + mmss(wbZoneNeed())}`, mx + 4, my + 28 + i * 18); }
   if (g.endAt) { const s2 = Math.max(0, Math.ceil((g.endAt - performance.now()) / 1000)); ctx.textAlign = 'center'; ctx.font = '800 26px "Segoe UI",sans-serif'; ctx.fillStyle = '#ffb08a'; ctx.fillText(`Возвращение через ${s2}…`, sw / 2, sh * 0.42); }
+}
+// ---------- «Слеза мастера»: следующий бросок чары — максимальный тир горна и лучшее значение ----------
+const wbTearCan = () => !!S.wb && S.wb.tears > 0 && !towerIn();
+function wbTearRoll(id) { // вызывается при вставке, замене и реролле чары; древние чары не трогает
+  if (!G.tearOn || !wbTearCan() || !ENCH[id] || ENCH[id].anc) return null;
+  const D = ENCH[id], t = forgeMaxTier(S.forge), k = 1.15 * (1 + 0.03 * (S.forge - 1)), e = { id, t, v: enchMaxV(id, t) }; if (D.vals2) e.v2 = round1(D.vals2[t - 1] * k);
+  S.wb.tears--; G.tearOn = false; save(); setTimeout(() => toast(`💧 Слеза мастера: <b>${D.name}</b> — максимальный тир и значение · осталось слёз: ${S.wb.tears}`), 50); return e;
+}
+function wbTearHtml() {
+  if (!wbTearCan()) { G.tearOn = false; return ''; }
+  return `<label class="wb-tear" data-act="tear" style="display:flex;gap:8px;align-items:center;margin:4px 0 8px;padding:6px 10px;border-radius:10px;cursor:pointer;background:${G.tearOn ? 'rgba(90,208,255,.18)' : 'rgba(90,208,255,.06)'};border:1px solid rgba(90,208,255,${G.tearOn ? '.6' : '.25'})"><input type="checkbox" ${G.tearOn ? 'checked' : ''} style="pointer-events:none"> <span>💧 <b>Слеза мастера</b> ×${S.wb.tears} — ${G.tearOn ? 'следующий бросок чары (вставка, замена или реролл) будет <b>максимальным</b>: тир горна и лучшее значение' : 'отметь, чтобы следующий бросок чары был максимальным (не для древних чар)'}</span></label>`;
 }
 // ---------- Вкладка портала ----------
 function wbTabHtml() {
