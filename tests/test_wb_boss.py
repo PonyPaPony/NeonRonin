@@ -75,6 +75,17 @@ def test_rage_shield_capped(page):
     assert r == [True, True]                                                         # щит поглощает урон
 
 
-def test_no_white_flash(page):
+def test_flash_capped(page):
     run(page, PREP + "G.god = true; wbPull(B); const o = G.telegraphs[G.telegraphs.length - 1]; o.t = o.dur; updateTelegraphs(0.001); B.hp = B.maxHp * 0.81; dealDamage(B, B.maxHp * 0.2, {noKb: true, noEva: true, noCrit: true}); update(0.016);")
     assert js(page, "(G.flash || 0) <= 0.15") is True
+
+
+def test_no_flashes_during_fight(page):
+    run(page, PREP + "G.god = true; G.speed = 1; SET.autoBoss = true; toggleAuto(true); B.cd = 0;"
+              "window.__fl = 0; setInterval(() => { if (G.flash > 0) window.__fl++; if (B.flash > 0) window.__fl++; }, 16);")
+    for th in (0.81, 0.61, 0.45):
+        run(page, f"B.hp = B.maxHp * {th};")
+        page.wait_for_timeout(2500)
+    run(page, "wbPull(B); wbLower(B);")
+    page.wait_for_timeout(2500)
+    assert js(page, "[window.__fl, wbDay().ph >= 1]") == [0, True]
