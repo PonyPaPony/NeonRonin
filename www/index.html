@@ -817,7 +817,6 @@ const PET_SP = {
   chochin: { name: 'Тётин, фонарик-призрак', short: 'Тётин', icon: '🏮', col: '#ffb45a', col2: '#ffe39a', hatch: 500, role: 'свет фонаря: бонусы рядом с Аки, фрагменты рун в Башне', home: 'освобождён у Тёмного онмёдзи (50-й этаж Башни)', forms: ['Фонарик', 'Фонарик с ленточками', 'Фонарь 灯'] },
 };
 const PET_ORDER = ['cat', 'kitsune', 'tanuki', 'panda', 'imp', 'pony', 'chochin'];
-const T5 = (feet) => [{ n: 'Зоркий нюх', d: 'Радиус сбора лута +40%', fx: { pickR: 0.4 } }, { n: feet, d: 'Скорость питомца +40%', fx: { pspeed: 0.4 } }];
 // ветки: на каждом уровне вариант A — «доход/удобство», B — «бой/защита»; ценность подобрана примерно равной
 const PET_TREE = {
   cat: [ // A — «Золото», B — «Криты» (шанс крита героини + лапка)
@@ -870,7 +869,7 @@ const PET_TREE = {
     [{ n: 'Долгая ночь', d: 'Заход в Башню длится на 2,5 минуты дольше', fx: { twTime: 150 } }, { n: 'Духи-хранители', d: 'В свете фонаря раз в 8 с духи дают щит 5% HP', fx: { spiritShield: 0.05 } }],
     [{ n: 'Освобождение', d: 'Раз в 45 с спасённые духи разлетаются и бьют врагов вокруг: 10 × 60% урона', fx: { ult: 'liberate' } }, { n: 'Счётчик душ', d: 'За каждые 25 убийств — освобождённая душа: +1% урона по боссам в свете (до 30 + уровень Башни, но не больше 60); сбрасывается при смерти и смене локации', fx: { ult: 'souls' } }]],
 };
-const PET_ULT_CD = { unstop: 60, sack: 45, foxpath: 60, frenzy: 60, rush: 45, liberate: 45, souls: 0, goldrush: 60, ninelives: 120, firestorm: 45, cauldron: 90, drum: 40, grove: 60, stance: 50, hellfire: 0, refund: 0, stars: 60, rainbow: 90 };
+const PET_ULT_CD = { unstop: 60, sack: 45, foxpath: 60, frenzy: 60, rush: 45, liberate: 45, souls: 0, goldrush: 60, ninelives: 120, firestorm: 45, cauldron: 90, grove: 60, stance: 50, hellfire: 0, stars: 60 };
 
 // ---------- Состояние ----------
 const PET_TREE_V = { pony: 2, cat: 2, kitsune: 2, tanuki: 2, panda: 2, imp: 2 }; // версия дерева навыков: выросла — у старых сейвов бесплатный сброс выбора (уровни сохраняются)
@@ -1025,7 +1024,7 @@ function updatePetUlt(dt, p, f) {
     return;
   }
   if (u === 'hellfire') { if (G.oniSuperT > 0) { p.tickT -= dt; if (p.tickT <= 0) { p.tickT = 0.5; petHitArea(p.x, p.y, 180, 0.6, '#ff7a3a'); burst(p.x, p.y - 16, 10, '255,90,50', 220, 0.4, 4, 'glow'); } } return; }
-  if (u === 'refund' || u === 'ninelives' || u === 'souls') { p.ultT = Math.max(0, p.ultT - dt); return; }
+  if (u === 'ninelives' || u === 'souls') { p.ultT = Math.max(0, p.ultT - dt); return; }
   p.ultT -= dt; if (p.ultT > 0) return;
   const inFight = G.enemies.some(e => !e.dead && dist(e.x, e.y, hero.x, hero.y) < 500);
   if (!inFight && u !== 'cauldron') { p.ultT = 1; return; }
@@ -1036,7 +1035,6 @@ function updatePetUlt(dt, p, f) {
   else if (u === 'grove') { p.ultOn = 6; p.tickT = 0; }
   else if (u === 'stance') { p.ultOn = 3; G.petStance = 3; P('ring', hero.x, hero.y - 28, 0, 0, 0.6, 60, '200,255,220'); }
   else if (u === 'cauldron') { const id = pick2(['potion', 'potion', 'talisman', 'stone']); S.inv[id] = invN(id) + 1; toast(`${PET_SP[p.sp].icon} Тануки достал из котелка: ${ITEMS[id].icon} ${ITEMS[id].name}`); }
-  else if (u === 'drum') { for (const e of G.enemies) if (!e.dead && dist(e.x, e.y, hero.x, hero.y) < 220) { dealDamage(e, ST.dmg, { small: true, noProc: true, col: '#ffd76a', src: 'petult' }); if (!e.boss) { const a = Math.atan2(e.y - hero.y, e.x - hero.x); e.kx += Math.cos(a) * 700; e.ky += Math.sin(a) * 700; } } P('ring', hero.x, hero.y, 0, 0, 0.5, 230, '255,215,110'); addShake(8); SFX.boom(); }
   else if (u === 'stars') { const ts = G.enemies.filter(e => !e.dead && dist(e.x, e.y, hero.x, hero.y) < 480); for (let i = 0; i < 10 && ts.length; i++) { const e = ts[i % ts.length]; setTimeout(() => { if (e.dead) return; addBolt(e.x + rand(-30, 30), e.y - 320, e.x, e.y - 20, '255,220,255', 3); dealDamage(e, ST.dmg * 0.8, { small: true, noProc: true, col: '#ffd0f0', src: 'petult', el: 'thunder' }); if (!e.dead) applyElem(e, 'thunder', ST.dmg * 0.8, 'petult'); }, i * 90); } }
   else if (u === 'liberate') { const ts = G.enemies.filter(e => !e.dead && !e.dummy && dist(e.x, e.y, hero.x, hero.y) < 420); for (let i = 0; i < 10 && ts.length; i++) { const e = ts[i % ts.length]; if (e.dead) continue; dealDamage(e, ST.dmg * 0.6, { small: true, noProc: true, noKb: true, col: '#ffd08a', src: 'petult' }); P('glow', e.x + rand(-12, 12), e.y - rand(20, 50), rand(-30, 30), -80, 0.7, 6, '255,210,150'); } } // «Освобождение»: духи разлетаются
   else if (u === 'unstop') { p.ultOn = 10; G.unstopT = G.time + 10; P('ring', hero.x, hero.y - 28, 0, 0, 0.6, 90, '255,90,60'); burst(hero.x, hero.y - 30, 20, '255,140,60', 220, 0.6, 3, 'glow'); }
@@ -1044,7 +1042,6 @@ function updatePetUlt(dt, p, f) {
   else if (u === 'foxpath') { p.ultOn = 10; G.xpRushT = G.time + 10; P('ring', hero.x, hero.y - 28, 0, 0, 0.6, 90, '255,215,106'); }
   else if (u === 'frenzy') { p.ultOn = 6; G.catFrenzyT = G.time + 6; P('ring', hero.x, hero.y - 28, 0, 0, 0.6, 90, '255,106,213'); burst(hero.x, hero.y - 30, 24, '255,216,74', 240, 0.6, 3, 'glow'); }
   else if (u === 'rush') { p.ultOn = 6; G.ponyRushT = G.time + 6; P('ring', hero.x, hero.y - 28, 0, 0, 0.6, 90, '255,190,240'); burst(hero.x, hero.y - 30, 24, '255,190,240', 240, 0.6, 3, 'glow'); }
-  else if (u === 'rainbow') { heal(ST.maxHp * 0.3); cleanseAll('talisman'); burst(hero.x, hero.y - 30, 40, '255,200,255', 280, 0.9, 3, 'glow'); }
 }
 // «Девять жизней» кота: вызывается перед смертью
 function petSaveLife() {
@@ -2236,7 +2233,7 @@ function updateHero(dt) {
     for (let k = 0; k < (S.w.rank >= 3 ? 2 : 1); k++) P('spark', tx, ty, Math.cos(tg) * rand(60, 200) + rand(-30, 30), Math.sin(tg) * rand(60, 200) + rand(-30, 30), rand(0.15, 0.3), rand(1.2, 2.4), RANK_FX[S.w.rank - 1]);
   }
   const noRegen = h.x >= CFG.BASE_X && (trialMods(zoneAt(h.x)).curse || towerModN('curse') > 0); // модификатор «Проклятие»: без регенерации вне базы
-  if (h.x < CFG.BASE_X) { heal(ST.maxHp * 0.3 * dt); h.shield = Math.min(ST.shieldMax, h.shield + ST.shieldMax * dt); }
+  if (h.x < CFG.BASE_X) { heal(ST.maxHp * 0.3 * dt); h.shield = Math.max(h.shield, Math.min(ST.shieldMax, h.shield + ST.shieldMax * dt)); } // рунный щит выше Энергощита не срезается
   else if (h.lastHurt > 4 && !noRegen) heal(ST.maxHp * OOC_REGEN * dt);
   if (ST.regen > 0 && !noRegen) heal(ST.maxHp * ST.regen * dt);
   h.regenRate = noRegen ? 0 : ST.maxHp * ((h.x < CFG.BASE_X ? 0.3 : (h.lastHurt > 4 ? OOC_REGEN : 0)) + ST.regen);
@@ -3891,7 +3888,7 @@ function drawHUD(ctx, sw, sh, t) {
   const bx = 30, by = 50, bw = 284, k = clamp(hero.hp / ST.maxHp, 0, 1);
   ctx.fillStyle = 'rgba(0,0,0,0.5)'; rr(ctx, bx, by, bw, 16, 8); ctx.fill();
   let g = ctx.createLinearGradient(bx, 0, bx + bw, 0); g.addColorStop(0, '#ff3d6a'); g.addColorStop(1, '#ff8a5c'); ctx.fillStyle = g; rr(ctx, bx, by, Math.max(8, bw * k), 16, 8); ctx.fill();
-  if (G.shellN > 0 && ST.shellR > 0) { ctx.save(); ctx.font = '700 12px "Segoe UI",sans-serif'; ctx.textAlign = 'right'; ctx.fillStyle = '#ffe2a8'; ctx.fillText('🛡' + G.shellN, bx + bw - 6, by + 8); ctx.restore(); }
+  if (G.shellN > 0 && ST.shellR > 0) { ctx.save(); ctx.font = '700 12px "Segoe UI",sans-serif'; ctx.textAlign = 'left'; ctx.fillStyle = G.shellN >= 5 ? '#ffd34a' : '#ffe2a8'; ctx.fillText('🛡' + G.shellN, bx + 6, by + 8); ctx.restore(); } // слева, чтобы не налезать на «+X/с»
   if (ST.shieldMax > 0) { ctx.fillStyle = 'rgba(90,220,255,0.85)'; rr(ctx, bx, by, Math.max(4, bw * clamp(hero.shield / ST.maxHp, 0, 1)), 5, 3); ctx.fill(); }
   ctx.font = '600 11px "Segoe UI",sans-serif'; ctx.fillStyle = '#fff'; ctx.textAlign = 'center';
   ctx.fillText(`${fmt(hero.hp)} / ${fmt(ST.maxHp)}${ST.shieldMax > 0 ? `   ◈ ${fmt(hero.shield)}` : ''}`, bx + bw / 2, by + 8.5); ctx.textAlign = 'left';
@@ -4025,7 +4022,7 @@ function render(realDt) {
   if (v.x0 < CFG.BASE_X + 200) { drawForgeCircle(ctx, t); if (!inT) drawBoardCircle(ctx, t); drawPortalCircle(ctx, t); drawShopCircle(ctx, t); if (!inT) drawNurseryCircle(ctx, t); drawVillageGround(ctx, v, t); }
   for (const A of WORLD.arenas) if (A.x > v.x0 - 400 && A.x < v.x1 + 400) drawArena(ctx, A, t);
   drawAutoAnchor(ctx, t);
-  drawTowerAura(ctx, t);
+  drawTowerAura(ctx, t); drawShellGlow(ctx, t);
   drawTelegraphs(ctx, t);
   drawLoot(ctx, t);
   // Y-сортировка: здания, деревья, фонари, мобы, героиня
@@ -5383,7 +5380,7 @@ function updateHeroStatus(dt) {
   if (G.potionCd > 0) G.potionCd -= dt;
   if (G.scrollCd > 0) G.scrollCd -= dt;
   if (S.oniCd > 0) S.oniCd = Math.max(0, S.oniCd - dt);
-  if (G.oniSuperT > 0) { G.oniSuperT -= dt; if (Math.random() < dt * 30) P('fire', h.x + rand(-16, 16), h.y - rand(4, 60), rand(-10, 10), rand(-90, -40), 0.6, 7, Math.random() < 0.5 ? '255,60,50' : '255,170,60'); if (G.oniSuperT <= 0) { refreshStats(); if (PFX.ult === 'refund') { S.oniE = 30; toast('👹 Ярость угасла · бесёнок вернул 30% энергии'); } else toast('👹 Ярость Они угасла'); } }
+  if (G.oniSuperT > 0) { G.oniSuperT -= dt; if (Math.random() < dt * 30) P('fire', h.x + rand(-16, 16), h.y - rand(4, 60), rand(-10, 10), rand(-90, -40), 0.6, 7, Math.random() < 0.5 ? '255,60,50' : '255,170,60'); if (G.oniSuperT <= 0) { refreshStats(); toast('👹 Ярость Они угасла'); } }
   S.scrollRestock = (S.scrollRestock || SCROLL_RESTOCK) - dt; if (S.scrollRestock <= 0) { S.scrollRestock = SCROLL_RESTOCK; S.scrollStock = 1; if (G.shopOpen) renderShop(); }
   if (h.dead) return;
   if (h.slowT > 0) h.slowT -= dt;
@@ -5760,7 +5757,7 @@ function travelTo(loc) {
   if (loc === 3 && S.tower && !S.tower.unlocked) { S.tower.unlocked = true; setTimeout(() => toast('魔 В портале открылась вкладка <b>Башня демонов</b>'), 3600); }
   closeForge(); closeBoard(); closeShop(); closeTravel(); if (G.soulOpen) toggleSoul(false); if (G.treeOpen) toggleTree(false); G.inForgeCircle = G.inBoardCircle = G.inShopCircle = false; G.oniSuperT = 0; closePets(); G.inNurseryCircle = false; G.petShots = []; G.pet = null; G.goldRush = 0; G.petStance = 0;
   setupLocation(loc);
-  G.shellN = 0; G.inVillageCircle = false; // Панцирь и круг Ратуши — заново в каждой локации
+  G.shellN = 0; G.inVillageCircle = false; G.shadeCrit = 0; if (G.breathT) G.breathT = 1e-9; // Панцирь, круг Ратуши, Тень и «Второе дыхание» — заново в каждой локации (щит дыхания срежется в следующем кадре)
   G.enemies.length = 0; G.loot.length = 0; G.telegraphs.length = 0; G.eprojectiles.length = 0; G.waves.length = 0; G.particles.length = 0; G.texts.length = 0;
   G.bosses = [null, null, null, null, null]; G.bossTimers = [0, 0, 0, 0, 0]; G.curZone = -1; G.autoHunt = false; G.autoAnchor = null;
   hero.x = PORTAL.x - 130; hero.y = PORTAL.y + 70; hero.dead = false; hero.hp = ST.maxHp; hero.hair.init = hero.scarf.init = hero.obi.init = false;
@@ -5785,7 +5782,7 @@ function toggleSoul(force) {
   if (G.soulOpen) { closeForge(); closeBoard(); G.soulDisp = soulTotal() / SOUL_TOTAL; renderSoul(); SFX.click(); } else save();
 }
 function gainXp(v) { const g = Math.max(1, Math.round(v * ST.xpMul * (G.xpRushT > G.time ? 2 : 1))); /* «Лисья тропа» — ×2 */ S.xp += g; G.xpPop += g; }
-function soulBurst(col, n) { for (let i = 0; i < n; i++) { const a = rand(TAU), sp = rand(40, 200); SOULFX.push({ x: 0, y: 0, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 30, life: rand(0.5, 1.2), max: 1.2, size: rand(1.5, 3.5), col }); } }
+function soulBurst(col, n) { n = Math.min(n, Math.max(0, 300 - SOULFX.length)); /* предел частиц шара души */ for (let i = 0; i < n; i++) { const a = rand(TAU), sp = rand(40, 200); SOULFX.push({ x: 0, y: 0, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 30, life: rand(0.5, 1.2), max: 1.2, size: rand(1.5, 3.5), col }); } }
 function renderSoul() {
   if (!G.soulOpen) return; const T = soulTotal(), pct = T / SOUL_TOTAL, cost = soulCost(T);
   $('#s-sub').innerHTML = `Освоено <b>${Math.floor(pct * 100)}%</b> · уровней ${T}/${SOUL_TOTAL} · ${T < SOUL_TOTAL ? `следующий уровень любой ветки: <b>✦${fmt(cost)}</b> опыта` : 'душа освоена полностью'}${starSubLine()}`;
@@ -5947,6 +5944,7 @@ function towerOnArrive() {
   document.body.classList.add('in-tower');
   G.tw = { floor: 0, state: 'wait', killed: 0, need: 0, spawned: 0, clearT: 0, boss: null };
   towerStartFloor(S.tower.run.floor);
+  if (S.tower.run.top && S.tower.run.floor >= TW.FLOORS) { G.tw.state = 'top'; G.tw.topT = TW_BACK.t; G.tw.boss = null; G.tw.bossPending = false; } // перезагрузка во время портала «↩ 91-й» — портал снова открыт
   const ap = S.pets && S.pets.active; if (ap && !TOWER_PETS[ap]) setTimeout(() => toast(`${PET_SP[ap].icon} ${PET_SP[ap].short} остался у Питомника: в башню пускают только пони и Тётина`), 1500);
   setTimeout(() => banner('魔 Башня демонов', `Уровень башни ${S.tower.run.lvl} · этаж ${S.tower.run.floor} · ⏳ ${mmss(towerLeft() / 1000)}`), 60);
 }
@@ -6124,7 +6122,7 @@ function towerFloorCleared() {
 }
 const TW_BACK = { x: TW.CX - 260, y: TW.CY, r: 60, t: 12, to: 91 }; // портал «Вернуться на 91-й» после зачистки 100-го этажа (временно — до «Бесконечного восхождения»)
 function towerAdvance(to) {
-  const T = S.tower, R = T.run, tw = G.tw, f = tw.floor;
+  const T = S.tower, R = T.run, tw = G.tw, f = tw.floor; R.top = 0;
   T.best = Math.max(T.best, f);
   if (f % 10 === 0 && f < TW.FLOORS && T.cp < f + 1) { T.cp = f + 1; toast(`🏁 Открыта контрольная точка: этаж ${f + 1} — с неё можно начинать заход`); }
   if (f % 5 === 0) { let id = pick(Object.keys(TRIAL_MODS)); if (id === 'curse' && R.mods.includes('curse')) id = pick(['hp', 'dmg', 'speed', 'armor', 'elite', 'horde']); R.mods.push(id); setTimeout(() => toast(`${TRIAL_MODS[id].icon} Новый модификатор башни: <b>${TRIAL_MODS[id].name}</b> — ${TRIAL_MODS[id].desc} · награда +12%`), 900); }
@@ -6140,7 +6138,7 @@ function towerUpdate(dt) {
   if (tw.state === 'fight' && towerFloorCleared()) {
     tw.state = 'clear'; tw.clearT = 2.4; for (const l of G.loot) l.attract = true;
     banner(`Этаж ${tw.floor} пройден!`, tw.floor >= TW.FLOORS ? 'Вершина башни' : 'Проход на следующий этаж открывается…'); SFX.up();
-  } else if (tw.state === 'clear') { tw.clearT -= dt; if (tw.clearT <= 0 && !hero.dead) { if (tw.floor >= TW.FLOORS) { tw.state = 'top'; tw.topT = TW_BACK.t; banner('↩ Портал на 91-й этаж', `Войди в портал за ${TW_BACK.t} с — заход продолжится с 91-го. Не вошла — сотый этаж снова`); SFX.up(); } else towerAdvance(); } }
+  } else if (tw.state === 'clear') { tw.clearT -= dt; if (tw.clearT <= 0 && !hero.dead) { if (tw.floor >= TW.FLOORS) { tw.state = 'top'; tw.topT = TW_BACK.t; S.tower.run.top = 1; save(); banner('↩ Портал на 91-й этаж', `Войди в портал за ${TW_BACK.t} с — заход продолжится с 91-го. Не вошла — сотый этаж снова`); SFX.up(); } else towerAdvance(); } }
   else if (tw.state === 'top') { tw.topT -= dt; if (!hero.dead && dist(hero.x, hero.y, TW_BACK.x, TW_BACK.y) < TW_BACK.r) { towerAdvance(TW_BACK.to); SFX.up(); } else if (tw.topT <= 0 && !hero.dead) towerAdvance(); }
 }
 // Смерть в башне: возрождение у входа на арену, этаж — начало текущего десятка
@@ -6296,6 +6294,10 @@ function towerAmbient(dt) {
   }
 }
 // Демоническая аура у ног героини
+function drawShellGlow(ctx, t) { // Панцирь на 5 зарядах — тёплое кольцо у ног (плавно, ~0,3 Гц, без белого)
+  if (!(G.shellN >= 5) || !(ST.shellR > 0) || hero.dead) return; const k = 0.55 + 0.25 * Math.sin(t * 2);
+  ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.strokeStyle = `rgba(255,190,80,${0.45 * k})`; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(hero.x, hero.y, 34, 12, 0, 0, TAU); ctx.stroke(); ctx.restore();
+}
 function drawTowerAura(ctx, t) { if (!towerIn() || hero.dead) return; ctx.save(); ctx.globalCompositeOperation = 'lighter'; const g = ctx.createRadialGradient(hero.x, hero.y, 0, hero.x, hero.y, 40); g.addColorStop(0, 'rgba(255,60,140,0.22)'); g.addColorStop(1, 'rgba(160,60,255,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(hero.x, hero.y, 40, 14, 0, 0, TAU); ctx.fill(); ctx.restore(); }
 // ---------- HUD башни ----------
 function drawTowerHUD(ctx, sw, sh, t) {
@@ -6841,7 +6843,7 @@ function vSprite(id, step, theme) {
   c.fillStyle = 'rgba(0,0,0,0.35)'; c.beginPath(); c.ellipse(0, 2, p.w * 0.5, 9, 0, 0, TAU); c.fill();
   const k = +id.replace(/\D/g, '') || 0, fn = VDRAW[id] || VDRAW[id.replace(/\d/g, '')];
   if (step <= 0) vRuins(c, p.w, p.h, P, mulberry32(k * 97 + id.length * 13)); else fn(c, step, P, p.w, p.h, k);
-  if (VSPR.size > 160) VSPR.clear(); VSPR.set(key, cv); cv.pad = pad; cv.res = res; return cv;
+  if (VSPR.size > 48) VSPR.clear(); VSPR.set(key, cv); cv.pad = pad; cv.res = res; return cv;
 }
 function drawVillagePlot(ctx, id, t) {
   if (id.startsWith('wl:')) { const [a, b] = id.slice(3).split(':').map(Number); return drawWallSeg(ctx, a, b || Math.min(a + VWALL.seg, CFG.WORLD_H - 40)); }
@@ -6864,7 +6866,7 @@ function vWallSprite(len, step, theme) { // кусок стены длиной l
     c.fillStyle = 'rgba(0,0,0,0.25)'; c.fillRect(j + 1, y - hh, 4, hh); }
   c.strokeStyle = '#d8b47a'; c.lineWidth = 3; c.beginPath(); c.moveTo(7, -22); c.lineTo(7, len - 22); c.stroke(); // передняя перекладина
   if (step >= 3 && len >= 80) vFlag(c, 10, len * 0.6, 72, P.cloth, P);
-  if (VSPR.size > 160) VSPR.clear(); VSPR.set(key, cv); cv.res = res; return cv;
+  if (VSPR.size > 48) VSPR.clear(); VSPR.set(key, cv); cv.res = res; return cv;
 }
 function drawWallSeg(ctx, y0, y1) { const len = Math.round(y1 - y0); if (len <= 4) return; const cv = vWallSprite(len, vStep('palisade'), WORLD.theme); ctx.drawImage(cv, vWallX() - 30, y0 - 90, cv.width / cv.res, cv.height / cv.res); }
 function drawGatePost(ctx, gy, t) { // ворота: два столба, перекладина; шаг 2 — фонари, шаг 3 — крыша и табличка
@@ -7114,7 +7116,7 @@ function starBuy(id, max) {
   if (!starsOpen() || !SOUL.some(s => s.id === id)) return 0; const z = S.stars, c0 = constN(); let k = 0;
   while (k < 1000) { const c = starCost(starsTotal()); if (S.xp < c) break; S.xp -= c; z.spent += c; z.b[id]++; k++; if (!max) break; }
   if (!k) return 0; z.peak = Math.max(z.peak, starsTotal()); refreshStats();
-  const c1 = constN(); if (c1 > c0) { banner(`✨ Созвездие ${c1} зажглось!`, STAR_GIFT[c1] || 'Урон и здоровье +1%'); G.starBanner = c1; }
+  const c1 = constN(); if (c1 > c0) { banner(`✨ Созвездие ${c1} зажглось!`, STAR_GIFT[c1] || 'Урон и здоровье +1%'); }
   return k;
 }
 const STAR_GIFT = { 1: 'Звёздная аура под ногами Аки · урон и здоровье +1%', 3: 'Звёздный след за рывком · урон и здоровье +1%', 5: 'Титул «Звёздная Аки» · урон и здоровье +1%', 10: 'Аура из лепестков сакуры 🌸 · урон и здоровье +1%' };
@@ -7206,7 +7208,8 @@ function vToxicBurst(e) { // весь оставшийся урон яда — �
 function vToxicChain(list) { // яд с любой цели цепи переходит на все цели цепи
   const src = list.find(x => x.st && ((x.st.poison && x.st.poison.t > 0 && x.st.poison.n > 0) || (x.st.pb && x.st.pb.t > 0))); if (!src) return; const p = src.st.poison;
   const n = p && p.n ? p.n : 1, dps = p && p.dps ? p.dps : (src.st.pb.dmg / 4), t = p && p.t ? p.t : 4;
-  for (const x of list) { if (x.dead) continue; const s = eSt(x); if (!(s.poison && s.poison.t > 0 && s.poison.n > 0) && !(s.pb && s.pb.t > 0)) s.poison = { n: Math.ceil(n / 2), t, dps, tick: 0.5 }; vToxicBurst(x); } // на соседей — половина стаков
+  let shown = false; const cd = (ST.ru.rc && ST.ru.rc.storm >= 0 ? 1 : 2) * (1 - (PFX.reactCd || 0));
+  for (const x of list) { if (x.dead) continue; const s = eSt(x); if (!(s.poison && s.poison.t > 0 && s.poison.n > 0) && !(s.pb && s.pb.t > 0)) s.poison = { n: Math.ceil(n / 2), t, dps, tick: 0.5 }; if ((s.rcd.toxic || 0) > G.time) continue; s.rcd.toxic = G.time + cd; vToxicBurst(x); if (!shown && (G.texts.length < 50 || x.boss)) { shown = true; spawnText(x.x, x.y - (x.boss ? 120 : 78), REACT.toxic.name + '!', REACT.toxic.col, 14, true); } } // на соседей — половина стаков; разряд — с откатом реакции, как обычная реакция
 }
 const elemHealMul = e => (e.st && e.st.poison && e.st.poison.t > 0) ? 0.5 - ((ST.ru && ST.ru.antiheal) || 0) * Math.min(5, e.st.poison.n || 0) / 5 : 1; // отравленный враг лечится вдвое слабее
 const elemFrozen = e => !!(e.st && e.st.frz && e.st.frz.t > 0);
@@ -7235,7 +7238,7 @@ function elemTick(e, dt) {
 }
 function elemSpread(e) { // горение переходит при смерти на 2 ближайших
   const f = e.st && e.st.fire; if (!f || f.t <= 0 || f.n <= 0) return;
-  const near = G.enemies.filter(x => x !== e && !x.dead && dist(x.x, x.y, e.x, e.y) < 260).sort((a, b) => dist(a.x, a.y, e.x, e.y) - dist(b.x, b.y, e.x, e.y)).slice(0, 2);
+  const near = G.enemies.filter(x => x !== e && !x.dead && !x.dummy && !x.lantern && !x.captive && dist(x.x, x.y, e.x, e.y) < 260).sort((a, b) => dist(a.x, a.y, e.x, e.y) - dist(b.x, b.y, e.x, e.y)).slice(0, 2);
   for (const x of near) applyElem(x, 'fire', 0, 'fire', { dps: f.dps, n: f.n });
 }
 function fixElemMig() { // перевод старых чар под стихии (один раз)
@@ -7332,9 +7335,10 @@ function runeFragDrop(e) {
   for (let i = 0; i < n; i++) { let r = runeFragRank(f, lvl); if (F.twFragUp && Math.random() < F.twFragUp) r = Math.min(r + 1, runeFragCap(lvl), 5); dropLoot('rfrag', e.x, e.y, r); } // «Светлое чутьё»
 }
 function runeFragPick(r) { r = clamp(r | 0, 0, 5); S.runes.frag[r]++; spawnText(hero.x, hero.y - 80, `+1 符 ${RRANK[r].n}`, RRANK[r].col, 15, true); SFX.soul(); burst(hero.x, hero.y - 30, 8, hexRGB(RRANK[r].col), 140, 0.45, 3, 'glow'); }
+const RFRAG_GLOW = []; // цвет свечения фрагмента по рангу — один раз, а не каждый кадр
 function drawRuneFrag(ctx, l, y, t) { // кристаллик цвета ранга, мягкое свечение без белого
-  const col = RRANK[clamp(l.val | 0, 0, 5)].col, rgb = hexRGB(col), pu = 1 + 0.1 * Math.sin(t * 3 + l.spin), yy = y - 3, sx = Math.abs(Math.cos(l.spin * 0.5)) * 3.5 + 2;
-  ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = `rgba(${rgb},0.25)`; ctx.beginPath(); ctx.arc(l.x, yy, 13 * pu, 0, TAU); ctx.fill(); ctx.restore();
+  const ri = clamp(l.val | 0, 0, 5), col = RRANK[ri].col, glow = RFRAG_GLOW[ri] || (RFRAG_GLOW[ri] = `rgba(${hexRGB(col)},0.25)`), pu = 1 + 0.1 * Math.sin(t * 3 + l.spin), yy = y - 3, sx = Math.abs(Math.cos(l.spin * 0.5)) * 3.5 + 2;
+  ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(l.x, yy, 13 * pu, 0, TAU); ctx.fill(); ctx.restore();
   ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(l.x, yy - 9); ctx.lineTo(l.x + sx, yy - 1); ctx.lineTo(l.x, yy + 7); ctx.lineTo(l.x - sx, yy - 1); ctx.closePath(); ctx.fill();
   ctx.strokeStyle = 'rgba(20,16,40,0.7)'; ctx.lineWidth = 0.8; ctx.stroke();
 }
@@ -7551,7 +7555,7 @@ function renderConsolePanel() {
 function zamerStart(dur) { G.zm = { dur: clamp(dur || 60, 1, 600), t0: null, ev: [], src: {}, crit: 0, el: 0, hits: 0, tgt: {}, foes: new Set(), sec: new Set(), boss: null, stopAt: 0, buf: { tea: 0, rage: 0 }, taken: 0, react: 0, at: new Date(), loc: S.loc, abort: '' }; zamerTag(); toast('📊 Замер начнётся с первого удара'); }
 function zamerHit(e, src, d, crit) {
   const z = G.zm; if (!z || !(d > 0)) return; if (z.t0 === null) z.t0 = G.time;
-  z.ev.push(G.time - z.t0, d); z.src[src] = (z.src[src] || 0) + d; z.hits++; if (crit) z.crit += d; if (ELEM[src] || src === 'chain' || src === 'react' || src === 'oni' || src.endsWith('_el')) z.el += d; if (src === 'react') z.react++;
+  z.ev.push(G.time - z.t0, d); z.src[src] = (z.src[src] || 0) + d; if (!src.endsWith('_el')) z.hits++; if (crit) z.crit += d; if (ELEM[src] || src === 'chain' || src === 'react' || src === 'oni' || src.endsWith('_el')) z.el += d; if (src === 'react') z.react++;
   const k = e.dummy ? 'Чучело' : e.boss ? (e.name || 'Босс') + ' (босс)' : e.mini ? 'Страж' : zmFoe(e); z.tgt[k] = (z.tgt[k] || 0) + d; z.foes.add(e); z.sec.add(Math.floor(G.time - z.t0 + 1e-6));
   if (e.boss) { const b = z.boss || (z.boss = { name: e.name || 'Босс', t0: G.time, last: G.time, dmg: 0, kill: null }); b.dmg += d; b.last = G.time; }
 }
