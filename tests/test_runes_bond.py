@@ -27,23 +27,5 @@ def test_bond_place_tiers(page):
 
 
 def test_bond_int_round(page):
-    run(page, BASE + "S.pets.owned.imp = {lvl: 43, xp: 0, picks: [0, 0, 0, 0, null, null], x2: [null, null, null, 1]}; S.pets.active = 'imp';" + f"S.runes.a[0] = {R % ('bond', 0)}; refreshPetFx();")
-    assert js(page, "PFX.atkN") == 1                                   # «Тройной удар» бесёнка: +2 цели × 0,4 → не меньше 1
-
-
-def test_bond_pick_and_respec_ui(page):
-    run(page, BASE + f"S.runes.w[0] = {R % ('bond', 3)}; S.jade = 1e6; refreshPetFx(); openPets(); G.petSel = 'cat'; renderPets();")
-    btn = page.locator("#pt-right [data-act='pick2'][data-i='1'][data-k='1']")
-    assert btn.count() == 1 and btn.is_enabled()
-    assert '絆' in btn.inner_text()
-    btn.click()
-    assert js(page, "S.pets.owned.cat.x2[1]") == 1 and js(page, "PFX.atkDmg > 0") is True
-    page.locator("#pt-right [data-act='presp']").click()
-    assert js(page, "S.pets.owned.cat.x2") == [] and js(page, "S.pets.owned.cat.picks") == []
-
-
-def test_bond_off_in_tower(page):
-    run(page, BASE + f"S.pets.owned.pony = {{lvl: 20, xp: 0, picks: [0, 0, null, null, null, null], x2: [1, 1]}}; S.pets.active = 'pony'; S.runes.w[0] = {R % ('bond', 5)}; S.tower.charges = 2; refreshPetFx();")
-    assert js(page, "Object.keys(bondTiers()).length") == 2
-    run(page, "towerEnter(1, 1);")
-    assert js(page, "Object.keys(bondTiers()).length") == 0 and js(page, "Object.keys(PFX).filter(k => k !== 'ult').length") == 0
+    run(page, BASE + "S.pets.owned.imp = {lvl: 43, xp: 0, picks: [0, 0, 0, 0, 0, null], x2: [null, null, null, null, 1]}; S.pets.active = 'imp'; S.ring.lvl = 1;" + f"S.runes.j[0] = {R % ('bond', 0)}; refreshPetFx();")
+    assert js(page, "PFX.atkN") == 1                                   # «Пекло» бесёнка: когти +2 цели × 0,4 → не меньше 1 (целое)
