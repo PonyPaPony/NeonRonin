@@ -612,7 +612,7 @@ const ENCH = {
   luck:    { slot: 'j', name: 'Удача',         icon: '☘', vals: [10, 18, 28, 40, 60],    fmt: e => `+${e.v}% к шансу выпадения душ и нефрита и к шансу лучшего броска чар в кузнице` },
   might:   { slot: 'j', name: 'Мощь',          icon: '⚔', vals: [4, 7, 11, 15, 22],      fmt: e => `+${e.v}% ко всему урону` },
   vigor:   { slot: 'j', name: 'Стойкость',     icon: '♥', vals: [5, 9, 14, 20, 28],      fmt: e => `+${e.v}% к максимальному здоровью` },
-  haste:   { slot: 'j', name: 'Стремительность', icon: 'ϟ', vals: [4, 7, 10, 14, 20],    fmt: e => `+${e.v}% к скорости атаки` },
+  haste:   { slot: 'j', name: 'Стремительность', icon: 'ϟ', vals: [4, 7, 10, 14, 20],    fmt: e => `+${e.v}% к скорости атаки (сверх предела — половина в урон)` },
   skill:   { slot: 'j', name: 'Мастерство',    icon: '✺', vals: [8, 14, 22, 32, 45],     fmt: e => `+${e.v}% к урону способностей (вихрь, волна, молнии, аура)` },
 };
 // ---- Бижутерия ----
@@ -851,12 +851,12 @@ const PET_TREE = {
     [{ n: 'Долгая ярость', d: 'Ярость Они длится +2 с', fx: { superDur: 2 } }, { n: 'Адские когти', d: 'Крит. урон героини +15%', fx: { critDmg: 0.15 } }],
     [{ n: 'Адское пламя', d: 'Во время Ярости бесёнок дышит огнём: 60% урона каждые 0,5 с', fx: { ult: 'hellfire' } }, { n: 'Рогатая удача', d: 'После Ярости возвращается 30% энергии', fx: { ult: 'refund' } }]],
   pony: [ // A — «Стихии» (стихийный урон героини), B — «Клинок» (крит. урон и скорость атаки); своей атаки нет; в Башне — только ульта
-    [{ n: 'Искорка в гриве', d: 'Стихийный урон героини +5%', fx: { elemDmg: 0.05 } }, { n: 'Быстрые копытца', d: 'Скорость атаки +4% (на пределе скорости — крит. урон +12%)', fx: { aspd: 0.04 } }],
+    [{ n: 'Искорка в гриве', d: 'Стихийный урон героини +5%', fx: { elemDmg: 0.05 } }, { n: 'Быстрые копытца', d: 'Скорость атаки героини +4%', fx: { aspd: 0.04 } }],
     [{ n: 'Радужная грива', d: 'Стихийный урон героини +6%', fx: { elemDmg: 0.06 } }, { n: 'Острое копытце', d: 'Крит. урон героини +15%', fx: { critDmg: 0.15 } }],
-    [{ n: 'Стихийный галоп', d: 'Огонь, яд и лёд героини с шансом 15% кладут ещё 1 стак', fx: { elStack: 0.15 } }, { n: 'Галоп', d: 'Скорость атаки +6% (на пределе скорости — крит. урон +18%)', fx: { aspd: 0.06 } }],
+    [{ n: 'Стихийный галоп', d: 'Огонь, яд и лёд героини с шансом 15% кладут ещё 1 стак', fx: { elStack: 0.15 } }, { n: 'Галоп', d: 'Скорость атаки героини +6%', fx: { aspd: 0.06 } }],
     [{ n: 'Радуга реакций', d: 'Реакции на одной цели срабатывают на 25% чаще (откат −25%)', fx: { reactCd: 0.25 } }, { n: 'Звонкая подкова', d: 'Крит. урон героини +25%', fx: { critDmg: 0.25 } }],
-    [{ n: 'Сияние', d: 'Стихийный урон +10%, метки реакций ✧ на боссах — до 14', fx: { elemDmg: 0.1, rmarkUp: 2 } }, { n: 'Вихрь гривы', d: 'После крита на 2 с скорость атаки +6% (на пределе — крит. урон +18%)', fx: { critAspd: 0.06 } }],
-    [{ n: 'Звездопад', d: 'Раз в 60 с: 10 звёзд по врагам, 80% урона громом каждая (кладут стак грома)', fx: { ult: 'stars' } }, { n: 'Радужный рывок', d: 'Раз в 45 с: 6 с крит. урон +60% и скорость атаки +15% (на пределе — ещё +45% крит. урона)', fx: { ult: 'rush' } }]],
+    [{ n: 'Сияние', d: 'Стихийный урон +10%, метки реакций ✧ на боссах — до 14', fx: { elemDmg: 0.1, rmarkUp: 2 } }, { n: 'Вихрь гривы', d: 'После крита на 2 с скорость атаки +6%', fx: { critAspd: 0.06 } }],
+    [{ n: 'Звездопад', d: 'Раз в 60 с: 10 звёзд по врагам, 80% урона громом каждая (кладут стак грома)', fx: { ult: 'stars' } }, { n: 'Радужный рывок', d: 'Раз в 45 с: 6 с крит. урон +60% и скорость атаки +15%', fx: { ult: 'rush' } }]],
   chochin: [ // ветка A — «Хранитель Башни» (только в Башне), B — «Ночной огонёк» (везде); «в свете» — в круге фонаря Тётина (радиус 180)
     [{ n: 'Чуткий огонёк', d: 'В Башне шанс фрагмента рун +25%', fx: { twFrag: 0.25 } }, { n: 'Ночное зрение', d: 'Элита подсвечена, по элите +15% урона', fx: { eliteMark: 0.15 } }],
     [{ n: 'Огоньки-проводники', d: 'В Башне фрагменты рун сами летят к Тётину', fx: { twFragFly: 1 } }, { n: 'Ночная охота', d: 'По врагам в свете фонаря +10% урона', fx: { lightDmg: 0.1 } }],
@@ -902,7 +902,7 @@ function applyPetStats(st) {
   const f = PFX || {};
   st.goldMul *= 1 + (f.gold || 0); st.xpMul *= 1 + (f.xp || 0); st.luck *= 1 + (f.jade || 0);
   st.critChance = Math.min(1, st.critChance + (f.crit || 0)); st.critDmg += f.critDmg || 0;
-  st.petEl = f.elemDmg || 0; if (f.aspd) { const a0 = st.atkCd; st.atkCd = Math.max(0.16, a0 / (1 + f.aspd)); st.critDmg += ASPD_OVER * Math.max(0, f.aspd - (a0 / st.atkCd - 1)); } // пони: стихийный урон и скорость атаки; сверх предела 0,16 с скорость → крит. урон
+  st.petEl = f.elemDmg || 0; if (f.aspd) { st.atkRaw /= 1 + f.aspd; st.atkCd = Math.max(0.16, st.atkRaw); } // пони: стихийный урон и скорость атаки (сверх предела — в урон, общее правило)
   st.cdr = Math.min(0.6, st.cdr + (f.cdr || 0)); st.dashCd = 1.5 * (1 - st.cdr); st.skillMul *= 1 + (f.skill || 0);
   st.dodge = Math.min(0.6, st.dodge + (f.dodge || 0)); st.block = Math.min(0.6, st.block + (f.block || 0));
   st.speed *= 1 + (f.heroSpd || 0); st.magnet *= 1 + (f.magnet || 0); st.curseRes = Math.min(0.9, st.curseRes + (f.curseRes || 0));
@@ -993,8 +993,9 @@ function chochinKill() { if (!(PFX.ult === 'souls' && G.pet && G.pet.sp === 'cho
 const chochinMul = (e, src) => { const F = PFX, p = G.pet; if (!F || !p || p.sp !== 'chochin' || String(src || '').startsWith('pet')) return 1; let k = 1; if (F.eliteMark && e.elite) k *= 1 + F.eliteMark; const dx = e.x - p.x, dy = e.y - p.y; if (hero.dead || dx * dx + dy * dy > CHOCHIN_R * CHOCHIN_R) return k; if (F.lightDmg) k *= 1 + F.lightDmg; if (e.boss && F.ult === 'souls' && G.chSouls) k *= 1 + 0.01 * G.chSouls; return k; }; // бонусы Тётина к урону
 const chochinLight = () => (G.pet && G.pet.sp === 'chochin' && !hero.dead) ? { x: G.pet.x, y: G.pet.y, r: CHOCHIN_R } : null; // свет фонаря Тётина
 const inLight = (x, y) => { const L = chochinLight(); return !!L && dist(x, y, L.x, L.y) <= L.r; };
-const ASPD_OVER = 3; // пони: каждый 1% скорости атаки сверх предела отката (0,16 с) — +3% крит. урона
-const ponyCD = src => { if (String(src || '').startsWith('pet')) return 0; const h = ponyHaste() - 1; return (G.ponyRushT > G.time ? 0.6 : 0) + (h > 0 ? ASPD_OVER * Math.max(0, h - Math.max(0, ST.atkCd / 0.16 - 1)) : 0); }; // «Радужный рывок» +60% крит. урона; ускорение сверх предела — в крит. урон
+const SPD_OVER_K = 0.5; // каждый 1% скорости атаки сверх предела отката (0,16 с) — +0,5% урона героини
+const ponyCD = src => (G.ponyRushT > G.time && !String(src || '').startsWith('pet')) ? 0.6 : 0; // «Радужный рывок»: +60% крит. урона героини
+const spdOverDyn = src => { const k = ((G.crownT || 0) > G.time ? 1.1 : 1) * ponyHaste(); if (k <= 1 || !ST.atkRaw || String(src || '').startsWith('pet')) return 1; const o0 = ST.spdOver || 0, o1 = Math.max(0, 0.16 * k / ST.atkRaw - 1); return (1 + SPD_OVER_K * o1) / (1 + SPD_OVER_K * o0); }; // временные ускорения (Венец стихий, пони) сверх предела — тоже в урон
 const ponyHaste = () => 1 + (G.ponyHasteT > G.time ? PFX.critAspd || 0 : 0) + (G.ponyRushT > G.time ? 0.15 : 0); // пони: «Вихрь гривы» и «Радужный рывок»
 const chochinLC = (e, src) => (PFX.lightCritDmg && G.pet && G.pet.sp === 'chochin' && !String(src || '').startsWith('pet') && inLight(e.x, e.y)) ? PFX.lightCritDmg : 0; // «Ясный свет»: +крит. урон героини по цели в свете (катана, стихии, тики горения; не питомцы)
 function petHitArea(x, y, r, mul, col) { for (const e of G.enemies) if (!e.dead && dist(e.x, e.y, x, y) < r) dealDamage(e, ST.dmg * mul, { small: true, noProc: true, noKb: true, col, src: 'petult' }); }
@@ -1444,7 +1445,7 @@ function computeStats() {
   const cw = curseN('weak'), cs = curseN('sloth'), slow = Math.max(0.4, 1 - 0.12 * cs);
   st.dmg *= Math.max(0.3, 1 - 0.15 * cw) * sup;
   st.maxHp *= (1 + treeVal('seed') / 100) * sup;
-  st.speed *= slow * sup; st.atkCd = Math.max(0.16, st.atkCd / slow / sup);
+  st.speed *= slow * sup; st.atkRaw = st.atkCd / slow / sup; st.atkCd = Math.max(0.16, st.atkRaw); // atkRaw — откат без предела: лишняя скорость уходит в урон (SPD_OVER_K)
   st.critChance = Math.min(1, st.critChance * sup);
   st.shieldMax = st.maxHp * sumE(a, 'eshield') / 100;
   st.frail = 1 + 0.15 * curseN('frail');
@@ -1455,6 +1456,7 @@ function computeStats() {
   st.curseRes = Math.min(0.9, treeVal('curse') / 100);
   st.acc = treeVal('eye') / 100; st.pen = Math.min(0.8, treeVal('pierce') / 100);
   applyPetStats(st); applyVillageStats(st); applyStarStats(st); applyShellStats(st); applyRuneStats(st);
+  st.spdOver = Math.max(0, 0.16 / st.atkRaw - 1); st.dmg *= 1 + SPD_OVER_K * st.spdOver; // скорость атаки сверх предела 0,16 с → урон (1% → +0,5%)
   return st;
 }
 
@@ -1805,7 +1807,7 @@ function dealDamage(e, base, o = {}) {
   if (ST.ru.crack && !(o.part && o.el) && !String(o.src || '').startsWith('pet')) runeCrackAdd(e); // Пробой: каждое попадание — стак «Раскола»
   if (o.el && e.elem === o.el) dmg *= 0.5; // враг своей стихии
   if (isEl) dmg *= elMul(e); // метки реакций и «Всплеск»
-  dmg *= physMul(o) * chochinMul(e, o.src);
+  dmg *= physMul(o) * chochinMul(e, o.src) * spdOverDyn(o.src);
   if (G.physMod !== undefined && G.physMod !== 1 && !o.el && PHYS_SRC[o.src || 'katana']) dmg *= G.physMod; // отладка: модификатор карты «физический урон ×k»
   if (mountainWeak()) dmg *= 0.6;
   if (!o.small && !o.noProc) gainOniEnergy(crit ? 1.5 : 1);
@@ -4089,7 +4091,7 @@ function renderForge() {
   const row = (ic, c, n, v) => `<div class="st"><span class="si" style="color:${c}">${ic}</span><span>${n}</span><b>${v}</b></div>`;
   $('#f-stats').innerHTML = row('⚔', '#ffb36b', 'Урон', fmt(ST.dmg)) + row('♥', '#ff6a86', 'Здоровье', fmt(ST.maxHp)) + row('✦', '#ffd84a', 'Крит', `${(ST.critChance * 100).toFixed(1)}% · ×${ST.critDmg.toFixed(2)}`)
     + row('»', '#7dffb0', 'Скорость бега', Math.round(ST.speed)) + row('◈', '#5fe0ff', 'Щит', fmt(ST.shieldMax)) + row('≋', '#9fdcff', 'Уклонение', (ST.dodge * 100).toFixed(1) + '%') + row('⛨', '#c9b0ff', 'Защита', Math.round(ST.reduce * 100) + '%')
-    + (ST.cdr ? row('◯', '#9fe8ff', 'Откат навыков', '−' + Math.round(ST.cdr * 100) + '%') : '') + (ST.block ? row('⛨', '#ffd76a', 'Блок', Math.round(ST.block * 100) + '%') : '') + (ST.acc || ST.pen ? row('✦', '#ffe14a', 'Меткость / пробивание', `+${Math.round(ST.acc * 100)}% / ${Math.round(ST.pen * 100)}%`) : '') + (ST.res && (ST.res.fire || ST.res.ice || ST.res.thunder || ST.res.poison) ? row('◈', '#9fe6ff', 'Сопр. 🔥❄ϟ☠', ['fire', 'ice', 'thunder', 'poison'].map(k => Math.round(ST.res[k] * 100)).join('/') + '%') : '') + (ST.curseRes ? row('☾', '#c06bff', 'Сопр. проклятиям', Math.round(ST.curseRes * 100) + '%') : '') + row('☾', '#7dffb0', 'Регенерация', `${(ST.regen * 100).toFixed(1)}%/с · вне боя +${OOC_REGEN * 100}%/с`) + row('魂', '#d6b4ff', 'Душа', Math.floor(soulTotal() / SOUL_TOTAL * 100) + '%')
+    + (ST.spdOver > 0.005 ? row('ϟ', '#8fe8ff', 'Скорость сверх предела', `+${Math.round(ST.spdOver * 100)}% → урон +${Math.round(ST.spdOver * SPD_OVER_K * 100)}%`) : '') + (ST.cdr ? row('◯', '#9fe8ff', 'Откат навыков', '−' + Math.round(ST.cdr * 100) + '%') : '') + (ST.block ? row('⛨', '#ffd76a', 'Блок', Math.round(ST.block * 100) + '%') : '') + (ST.acc || ST.pen ? row('✦', '#ffe14a', 'Меткость / пробивание', `+${Math.round(ST.acc * 100)}% / ${Math.round(ST.pen * 100)}%`) : '') + (ST.res && (ST.res.fire || ST.res.ice || ST.res.thunder || ST.res.poison) ? row('◈', '#9fe6ff', 'Сопр. 🔥❄ϟ☠', ['fire', 'ice', 'thunder', 'poison'].map(k => Math.round(ST.res[k] * 100)).join('/') + '%') : '') + (ST.curseRes ? row('☾', '#c06bff', 'Сопр. проклятиям', Math.round(ST.curseRes * 100) + '%') : '') + row('☾', '#7dffb0', 'Регенерация', `${(ST.regen * 100).toFixed(1)}%/с · вне боя +${OOC_REGEN * 100}%/с`) + row('魂', '#d6b4ff', 'Душа', Math.floor(soulTotal() / SOUL_TOTAL * 100) + '%')
     + (ST.goldMul > 1 ? row('¥', '#ffd76a', 'Йены с врагов', '+' + Math.round((ST.goldMul - 1) * 100) + '%') : '') + (ST.luck > 1 ? row('☘', '#7dffb0', 'Удача', '+' + Math.round((ST.luck - 1) * 100) + '%') : '') + (ST.skillMul > 1 ? row('✺', '#ff9cf0', 'Урон способностей', '+' + Math.round((ST.skillMul - 1) * 100) + '%') : '');
   const cap = $('#pv-cap');
   if (G.forgeTab === 'f') cap.innerHTML = `<b style="color:#ffb36b">Горн кузницы</b><small>уровень ${S.forge} · ${'🔥'.repeat(Math.ceil(S.forge / 2))}</small>`;
@@ -7003,7 +7005,7 @@ function rollQ() { const a = Math.random(), b = Math.random(); return 0.85 + 0.3
 const SHELL_R = [2, 2.5, 3, 3.5, 4];
 function shellGain() { if (!(ST.shellR > 0)) return; const n0 = G.shellN | 0; G.shellN = Math.min(5, n0 + 1); G.shellT = 2; if (G.shellN !== n0) refreshStats(); }
 function shellTick(dt) { if (!(G.shellN > 0)) return; G.shellT -= dt; if (G.shellT <= 0) { G.shellN--; G.shellT = 2; refreshStats(); } if (!(ST.shellR > 0) && G.shellN) { G.shellN = 0; refreshStats(); } }
-function applyShellStats(st) { const n = (typeof G !== 'undefined' && G.shellN) | 0; if (!n || !(st.shellR > 0)) return; st.speed *= 1 - 0.03 * n; st.atkCd /= 1 - 0.03 * n; }
+function applyShellStats(st) { const n = (typeof G !== 'undefined' && G.shellN) | 0; if (!n || !(st.shellR > 0)) return; st.speed *= 1 - 0.03 * n; st.atkCd /= 1 - 0.03 * n; st.atkRaw /= 1 - 0.03 * n; }
 
 // ---- Окно-реплика жителя (приглашение, сценки) ----
 function vSayBox(who, text, icon = '💬', onOk) {
@@ -7107,7 +7109,7 @@ function elemDmg(e, el, amount, src, crit) {
   if (!e || e.dead || !(amount > 0) || e.lantern || e.captive) return 0;
   const sm = (e.st && e.st.smoke && e.st.smoke.t > 0) ? 0.85 : 1;
   if (ST.ru.crack && !String(src || '').startsWith('pet')) runeCrackAdd(e);
-  const d = amount * elMul(e) * (e.elem === el ? 0.5 : 1) * (1 - (e.def || 0) * (1 - ST.pen) * 0.5 * sm * (1 - runeCrack(e))) * (mountainWeak() ? 0.6 : 1) * (auraWeak(e) ? 0.45 : 1) * (e.tArm || 1) * chochinMul(e, src); // свет Тётина — и на стихии; своя стихия — вдвое меньше; защита наполовину; Горное давление, Аура Тэнгу и броня башни — как у обычного урона
+  const d = amount * elMul(e) * (e.elem === el ? 0.5 : 1) * (1 - (e.def || 0) * (1 - ST.pen) * 0.5 * sm * (1 - runeCrack(e))) * (mountainWeak() ? 0.6 : 1) * (auraWeak(e) ? 0.45 : 1) * (e.tArm || 1) * chochinMul(e, src) * spdOverDyn(src); // свет Тётина — и на стихии; своя стихия — вдвое меньше; защита наполовину; Горное давление, Аура Тэнгу и броня башни — как у обычного урона
   const d2 = e.onmyo ? onmyoDmg(e, d) : d; dpsHit(e, src || el, d2, crit); e.hp -= d2;
   if (d2 > 0 && dmgNumOn() && (G.texts.length < 50 || crit || e.boss)) spawnText(e.x + rand(-10, 10), e.y - (e.boss ? 90 : 48), fmt(d2), ELEM[el] ? ELEM[el].col : '#fff', crit ? 13 : 11); // при толпе цифры урона стихий не засоряют экран
   if (e.hp <= 0) killEnemy(e);

@@ -67,11 +67,3 @@ def test_old_save_free_reset(page, V6):
     run(page, "S.pets.owned.pony.picks = [1]; fixSlots();")
     assert js(page, "S.pets.owned.pony.picks.join()") == '1'                                           # повторно не сбрасывается
 
-
-def test_aspd_over_cap_turns_into_crit_damage(page):
-    run(page, BASE + "own(50, [1, 1, 1, 1, 1]);")
-    mk_st = "a => ({atkCd: a, critDmg: 2, critChance: 0.5, goldMul: 1, xpMul: 1, luck: 1, cdr: 0, skillMul: 1, dodge: 0, block: 0, speed: 1, magnet: 1, curseRes: 0, res: {}})"
-    r = js(page, f"(() => {{ const M = {mk_st}; const a = M(0.16), b = M(0.168), c = M(0.4); applyPetStats(a); applyPetStats(b); applyPetStats(c); return [a.atkCd, +a.critDmg.toFixed(4), +b.atkCd.toFixed(4), +b.critDmg.toFixed(4), +c.critDmg.toFixed(4)]; }})()")
-    assert r == [0.16, 2.7, 0.16, 2.55, 2.4]                                # на пределе 10% скорости → +30% крит. урона; частично — остаток
-    r = js(page, "(() => { ST.atkCd = 0.16; G.ponyRushT = 0; G.ponyHasteT = G.time + 2; const a = ponyCD('katana'), p = ponyCD('pet'); G.ponyRushT = G.time + 6; return [+a.toFixed(4), p, +ponyCD('katana').toFixed(4)]; })()")
-    assert r == [0.18, 0, round(0.6 + 3 * 0.21, 4)]                                                    # «Вихрь гривы» 6% → +18%; рывок: +60% и (15%+6%)×3
