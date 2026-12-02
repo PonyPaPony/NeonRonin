@@ -811,7 +811,7 @@ const PET_SP = {
   cat:     { name: 'Неоновый кот Бакэнэко', short: 'Кот',      icon: '🐱', col: '#ff6ad5', col2: '#8fd8ff', hatch: 40,  role: 'золото или шанс крита',          home: 'Неоновый Токио', forms: ['Котёнок', 'Неоновый кот', 'Нэкомата'] },
   kitsune: { name: 'Лисёнок-кицунэ',        short: 'Кицунэ',   icon: '🦊', col: '#ff8a3d', col2: '#ffd76a', hatch: 250, role: 'опыт души или способности',  home: 'Храмовый квартал', forms: ['Лисёнок', 'Двухвостая кицунэ', 'Небесная кицунэ'] },
   tanuki:  { name: 'Снежный тануки',        short: 'Тануки',   icon: '🦝', col: '#9a7a5a', col2: '#9fe6ff', hatch: 600, role: 'редкий лут или добыча', home: 'Горный пик (1–2 район)', forms: ['Тануки-малыш', 'Тануки-хитрец', 'Тануки-мудрец'] },
-  panda:   { name: 'Бамбуковая панда',      short: 'Панда',    icon: '🐼', col: '#f4f4f4', col2: '#7dffb0', hatch: 900, role: 'лечение, щит и снятие проклятий', home: 'Горный пик (3–4 район)', forms: ['Пандочка', 'Панда-страж', 'Нефритовая панда'] },
+  panda:   { name: 'Бамбуковая панда',      short: 'Панда',    icon: '🐼', col: '#f4f4f4', col2: '#7dffb0', hatch: 900, role: 'защита или удержание (лечение, щит, отвлечение)', home: 'Горный пик (3–4 район)', forms: ['Пандочка', 'Панда-страж', 'Нефритовая панда'] },
   imp:     { name: 'Бесёнок-они',           short: 'Бесёнок',  icon: '👹', col: '#ff4a3a', col2: '#ffb340', hatch: 400, role: 'энергия и Ярость Они',        home: 'только у класса Они', forms: ['Бесёнок', 'Огненный бес', 'Маленький владыка'] },
   pony:    { name: 'Радужный пони',         short: 'Пони',     icon: '🦄', col: '#ffd0f0', col2: '#b48cff', hatch: 300, role: 'стихии или крит. урон и скорость атаки', home: 'сверхредкое радужное яйцо', forms: ['Жеребёнок', 'Звёздный пони', 'Радужный единорог'], ultra: true },
   chochin: { name: 'Тётин, фонарик-призрак', short: 'Тётин', icon: '🏮', col: '#ffb45a', col2: '#ffe39a', hatch: 500, role: 'свет фонаря: бонусы рядом с Аки, фрагменты рун в Башне', home: 'освобождён у Тёмного онмёдзи (50-й этаж Башни)', forms: ['Фонарик', 'Фонарик с ленточками', 'Фонарь 灯'] },
@@ -841,12 +841,13 @@ const PET_TREE = {
     [{ n: 'Нос на элиту', d: 'Элита с шансом 30% роняет ещё ✧', fx: { eliteJade: 0.3 } }, { n: 'Карман с талисманами', d: 'При убийстве 1% шанс 📜 талисмана и 0,8% — 💠 камня', fx: { itemTalisman: 0.01, itemStone: 0.008 } }],
     [{ n: 'Духовные камушки', d: 'Души ◆ +10%', fx: { souls: 0.1 } }, { n: 'Большой мешок', d: 'Все находки тануки ×2', fx: { itemMul: 1 } }],
     [{ n: 'Котелок удачи', d: 'Раз в 90 с достаёт случайный предмет лавки', fx: { ult: 'cauldron' } }, { n: 'Набитый мешок', d: 'Раз в 45 с: 8 с каждый побеждённый враг роняет ещё монеты', fx: { ult: 'sack' } }]],
-  panda: [T5('Мягкие лапки'),
-    [{ n: 'Бамбуковый чай', d: 'Раз в 8 с лечит героиню на 3% HP', fx: { healPct: 0.03 } }, { n: 'Мягкий бок', d: 'Раз в 12 с щит на 8% HP', fx: { shieldPct: 0.08 } }],
-    [{ n: 'Чистые лапки', d: 'Раз в 25 с снимает одно проклятие', fx: { cleanse: 1 } }, { n: 'Толстая шкура', d: 'Сопротивление огню, льду, грому и яду +8%', fx: { elem: 0.08 } }],
-    [{ n: 'Целебный чай', d: 'Лечение +2% (всего 5%)', fx: { healPct: 0.02 } }, { n: 'Плюшевый щит', d: 'Щит +6% (всего 14%)', fx: { shieldPct: 0.06 } }],
-    [{ n: 'Оберег', d: 'Сопротивление проклятиям +15%', fx: { curseRes: 0.15 } }, { n: 'Бамбуковый блок', d: 'Шанс блока +6%', fx: { block: 0.06 } }],
-    [{ n: 'Бамбуковая роща', d: 'Раз в 60 с: 6 с лечит 4% HP в секунду', fx: { ult: 'grove' } }, { n: 'Каменная стойка', d: 'Раз в 50 с: 3 с получаемый урон −60%', fx: { ult: 'stance' } }]],
+  panda: [ // A — «Защита» (здоровье, снижение урона, блок), B — «Удержание» (лечение, щит, отвлечение врагов, очищение)
+    [{ n: 'Крепкие лапы', d: 'Здоровье героини +5%', fx: { hpPct: 0.05 } }, { n: 'Бамбуковый чай', d: 'Раз в 8 с лечит героиню на 3% HP', fx: { healPct: 0.03 } }],
+    [{ n: 'Толстая шкура', d: 'Сопротивление огню, льду, грому и яду +8%', fx: { elem: 0.08 } }, { n: 'Мягкий бок', d: 'Раз в 12 с щит на 8% HP', fx: { shieldPct: 0.08 } }],
+    [{ n: 'Плотный мех', d: 'Получаемый урон −5%', fx: { dmgRed: 0.05 } }, { n: 'Тёплые объятия', d: 'Раз в 15 с враги рядом с пандой 3 с отвлекаются на неё и не атакуют (кроме боссов и стражей)', fx: { taunt: 1 } }],
+    [{ n: 'Бамбуковый блок', d: 'Шанс блока +6%', fx: { block: 0.06 } }, { n: 'Целебный чай', d: 'Лечение +2% и щит +6% (всего 5% и 14%)', fx: { healPct: 0.02, shieldPct: 0.06 } }],
+    [{ n: 'Медвежья сила', d: 'Здоровье +10%, сопротивление проклятиям +15%', fx: { hpPct: 0.1, curseRes: 0.15 } }, { n: 'Чистые лапки', d: 'Раз в 25 с снимает одно проклятие', fx: { cleanse: 1 } }],
+    [{ n: 'Каменная стойка', d: 'Раз в 50 с: 3 с получаемый урон −60%', fx: { ult: 'stance' } }, { n: 'Бамбуковая роща', d: 'Раз в 60 с: 6 с лечит 4% HP в секунду', fx: { ult: 'grove' } }]],
   imp: [T5('Перепончатые крылышки'),
     [{ n: 'Жар ярости', d: 'Энергия Они +15%', fx: { oniE: 0.15 } }, { n: 'Когти бесёнка', d: 'Раз в 6 с бьёт врага: 70% твоего урона', fx: { atkDmg: 0.7, atkN: 1 } }],
     [{ n: 'Нетерпение', d: 'Откат Ярости Они −30 с', fx: { superCd: 30 } }, { n: 'Жадные когти', d: 'Каждый удар когтей даёт +2 энергии Они', fx: { atkEnergy: 2 } }],
@@ -871,7 +872,7 @@ const PET_TREE = {
 const PET_ULT_CD = { sack: 45, foxpath: 60, frenzy: 60, rush: 45, liberate: 45, souls: 0, goldrush: 60, ninelives: 120, firestorm: 45, cauldron: 90, drum: 40, grove: 60, stance: 50, hellfire: 0, refund: 0, stars: 60, rainbow: 90 };
 
 // ---------- Состояние ----------
-const PET_TREE_V = { pony: 2, cat: 2, kitsune: 2, tanuki: 2 }; // версия дерева навыков: выросла — у старых сейвов бесплатный сброс выбора (уровни сохраняются)
+const PET_TREE_V = { pony: 2, cat: 2, kitsune: 2, tanuki: 2, panda: 2 }; // версия дерева навыков: выросла — у старых сейвов бесплатный сброс выбора (уровни сохраняются)
 function defaultPets() { return { owned: {}, active: null, slots: 1, eggs: [], nq: { offers: [], active: null, done: 0 }, pity: 0, intro: false }; }
 function fixPets() {
   if (!S.pets || typeof S.pets !== 'object') S.pets = defaultPets();
@@ -905,6 +906,7 @@ function applyPetStats(st) {
   const f = PFX || {};
   st.goldMul *= 1 + (f.gold || 0); st.xpMul *= 1 + (f.xp || 0); st.luck *= 1 + (f.jade || 0);
   st.critChance = Math.min(1, st.critChance + (f.crit || 0)); st.critDmg += f.critDmg || 0;
+  if (f.hpPct) st.maxHp *= 1 + f.hpPct; st.petRed = f.dmgRed || 0; // панда «Защита»
   st.petEl = f.elemDmg || 0; if (f.aspd) { st.atkRaw /= 1 + f.aspd; st.atkCd = Math.max(0.16, st.atkRaw); } // пони: стихийный урон и скорость атаки (сверх предела — в урон, общее правило)
   st.cdr = Math.min(0.6, st.cdr + (f.cdr || 0)); st.dashCd = 1.5 * (1 - st.cdr); st.skillMul *= 1 + (f.skill || 0);
   st.dodge = Math.min(0.6, st.dodge + (f.dodge || 0)); st.block = Math.min(0.6, st.block + (f.block || 0));
@@ -975,6 +977,7 @@ function updatePet(dt) {
   // лечение / щит / очищение
   if (f.healPct && !h.dead) { p.healT -= dt; if (p.healT <= 0) { p.healT = 8; if (h.hp < ST.maxHp) { heal(ST.maxHp * f.healPct); spawnText(h.x, h.y - 90, '🍵 +' + fmt(ST.maxHp * f.healPct), '#7dffb0', 13); burst(h.x, h.y - 30, 10, '125,255,176', 140, 0.5, 3, 'glow'); } } }
   if (f.shieldPct && !h.dead) { p.shieldT -= dt; if (p.shieldT <= 0) { p.shieldT = 12; hero.shield = Math.max(hero.shield || 0, ST.maxHp * f.shieldPct); ST.shieldMax = Math.max(ST.shieldMax || 0, hero.shield); P('ring', h.x, h.y - 28, 0, 0, 0.4, 40, '255,255,255'); } }
+  if (f.taunt && !h.dead) { p.tauntT = (p.tauntT || 0) - dt; if (p.tauntT <= 0) { const ts = G.enemies.filter(e => !e.dead && !e.boss && !e.mini && !e.dummy && !e.lantern && !e.captive && dist(e.x, e.y, p.x, p.y) < 260); if (ts.length) { p.tauntT = 15; p.happyT = 1; for (const e of ts) { e.calmT = G.time + 3; e.face = p.x >= e.x ? 1 : -1; } P('ring', p.x, p.y - 10, 0, 0, 0.6, 260, '125,255,176'); spawnText(p.x, p.y - 48, '🐼 ♥', '#7dffb0', 15, true); } else p.tauntT = 0.5; } } // панда «Тёплые объятия»: враги рядом отвлекаются на неё
   if (f.cleanse && !h.dead) { p.cleanseT -= dt; if (p.cleanseT <= 0) { p.cleanseT = 25; const ids = Object.keys(CURSES).filter(k => curseN(k) > 0); if (ids.length) { const id = pick2(ids); S.curses[id]--; refreshStats(); spawnText(h.x, h.y - 96, `🐼 снято: ${CURSES[id].name}`, '#7dffb0', 13); } } }
   updatePetUlt(dt, p, f);
 }
@@ -1905,6 +1908,7 @@ function damageHero(amount, src, elem) {
   if (auraWeak(src)) amount *= 1.5;
   if (mountainWeak()) amount *= 1.4;
   if (G.petStance > 0 || (G.friendT || 0) > G.time) amount *= 0.4;
+  if (ST.petRed) amount *= 1 - ST.petRed; // панда «Плотный мех»
   amount *= ST.frail || 1;
   if (elem && ST.res && ST.res[elem]) amount *= 1 - ST.res[elem];
   const shellOn = (G.shellN | 0) >= 5 && ST.shellRefl > 0; if (G.shellN > 0 && ST.shellR > 0) amount *= 1 - ST.shellR * G.shellN; // Панцирь
