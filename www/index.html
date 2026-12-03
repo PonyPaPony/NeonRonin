@@ -2090,7 +2090,7 @@ function dealDamage(e, base, o = {}) {
     if (crit && S.w.rank >= 4) shadowDance(e);
   }
   if (e.hp > 0 && ST.execute > 0 && !(e.onmyo && e.onmyo.ph < 4) && !e.wbBoss && e.hp / e.maxHp < (e.boss ? ST.execute / 2 : ST.execute)) { textRoom() && spawnText(e.x, top - 18, 'КАЗНЬ', '#ff4d6d', 17, true); burst(e.x, e.y - 26, 18, '255,60,90', 320, 0.5, 3); dpsHit(e, 'execute', e.hp); e.hp = 0; }
-  if (ST.ancDbl > 0 && (o.src || 'katana') === 'katana' && !o.dbl && !o.part && !o.small && e.hp > 0 && Math.random() < ST.ancDbl) { dealDamage(e, base, Object.assign({}, o, { dbl: true })); textRoom() && spawnText(e.x + 14, top - 34, '🜂 Двойной', '#ffd76a', 12); } // древняя чара «Двойной удар»
+  if (ST.ancDbl > 0 && (o.src || 'katana') === 'katana' && !o.dbl && !o.part && !o.small && e.hp > 0 && Math.random() < ST.ancDbl) { dealDamage(e, base, Object.assign({}, o, { dbl: true })); textRoom() && spawnText(e.x + 14, top - 34, '🏺 Двойной', '#ffd76a', 12); } // древняя чара «Двойной удар»
   G.lastCrit = crit; if (e.hp <= 0) killEnemy(e);
   return dmg;
 }
@@ -4891,6 +4891,7 @@ function autoHuntInput(h, dt) {
   const r = autoHuntRaw(h, dt); if (!r) return null;
   const A = G.autoAnchor, az = Math.max(1, zoneAt(A.x)); let c = autoConstrain(h, r, A, az);
   if (!c && r.dodge) { const d = autoInside(h, A, r.x, r.y); c = { x: d.x, y: d.y, mag: 1 }; } // уклонение — только внутрь круга
+  if (wbIn()) c = wbZoneLeash(h, c);
   if (c && r.dash) tryDash(c);
   return c;
 }
@@ -6675,7 +6676,7 @@ const wbOpen = () => wbUnlocked() && (wbSaturday() || !!(S.wb && S.wb.force));
 const wbMaxHp = () => WB.HP;
 function wbNextSat() { const p = kyivParts(); const wd = new Date(Date.UTC(p.y, p.m - 1, p.d)).getUTCDay(); return (6 - wd + 7) % 7 || 7; } // дней до следующей субботы
 // ---------- Сохранение: S.wb ----------
-function wbNewDay(day) { return { day, lost: 0, zt: [0, 0, 0, 0], th: 0, ph: 0, killed: false }; }
+function wbNewDay(day) { return { day, lost: 0, zt: [0, 0, 0, 0], th: 0, ph: 0, killed: false, dmg: 0, ft: 0, zw: [0, 0, 0, 0] }; } // dmg/ft — урон и время боя с боссом за день, zw — сколько реально шла каждая зона
 function fixWb() {
   let W = S.wb; if (!W || typeof W !== 'object') W = S.wb = {};
   W.force = !!W.force; W.fromLoc = [1, 2, 3].includes(W.fromLoc) ? W.fromLoc : 1;
@@ -6684,7 +6685,7 @@ function fixWb() {
   W.anc = Array.isArray(W.anc) ? [...new Set(W.anc.filter(id => typeof id === 'string' && id.startsWith('anc')))] : []; // открытые древние чары (проверка по ENCH — в fixSlots, после объявления)
   const D = W.d;
   if (D && (typeof D !== 'object' || typeof D.day !== 'string')) W.d = null;
-  else if (D) { D.lost = clamp(+D.lost || 0, 0, wbMaxHp()); if (!Array.isArray(D.zt) || D.zt.length !== 4) D.zt = [0, 0, 0, 0]; D.zt = D.zt.map(v => clamp(+v || 0, 0, 3600)); D.th = clamp(D.th | 0, 0, 10); D.ph = (D.ph | 0) & 15; D.killed = !!D.killed; }
+  else if (D) { D.lost = clamp(+D.lost || 0, 0, wbMaxHp()); if (!Array.isArray(D.zt) || D.zt.length !== 4) D.zt = [0, 0, 0, 0]; D.zt = D.zt.map(v => clamp(+v || 0, 0, 3600)); D.th = clamp(D.th | 0, 0, 10); D.ph = (D.ph | 0) & 15; D.killed = !!D.killed; D.dmg = Math.max(0, +D.dmg || 0); D.ft = Math.max(0, +D.ft || 0); if (!Array.isArray(D.zw) || D.zw.length !== 4) D.zw = [0, 0, 0, 0]; D.zw = D.zw.map(v => Math.max(0, +v || 0)); }
 }
 function wbDay() { const W = S.wb, key = kyivDay(); if (!W.d || W.d.day !== key) W.d = wbNewDay(key); return W.d; } // прогресс дня: новая суббота — всё заново
 // ---------- Вход и выход ----------
@@ -6700,10 +6701,16 @@ function wbExit(timeUp) {
 }
 function wbOnArrive() { // вызывается из travelTo после постройки мира арены
   document.body.classList.add('in-wb');
-  G.wb = { zi: -1, outT: 0, endAt: 0, saveT: 0, spawnT: 0, eliteT: 0, boss: null };
+  G.wb = { zi: -1, outT: 0, endAt: 0, saveT: 0, spawnT: 0, eliteT: 0, boss: null, st: { dmg: 0, ft: 0 } }; // st — статистика захода
   wbSpawnBoss();
   const D = wbDay(); setTimeout(() => banner('⚔ Арена Мирового босса', D.killed ? 'Босс этой субботы повержен — возвращайся через неделю' : wbZonesLeft() ? `Пройди 4 зоны вокруг босса — снимутся слои его защиты · осталось: ${wbZonesLeft()}` : 'Защита босса снята — бей!'), 60);
 }
+function wbStatTick(dt) { // время боя: босс проснулся, героиня на арене (не в холле), арена не заморожена
+  const g = G.wb, e = g.boss, D = wbDay();
+  if (g.zi >= 0) D.zw[g.zi] += dt;
+  if (e && !e.dead && e.state !== 'sleep' && !hero.dead && hero.x >= CFG.BASE_X && !(g.frzT > 0)) { g.st.ft += dt; D.ft += dt; }
+}
+const wbDps = (d, t) => t > 1 ? d / t : 0;
 function wbOnLeave() { wbSaveHp(); document.body.classList.remove('in-wb'); G.wb = null; }
 function wbUpdate(dt) {
   const g = G.wb; if (!g) return;
@@ -6712,7 +6719,7 @@ function wbUpdate(dt) {
   wbZoneTick(dt); if (!G.wb) return;
   if (g.thPending) { const i = g.thPending; g.thPending = 0; wbFreeze(i); }
   if (g.frzT > 0) { g.frzT -= dt; if (g.frzT <= 0) { g.frzT = 0; const e = g.boss; banner('Лёд растаял', e && wbRage(e) ? 'Тэнрай в ярости!' : 'Бой продолжается'); } }
-  wbRocksTick(); wbThTick();
+  wbRocksTick(); wbThTick(); wbStatTick(dt);
   if (wbModOn('noshield')) hero.shield = 0;
   g.saveT -= dt; if (g.saveT <= 0) { g.saveT = 5; wbSaveHp(); save(); }
 }
@@ -6737,6 +6744,12 @@ function wbMods() { // 4 модификатора недели: из пула п
   G.wbModsKey = day; G.wbModsArr = ids.slice(0, 4); return G.wbModsArr;
 }
 const wbModOn = id => wbIn() && !!G.wb && G.wb.zi >= 0 && wbMods()[G.wb.zi] === id;
+function wbZoneLeash(h, c) { // авто-охота в активной зоне арены не уводит героиню за круг (таймер зоны идёт только внутри)
+  const g = G.wb; if (!g || g.zi < 0) return c; const Z = WB_ZONES[g.zi], dx = h.x - Z.x, dy = h.y - Z.y, d = Math.hypot(dx, dy) || 1, ox = dx / d, oy = dy / d;
+  if (d > WB.ZR - 15) { if (!c) return { x: -ox, y: -oy, mag: 1 }; const out = c.x * ox + c.y * oy; if (out > -0.3) { let x = c.x - ox * (out + 0.6), y = c.y - oy * (out + 0.6); const l = Math.hypot(x, y) || 1; return { x: x / l, y: y / l, mag: 1 }; } return c; }
+  if (d > WB.ZR - 60 && c) { const out = c.x * ox + c.y * oy; if (out > 0) { let x = c.x - ox * out, y = c.y - oy * out; const l = Math.hypot(x, y); return l < 0.05 ? null : { x: x / l, y: y / l, mag: 1 }; } }
+  return c;
+}
 const wbInZone = i => dist(hero.x, hero.y, WB_ZONES[i].x, WB_ZONES[i].y) < WB.ZR;
 function wbClearMobs() { for (const e of G.enemies) if (e.wb && !e.dead) { e.dead = true; burst(e.x, e.y - 20, 6, '30,50,80', 80, 0.6, 10, 'smoke'); } }
 function wbZoneLeave(i, why) { // ушла из зоны дольше 10 с (или погибла): таймер откатывается на половину
@@ -6775,9 +6788,10 @@ function wbSpawns(dt) {
   g.spawnT -= dt; if (g.spawnT > 0 || alive >= need) return; g.spawnT = 0.3;
   const p = wbSpawnPoint(); G.enemies.push(makeWbMob(pick(Z.mobs), p.x, p.y, Math.random() < Z.elite * 0.5)); burst(p.x, p.y - 20, 8, '30,50,80', 90, 0.7, 12, 'smoke');
 }
-function wbSpawnPoint() {
-  for (let i = 0; i < 20; i++) { const a = rand(TAU), d = rand(380, 640), x = hero.x + Math.cos(a) * d, y = hero.y + Math.sin(a) * d * 0.8; if (x > WB.AX0 + 50 && x < WB.AX1 - 50 && y > WB.AY0 + 60 && y < WB.AY1 - 40 && dist(x, y, WB.CX, WB.CY) > 260) return { x, y }; }
-  return { x: clamp(hero.x + 500, WB.AX0 + 60, WB.AX1 - 60), y: hero.y };
+function wbSpawnPoint() { // у края активной зоны (раньше — в 380–640 от героини, за кругом: авто-охота уводила из зоны)
+  const Zc = G.wb && G.wb.zi >= 0 ? WB_ZONES[G.wb.zi] : hero;
+  for (let i = 0; i < 20; i++) { const a = rand(TAU), d = rand(WB.ZR + 90, WB.ZR + 260), x = Zc.x + Math.cos(a) * d, y = Zc.y + Math.sin(a) * d * 0.8; if (x > WB.AX0 + 50 && x < WB.AX1 - 50 && y > WB.AY0 + 60 && y < WB.AY1 - 40 && dist(x, y, WB.CX, WB.CY) > 260) return { x, y }; }
+  return { x: clamp(Zc.x + WB.ZR + 150, WB.AX0 + 60, WB.AX1 - 60), y: Zc.y };
 }
 // ---------- Босс: Тэнрай, Грозовой доспех ----------
 function wbSpawnBoss() {
@@ -6813,7 +6827,7 @@ function wbBossKilled(e) {
   g.boss = null; G.telegraphs.length = 0; WORLD.obstacles = WORLD.obstacles.filter(o => o.kind !== 'wbrock');
   addShake(16); G.hitStop = 0.14; flashScreen(0.12); SFX.boom(); burst(e.x, e.y - 60, 60, '90,208,255', 320, 0.9, 4, 'glow');
   banner('ТЭНРАЙ ПОВЕРЖЕН', 'Мировой босс этой субботы побеждён!'); save();
-  setTimeout(() => vSayBox('Награды Мирового босса', `✧ Мистические фрагменты: +${th + WB.FR_KILL} (всего ${W.frM}/${WB.POOL_COST})<br>🜂 Древние фрагменты: +${anc} (всего ${W.frA}/10)<br>💧 Слёзы мастера: +${WB.TEARS_KILL} (всего ${W.tears})<br><small>Обмен фрагментов — во вкладке портала «Мировой босс», древние чары и слёзы — в кузнице</small>`, '⚔'), 1600);
+  setTimeout(() => vSayBox('Награды Мирового босса', `✧ Мистические фрагменты: +${th + WB.FR_KILL} (всего ${W.frM}/${WB.POOL_COST})<br>🏺 Древние фрагменты: +${anc} (всего ${W.frA}/10)<br>💧 Слёзы мастера: +${WB.TEARS_KILL} (всего ${W.tears})<br><small>Бой с боссом за день: ${mmss(D.ft)}, средний урон ${fmt(wbDps(D.dmg, D.ft))}/с · зоны: ${D.zw.map(v => mmss(v)).join(' / ')}</small><br><small>Обмен фрагментов — во вкладке портала «Мировой босс», древние чары и слёзы — в кузнице</small>`, '⚔'), 1600);
 }
 function wbExchange(id) { // 70 мистических → награда пула на выбор (решение 03.12), без повторов
   const W = S.wb; if (W.frM < WB.POOL_COST) return false;
@@ -6825,7 +6839,7 @@ function wbArm(act) { const c = G.wbConfirm, now = performance.now(); if (c && c
 const wbArmed = act => { const c = G.wbConfirm; return c && c.act === act && performance.now() - c.t <= 3000; };
 function wbRewardsHtml() {
   const W = S.wb, left = wbPoolLeft(), can = W.frM >= WB.POOL_COST && left.length;
-  return `<div class="ctitle" style="margin-top:8px">Награды</div><span class="tv-st">✧ Мистические фрагменты: <b style="color:#c9b0ff">${W.frM}/${WB.POOL_COST}</b> · 🜂 Древние: <b style="color:#ffd76a">${W.frA}/10</b> · 💧 Слёзы мастера: <b style="color:#8fe8ff">${W.tears}</b></span>
+  return `<div class="ctitle" style="margin-top:8px">Награды</div><span class="tv-st">✧ Мистические фрагменты: <b style="color:#c9b0ff">${W.frM}/${WB.POOL_COST}</b> · 🏺 Древние: <b style="color:#ffd76a">${W.frA}/10</b> · 💧 Слёзы мастера: <b style="color:#8fe8ff">${W.tears}</b></span>
     <small style="display:block;color:#9aa3c9">Награда за ${WB.POOL_COST} фрагментов — на выбор${left.length ? '' : ' · всё собрано, фрагменты копятся до новых наград'}:</small>
     <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:6px;margin-top:4px">${Object.keys(WB_POOL).map(id => { const R = WB_POOL[id], got = wbPoolGot(id); return `<div style="padding:6px 8px;border-radius:10px;border:1px solid rgba(201,176,255,${got ? '.2' : '.45'});background:rgba(201,176,255,.06)"><b>${R.icon} ${R.name}</b><small style="display:block;color:#9aa3c9">${R.desc}</small>${got ? '<small style="color:#9dffd0">✓ получено</small>' : `<button class="primary" style="margin-top:4px" data-act="wbswap" data-id="${id}" ${can ? '' : 'disabled'}>${wbArmed('wbswap:' + id) ? '⚠ Точно? Ещё раз' : `✧ Взять (${WB.POOL_COST})`}</button>`}</div>`; }).join('')}</div>`;
 }
@@ -6842,6 +6856,7 @@ function wbBossDmg(e, dmg) { // неуязвим, пока есть слои з�
   if (e.state === 'lower') G.wb.lowDmg = (G.wb.lowDmg || 0) + dmg; // 6.2: копит полученный урон
   const D = wbDay();
   for (let i = 0; i < WB.TH.length; i++) { const th = e.maxHp * WB.TH[i]; if (!(D.ph & (1 << i)) && e.hp - dmg <= th) { dmg = Math.max(0, e.hp - th); D.ph |= 1 << i; G.wb.thPending = i + 1; break; } }
+  const dd = Math.max(0, Math.min(dmg, e.hp)); G.wb.st.dmg += dd; D.dmg += dd; // статистика урона захода и дня
   return dmg;
 }
 function wbFreeze(i) { // заморозка арены на 3 с: героиню откидывает в безопасную зону (союзники из Деревни — этап 2)
@@ -7066,6 +7081,7 @@ function drawWbHUD(ctx, sw, sh, t) {
     ctx.fillStyle = 'rgba(255,255,255,0.35)'; for (let i = 1; i < 10; i++) ctx.fillRect(x + w * i / 10 - 0.5, y + 18, 1, 12);
     ctx.font = '700 11px "Segoe UI",sans-serif'; ctx.fillStyle = '#fff'; ctx.fillText(`${(b.hp / b.maxHp * 100).toFixed(1)}% · ${fmt(Math.max(0, b.hp))} / ${fmt(b.maxHp)}`, sw / 2, y + 28);
   }
+  if (b && !b.dead && b.state !== 'sleep' || D.ft > 0) { const st = g.st; ctx.font = '600 11.5px "Segoe UI",sans-serif'; ctx.fillStyle = '#9fb8d8'; ctx.fillText(`Заход: ${fmt(st.dmg)} урона · бой ${mmss(st.ft)} · ${fmt(wbDps(st.dmg, st.ft))}/с   ·   за день: ${fmt(D.dmg)} · бой ${mmss(D.ft)} · ${fmt(wbDps(D.dmg, D.ft))}/с`, sw / 2, (b && !b.dead ? 124 : 66)); } // статистика урона и времени боя
   // панель справа: зоны недели
   const mx = sw - 248, my = 18, mods = wbMods(); glass(ctx, mx - 8, my - 8, 246, 108, 12); ctx.textAlign = 'left';
   ctx.font = '700 12px "Segoe UI",sans-serif'; ctx.fillStyle = '#9fe0ff'; ctx.fillText('⚔ Зоны этой субботы', mx + 4, my + 8);
@@ -7086,12 +7102,12 @@ function wbTearHtml() {
 }
 // ---------- Древние зачарования: 10 древних фрагментов → случайная древняя чара без повторов; занимают обычные слоты ----------
 Object.assign(ENCH, {
-  ancBoss:   { slot: 'w', anc: true, name: 'Древняя: Гроза боссов', icon: '🜂', vals: [8, 12, 16, 21, 27], fmt: e => `🜂 +${e.v}% урона героини по боссам и стражам` },
-  ancMob:    { slot: 'w', anc: true, name: 'Древняя: Жнец толпы', icon: '🜂', vals: [10, 15, 20, 26, 33], fmt: e => `🜂 +${e.v}% урона героини по обычным врагам` },
-  ancDouble: { slot: 'w', anc: true, name: 'Древняя: Двойной удар', icon: '🜂', vals: [4, 6, 8, 11, 14], fmt: e => `🜂 ${e.v}% шанс, что удар катаны ударит дважды` },
-  ancReduce: { slot: 'a', anc: true, name: 'Древняя: Каменная кожа', icon: '🜁', vals: [7, 10, 12, 15, 17], fmt: e => `🜁 −${Math.min(WB_ANC_CAP.reduce * 100, e.v)}% получаемого урона (вместе с бронёй — не больше ${Math.round(WB_ANC_CAP.total * 100)}%)` },
-  ancRevive: { slot: 'a', anc: true, name: 'Древняя: Второй шанс', icon: '🜁', vals: [20, 30, 40, 50, 60], fmt: e => `🜁 ${e.v}% шанс встать с половиной здоровья · не чаще раза в 10 минут · в Башне не работает` },
-  ancHeal:   { slot: 'a', anc: true, name: 'Древняя: Живой родник', icon: '🜁', vals: [10, 14, 18, 23, 28], fmt: e => `🜁 ${e.v}% шанс при получении урона восстановить 8% здоровья · откат ${WB_ANC_HEAL_CD[e.t - 1]} с` },
+  ancBoss:   { slot: 'w', anc: true, name: 'Древняя: Гроза боссов', icon: '🏺', vals: [8, 12, 16, 21, 27], fmt: e => `🏺 +${e.v}% урона героини по боссам и стражам` },
+  ancMob:    { slot: 'w', anc: true, name: 'Древняя: Жнец толпы', icon: '🏺', vals: [10, 15, 20, 26, 33], fmt: e => `🏺 +${e.v}% урона героини по обычным врагам` },
+  ancDouble: { slot: 'w', anc: true, name: 'Древняя: Двойной удар', icon: '🏺', vals: [4, 6, 8, 11, 14], fmt: e => `🏺 ${e.v}% шанс, что удар катаны ударит дважды` },
+  ancReduce: { slot: 'a', anc: true, name: 'Древняя: Каменная кожа', icon: '🏺', vals: [7, 10, 12, 15, 17], fmt: e => `🏺 −${Math.min(WB_ANC_CAP.reduce * 100, e.v)}% получаемого урона (вместе с бронёй — не больше ${Math.round(WB_ANC_CAP.total * 100)}%)` },
+  ancRevive: { slot: 'a', anc: true, name: 'Древняя: Второй шанс', icon: '🏺', vals: [20, 30, 40, 50, 60], fmt: e => `🏺 ${e.v}% шанс встать с половиной здоровья · не чаще раза в 10 минут · в Башне не работает` },
+  ancHeal:   { slot: 'a', anc: true, name: 'Древняя: Живой родник', icon: '🏺', vals: [10, 14, 18, 23, 28], fmt: e => `🏺 ${e.v}% шанс при получении урона восстановить 8% здоровья · откат ${WB_ANC_HEAL_CD[e.t - 1]} с` },
 });
 const WB_ANC = ['ancBoss', 'ancMob', 'ancDouble', 'ancReduce', 'ancRevive', 'ancHeal'], WB_ANC_COST = 10;
 const WB_ANC_CAP = { reduce: 25, total: 0.8 }, WB_ANC_HEAL_CD = [7, 6, 5, 4, 3], WB_ANC_REVIVE_CD = 600;
@@ -7107,19 +7123,19 @@ function applyAncStats(st) { // только основной комплект: 
 const ancMul = (e, src) => String(src || '').startsWith('pet') || !ST.ancBoss && !ST.ancMob ? 1 : 1 + ((e.boss || e.mini) ? (ST.ancBoss || 0) : (ST.ancMob || 0)); // только урон героини
 function ancRevive() {
   if (!(ST.ancRev > 0) || towerIn() || (G.ancRevAt && Date.now() - G.ancRevAt < WB_ANC_REVIVE_CD * 1000) || Math.random() >= ST.ancRev) return false;
-  G.ancRevAt = Date.now(); hero.hp = ST.maxHp * 0.5; hero.iframe = 1.5; burst(hero.x, hero.y - 30, 30, '255,215,106', 260, 0.8, 3, 'glow'); spawnText(hero.x, hero.y - 100, '🜁 Второй шанс!', '#ffd76a', 18, true); SFX.up(); return true;
+  G.ancRevAt = Date.now(); hero.hp = ST.maxHp * 0.5; hero.iframe = 1.5; burst(hero.x, hero.y - 30, 30, '255,215,106', 260, 0.8, 3, 'glow'); spawnText(hero.x, hero.y - 100, '🏺 Второй шанс!', '#ffd76a', 18, true); SFX.up(); return true;
 }
-function ancHealTick() { if (!(ST.ancHeal > 0) || hero.dead || hero.hp <= 0 || (G.ancHealT || 0) > G.time || Math.random() >= ST.ancHeal) return; G.ancHealT = G.time + ST.ancHealCd; heal(ST.maxHp * 0.08); spawnText(hero.x, hero.y - 92, '🜁 +8%', '#9dffb8', 13); }
+function ancHealTick() { if (!(ST.ancHeal > 0) || hero.dead || hero.hp <= 0 || (G.ancHealT || 0) > G.time || Math.random() >= ST.ancHeal) return; G.ancHealT = G.time + ST.ancHealCd; heal(ST.maxHp * 0.08); spawnText(hero.x, hero.y - 92, '🏺 +8%', '#9dffb8', 13); }
 function wbAncUnlock() { // 10 древних фрагментов → случайная ещё не открытая древняя чара
   const W = S.wb, left = WB_ANC.filter(id => !wbAncOpen(id)); if (W.frA < WB_ANC_COST || !left.length) return null;
   const id = pick(left); W.frA -= WB_ANC_COST; W.anc.push(id); save();
-  banner(`🜂 Древняя чара: ${ENCH[id].name.replace('Древняя: ', '')}`, `${ENCH[id].slot === 'w' ? 'Катана' : 'Облачение'} · вставляется в обычный слот чар · ${ENCH[id].fmt({ v: ENCH[id].vals[4], t: 5 })}`); SFX.up(); return id;
+  banner(`🏺 Древняя чара: ${ENCH[id].name.replace('Древняя: ', '')}`, `${ENCH[id].slot === 'w' ? 'Катана' : 'Облачение'} · вставляется в обычный слот чар · ${ENCH[id].fmt({ v: ENCH[id].vals[4], t: 5 })}`); SFX.up(); return id;
 }
 function wbAncHtml(key) {
   if (towerIn() || !S.wb || (!S.wb.frA && !S.wb.anc.length)) return '';
   const own = WB_ANC.filter(id => wbAncOpen(id) && ENCH[id].slot === key), left = WB_ANC.filter(id => !wbAncOpen(id)).length, can = S.wb.frA >= WB_ANC_COST && left;
-  return `<div style="margin:2px 0 8px;padding:6px 10px;border-radius:10px;background:rgba(255,215,106,.06);border:1px solid rgba(255,215,106,.25)">🜂 <b>Древние чары</b> · фрагменты ${S.wb.frA}/${WB_ANC_COST}${own.length ? ' · открыты здесь: ' + own.map(id => ENCH[id].name.replace('Древняя: ', '')).join(', ') : ''}${left ? '' : ' · все 6 открыты'}
-    ${left ? `<button style="margin-left:8px" data-act="ancopen" ${can ? '' : 'disabled'}>${G.ancArm && performance.now() - G.ancArm <= 3000 ? '⚠ Точно? Ещё раз' : `🜂 Пробудить древнюю чару (${WB_ANC_COST})`}</button>` : ''}</div>`;
+  return `<div style="margin:2px 0 8px;padding:6px 10px;border-radius:10px;background:rgba(255,215,106,.06);border:1px solid rgba(255,215,106,.25)">🏺 <b>Древние чары</b> · фрагменты ${S.wb.frA}/${WB_ANC_COST}${own.length ? ' · открыты здесь: ' + own.map(id => ENCH[id].name.replace('Древняя: ', '')).join(', ') : ''}${left ? '' : ' · все 6 открыты'}
+    ${left ? `<button style="margin-left:8px" data-act="ancopen" ${can ? '' : 'disabled'}>${G.ancArm && performance.now() - G.ancArm <= 3000 ? '⚠ Точно? Ещё раз' : `🏺 Пробудить древнюю чару (${WB_ANC_COST})`}</button>` : ''}</div>`;
 }
 // ---------- Вкладка портала ----------
 function wbTabHtml() {
@@ -7130,7 +7146,7 @@ function wbTabHtml() {
   return `<div class="tvcard cur" style="grid-column:1/-1;border-color:#5ad0ff;box-shadow:0 0 26px -8px #5ad0ff"><div class="tv-ic">⚔</div><b>Мировой босс</b>
     <small>Каждую субботу (00:00–23:59 по Киеву). Полоска здоровья босса общая на весь день: выходы и поражения её не сбрасывают. Своё снаряжение; руны, звёзды и деревня действуют.</small>
     <span class="tv-st">${open ? 'Босс на арене — сегодня суббота' : `Следующий приход: через ${n} ${n === 1 ? 'день' : n < 5 ? 'дня' : 'дней'} (суббота)`}</span>
-    ${open && W.d && W.d.day === kyivDay() ? `<span class="tv-st">Сегодня: зон пройдено ${4 - wbZonesLeft()}/4 · отнято ${W.d.th * 10}%${W.d.killed ? ' · босс повержен ✓' : ''}</span>` : ''}
+    ${open && W.d && W.d.day === kyivDay() ? `<span class="tv-st">Сегодня: зон пройдено ${4 - wbZonesLeft()}/4 · отнято ${W.d.th * 10}%${W.d.killed ? ' · босс повержен ✓' : ''}</span>${W.d.ft > 0 || W.d.zw.some(v => v > 0) ? `<small style="display:block;color:#9aa3c9">Зоны шли: ${W.d.zw.map((v, i) => `${i + 1}) ${mmss(v)}`).join(' · ')} · бой с боссом ${mmss(W.d.ft)}, урон ${fmt(W.d.dmg)} (${fmt(wbDps(W.d.dmg, W.d.ft))}/с)</small>` : ''}` : ''}
     <button class="primary big" style="margin-top:10px" data-act="wbenter" ${open ? '' : 'disabled'}>⚔ На арену</button>${wbRewardsHtml()}</div>`;
 }
 function wbTravelClick(b) {
