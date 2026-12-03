@@ -8,7 +8,7 @@ OWN = ("window.own = (sp, lvl, picks) => { S.pets.owned[sp] = {lvl, xp: 0, picks
 
 def test_skin_data_and_pool(page):
     r = js(page, "[Object.keys(PET_SKINS).length, PET_SKINS.pony.name, PET_SKINS.pony.marks, Object.keys(WB_POOL).join()]")
-    assert r == [6, 'Зебра', 6, 'byakko,skin_pony,skin_panda']
+    assert r == [6, 'Зебра', 6, 'byakko,skin_pony,skin_panda,skin_cat,skin_kitsune,skin_tanuki,skin_imp']
 
 
 def test_exchange_by_choice(page):
@@ -75,7 +75,9 @@ def test_skins_saved_and_sanitized(page):
 
 def test_skin_drawings_and_nursery(page):
     run(page, OWN + "S.pets.skins = {pony: 1, panda: 1}; own('panda', 40, []); own('pony', 50, [1, 1, 1, 1, 1, 1]); S.pets.owned.pony.skin = S.pets.owned.panda.skin = true;")
-    run(page, "const c = document.createElement('canvas').getContext('2d'); for (const sp of ['pony', 'panda']) for (let f = 0; f < 3; f++) drawPetBody(c, sp, f, 1, {moving: true, hop: 1, happy: false, sleep: false, blink: false});")
+    run(page, "for (const sp of Object.keys(PET_SKINS)) { S.pets.skins[sp] = 1; S.pets.owned[sp] = S.pets.owned[sp] || {lvl: 1, xp: 0, picks: [], x2: []}; S.pets.owned[sp].skin = true; }"
+              "const c = document.createElement('canvas').getContext('2d'); window.__n = 0; for (const sp of Object.keys(PET_SKINS)) for (let f = 0; f < 3; f++) for (const sl of [false, true]) { drawPetBody(c, sp, f, 1, {moving: true, hop: 1, happy: false, sleep: sl, blink: false}); window.__n++; }")
+    assert js(page, "window.__n") == 36
     run(page, "openPets(); G.petSel = 'pony'; renderPets();")
     html = js(page, "document.querySelector('#pt-mid').innerHTML")
     assert 'Скин «Зебра»' in html and 'Звездопад' in html and 'data-act="pskin"' in html

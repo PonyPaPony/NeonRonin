@@ -1106,7 +1106,7 @@ function drawPetBody(ctx, sp, form, t, st) {
   const legs = (col, x0 = -5, x1 = 5) => { ctx.fillStyle = col; for (const [lx, off] of [[x0 - 1, 0], [x0 + 2.5, Math.PI], [x1 - 2, Math.PI], [x1 + 1.5, 0]]) { const s = mv ? Math.sin(ph + off) * 1.5 : 0; ctx.beginPath(); ctx.ellipse(lx + s, -1.2, 1.7, 1.6, 0, 0, TAU); ctx.fill(); } };
   const aura = (col, r) => { ctx.save(); ctx.globalCompositeOperation = 'lighter'; const g = ctx.createRadialGradient(0, -12, 0, 0, -12, r); g.addColorStop(0, hexA(col, 0.35)); g.addColorStop(1, hexA(col, 0)); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, -12, r, 0, TAU); ctx.fill(); ctx.restore(); };
   const sw = Math.sin(t * 3) * 0.15;
-  if (st.skin !== false && petSkinOn(sp)) { if (sp === 'pony') { drawSkinZebra(ctx, form, t, st, legs, aura); return; } if (sp === 'panda') { drawPandaSam(ctx, 1, form, t, st); return; } } // скины питомцев
+  if (st.skin !== false && petSkinOn(sp)) { const fn = { pony: drawSkinZebra, cat: drawSkinManeki, kitsune: drawSkinSnowFox, tanuki: drawSkinKettle, imp: drawSkinSakuraImp }[sp]; if (fn) { fn(ctx, form, t, st, legs, aura); return; } if (sp === 'panda') { drawPandaSam(ctx, 1, form, t, st); return; } } // скины питомцев
   if (sp === 'cat') {
     if (form >= 2) aura(c2, 26);
     const tails = form >= 2 ? 2 : 1;
@@ -1297,10 +1297,10 @@ function drawPandaSam(ctx, v, form, t, st) {
 const PET_SKINS = { // ready — рисунок готов, скин есть в пуле Мирового босса
   pony:    { id: 'zebra',  name: 'Зебра', icon: '🦓', desc: 'чёрно-белые полоски · метки реакций ✧ на боссах +6', marks: 6, ready: true },
   panda:   { id: 'haori',  name: 'Хаори-страж', icon: '🐼', desc: 'синее хаори, красная хатимаки, деревянный меч', ready: true },
-  cat:     { id: 'maneki', name: 'Кот-манэки', icon: '🐱', desc: 'белый кот удачи с колокольчиком' },
-  kitsune: { id: 'snow',   name: 'Снежная кицунэ', icon: '🦊', desc: 'бело-голубая, ледяные огоньки' },
-  tanuki:  { id: 'kettle', name: 'Тануки-чайник', icon: '🦝', desc: 'тануки из сказки о волшебном чайнике' },
-  imp:     { id: 'sakura', name: 'Сакуровый бесёнок', icon: '😈', desc: 'розовый, крылышки-лепестки сакуры' },
+  cat:     { id: 'maneki', name: 'Кот-манэки', icon: '🐱', desc: 'белый кот удачи с колокольчиком', ready: true },
+  kitsune: { id: 'snow',   name: 'Снежная кицунэ', icon: '🦊', desc: 'бело-голубая, ледяные огоньки', ready: true },
+  tanuki:  { id: 'kettle', name: 'Тануки-чайник', icon: '🦝', desc: 'тануки из сказки о волшебном чайнике', ready: true },
+  imp:     { id: 'sakura', name: 'Сакуровый бесёнок', icon: '😈', desc: 'розовый, крылышки-лепестки сакуры', ready: true },
 };
 const PET_SKIN_ULT2_CD = 1.5;
 const petSkinHas = sp => !!(S.pets && S.pets.skins && S.pets.skins[sp]);
@@ -1348,6 +1348,81 @@ function drawSkinZebra(ctx, form, t, st, legs, aura) { // Зебра: полос
   petEyes(ctx, 9.6, -19.6, 1.9, st.happy, st.sleep, st.blink, '#5a3a9a');
   if (!st.sleep && !st.blink && !st.happy) { const hue = (t * 70) % 360; ctx.fillStyle = `hsl(${hue},95%,75%)`; ctx.beginPath(); ctx.arc(10.2, -20.2, 0.5, 0, TAU); ctx.fill(); } // радужная искорка
   petBlush(ctx, 11.2, -16.8);
+}
+function drawSkinManeki(ctx, form, t, st, legs, aura) { // Кот-манэки: белый кот удачи, рыжие и чёрные пятнышки, красный ошейник с колокольчиком, лапка машет
+  const W = '#fbfaf6', O = '#f0a050', K = '#2a2238', sw = Math.sin(t * 3) * 0.15, wave = Math.sin(t * 5) * 0.35;
+  if (form >= 2) { aura('#ffd76a', 28); for (let k = 0; k < 3; k++) { const a = t * 1.4 + k * TAU / 3, x = Math.cos(a) * 15, y = -13 + Math.sin(a) * 5; ctx.fillStyle = '#ffd76a'; ctx.beginPath(); ctx.ellipse(x, y, 2.2, 1.4, 0, 0, TAU); ctx.fill(); ctx.strokeStyle = '#c89a30'; ctx.lineWidth = 0.4; ctx.strokeRect(x - 0.6, y - 0.4, 1.2, 0.8); } } // летающие монетки-кобан
+  ctx.strokeStyle = W; ctx.lineWidth = 2.6; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(-7, -7); ctx.quadraticCurveTo(-13, -9 + sw * 10, -11, -14); ctx.stroke(); ctx.fillStyle = O; ctx.beginPath(); ctx.arc(-11, -14, 1.5, 0, TAU); ctx.fill(); // короткий хвостик
+  legs(W);
+  ctx.fillStyle = W; ctx.beginPath(); ctx.ellipse(0, -7, 8, 5.8, 0, 0, TAU); ctx.fill();
+  ctx.fillStyle = O; ctx.beginPath(); ctx.ellipse(-4, -9, 3, 2.2, 0.3, 0, TAU); ctx.fill(); ctx.fillStyle = K; ctx.beginPath(); ctx.ellipse(-1.5, -5, 1.8, 1.3, 0, 0, TAU); ctx.fill(); // пятнышки
+  ctx.fillStyle = W; ctx.beginPath(); ctx.arc(5, -15, 7.2, 0, TAU); ctx.fill();
+  ctx.fillStyle = O; ctx.beginPath(); ctx.ellipse(1.6, -19, 3, 2.4, -0.4, 0, TAU); ctx.fill(); // рыжее пятно на макушке
+  for (const ex of [0.5, 8]) { ctx.fillStyle = ex < 4 ? O : K; ctx.beginPath(); ctx.moveTo(ex - 2.6, -19.5); ctx.lineTo(ex, -26); ctx.lineTo(ex + 2.6, -19.5); ctx.fill(); ctx.fillStyle = '#ffb6c8'; ctx.beginPath(); ctx.moveTo(ex - 1.3, -20); ctx.lineTo(ex, -23.6); ctx.lineTo(ex + 1.3, -20); ctx.fill(); }
+  petEyes(ctx, 3, -15.5, 1.8, st.happy || !st.sleep, st.sleep, st.blink, K); petEyes(ctx, 8, -15.5, 1.8, st.happy || !st.sleep, st.sleep, st.blink, K); // довольные глаза-дуги
+  ctx.fillStyle = '#ff9ab4'; ctx.beginPath(); ctx.moveTo(10, -13.2); ctx.lineTo(11.2, -12.4); ctx.lineTo(10, -11.8); ctx.fill();
+  ctx.strokeStyle = 'rgba(90,80,100,0.6)'; ctx.lineWidth = 0.4; for (const yy of [-12.6, -11.4]) { ctx.beginPath(); ctx.moveTo(11, yy); ctx.lineTo(14.5, yy - 0.6); ctx.stroke(); }
+  petBlush(ctx, 2, -12.6); petBlush(ctx, 9.4, -12.6);
+  ctx.save(); ctx.translate(11.6, -9.6); ctx.rotate(-1.15 + wave); ctx.fillStyle = W; ctx.strokeStyle = 'rgba(42,34,56,0.35)'; ctx.lineWidth = 0.5; ctx.beginPath(); ctx.ellipse(3.6, 0, 4.2, 2.1, 0, 0, TAU); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#ffb6c8'; ctx.beginPath(); ctx.arc(6.6, 0, 0.9, 0, TAU); ctx.fill(); ctx.restore(); // поднятая машущая лапка
+  ctx.fillStyle = '#d6303a'; ctx.fillRect(1, -9.8, 8, 1.6); ctx.fillStyle = '#ffd76a'; ctx.beginPath(); ctx.arc(5, -7.6, form >= 1 ? 1.9 : 1.5, 0, TAU); ctx.fill(); ctx.fillStyle = '#a8781e'; ctx.fillRect(4.2, -7.4, 1.6, 0.4); // ошейник и колокольчик
+  if (form >= 1) { ctx.fillStyle = '#ffd76a'; ctx.beginPath(); ctx.ellipse(-6.5, -2.6, 2.6, 1.6, 0, 0, TAU); ctx.fill(); ctx.strokeStyle = '#a8781e'; ctx.lineWidth = 0.4; ctx.beginPath(); ctx.ellipse(-6.5, -2.6, 1.6, 0.9, 0, 0, TAU); ctx.stroke(); } // монетка-кобан у лап
+}
+function drawSkinSnowFox(ctx, form, t, st, legs, aura) { // Снежная кицунэ: бело-голубая, хвосты с голубыми кончиками, снежинка на лбу
+  const c = '#f2f7ff', ice = '#9fd8ff', deep = '#5a8ac8', sw = Math.sin(t * 3) * 0.15, tails = form >= 2 ? 5 : form >= 1 ? 2 : 1;
+  const flake = (x, y, r, col) => { ctx.strokeStyle = col; ctx.lineWidth = Math.max(0.35, r * 0.25); ctx.beginPath(); for (let k = 0; k < 3; k++) { const a = k * Math.PI / 3; ctx.moveTo(x - Math.cos(a) * r, y - Math.sin(a) * r); ctx.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); } ctx.stroke(); };
+  if (form >= 2) aura(ice, 28);
+  for (let k = 0; k < tails; k++) { const a = -2.6 + (k - (tails - 1) / 2) * 0.32 + sw; ctx.save(); ctx.translate(-6, -8); ctx.rotate(a); const g = ctx.createLinearGradient(0, 0, 16, 0); g.addColorStop(0, c); g.addColorStop(0.6, c); g.addColorStop(1, ice); ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(8, 0, 9, 4, 0, 0, TAU); ctx.fill(); ctx.restore(); }
+  if (form >= 2) for (let k = 0; k < 3; k++) { const a = t * 2 + k * TAU / 3; glowDot(ctx, Math.cos(a) * 16, -14 + Math.sin(a) * 6, 2.6, '#7fc8ff', 0.55); flake(Math.cos(a) * 16, -14 + Math.sin(a) * 6, 1.6, '#5a8ac8'); } // ледяные огоньки
+  legs(deep);
+  ctx.fillStyle = c; ctx.beginPath(); ctx.ellipse(0, -7, 7.6, 5.6, 0, 0, TAU); ctx.fill();
+  ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.ellipse(3, -6, 3.5, 3.4, 0, 0, TAU); ctx.fill();
+  ctx.fillStyle = c; ctx.beginPath(); ctx.arc(5, -15, 7, 0, TAU); ctx.fill();
+  for (const ex of [0.5, 8.2]) { ctx.fillStyle = c; ctx.beginPath(); ctx.moveTo(ex - 2.8, -19); ctx.lineTo(ex, -27.5); ctx.lineTo(ex + 2.8, -19); ctx.fill(); ctx.fillStyle = ice; ctx.beginPath(); ctx.moveTo(ex - 1.2, -20); ctx.lineTo(ex, -24); ctx.lineTo(ex + 1.2, -20); ctx.fill(); }
+  ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.moveTo(6, -14); ctx.quadraticCurveTo(13, -14, 12, -11); ctx.quadraticCurveTo(8, -9.5, 4, -11.5); ctx.closePath(); ctx.fill();
+  petEyes(ctx, 3.2, -16, 1.8, st.happy, st.sleep, st.blink, deep); petEyes(ctx, 8, -16, 1.8, st.happy, st.sleep, st.blink, deep);
+  ctx.fillStyle = '#3a4a6a'; ctx.beginPath(); ctx.arc(12, -12.6, 0.9, 0, TAU); ctx.fill();
+  if (form >= 1) { flake(5.6, -20.4, 1.5, deep); ctx.fillStyle = ice; ctx.fillRect(1, -9.6, 8, 1.4); } // снежинка на лбу и голубой шнурок
+  petBlush(ctx, 2, -12.8); petBlush(ctx, 9.4, -12.8);
+}
+function drawSkinKettle(ctx, form, t, st, legs, aura) { // Тануки-чайник: по сказке о волшебном чайнике — тануки сидит в чугунном чайнике, из носика пар
+  const c = '#9a7a5a', D = '#3a2a1a', pot = form >= 2 ? '#d8b050' : '#4a5a66', pot2 = form >= 2 ? '#f0d080' : '#6a7e8a', sw = Math.sin(t * 3) * 0.15;
+  if (form >= 2) aura('#ffd76a', 26);
+  ctx.save(); ctx.translate(-8, -9); ctx.rotate(-2.5 + sw); ctx.fillStyle = c; ctx.beginPath(); ctx.ellipse(5, 0, 6, 3.4, 0, 0, TAU); ctx.fill(); ctx.fillStyle = D; for (const q of [3, 6.5]) ctx.fillRect(q, -3, 1.4, 6); ctx.restore(); // полосатый хвост
+  legs(D);
+  ctx.strokeStyle = pot; ctx.lineWidth = 2.4; ctx.lineCap = 'butt'; ctx.beginPath(); ctx.moveTo(7, -6); ctx.quadraticCurveTo(11.5, -7, 13, -11.6); ctx.stroke(); ctx.fillStyle = pot2; ctx.beginPath(); ctx.ellipse(13.1, -11.8, 1.4, 0.7, -0.5, 0, TAU); ctx.fill(); // носик
+  ctx.fillStyle = pot; ctx.beginPath(); ctx.ellipse(0, -6.5, 9, 6, 0, 0, TAU); ctx.fill(); // чайник
+  ctx.fillStyle = pot2; ctx.beginPath(); ctx.ellipse(-2.5, -8.5, 3.5, 1.6, -0.3, 0, TAU); ctx.fill(); // блик
+  ctx.fillStyle = form >= 2 ? '#a88030' : '#36444e'; for (let x = -6; x <= 6; x += 2.4) { ctx.beginPath(); ctx.arc(x, -3.2, 0.55, 0, TAU); ctx.fill(); } // узор-пупырышки
+  ctx.fillStyle = pot; ctx.fillRect(-5.5, -12.6, 11, 1.6); // горлышко
+  ctx.fillStyle = c; ctx.beginPath(); ctx.arc(4.5, -17, 7, 0, TAU); ctx.fill();
+  for (const ex of [0, 8.5]) { ctx.fillStyle = D; ctx.beginPath(); ctx.arc(ex, -22.5, 2.4, 0, TAU); ctx.fill(); }
+  ctx.fillStyle = D; ctx.beginPath(); ctx.ellipse(2.4, -17, 2.8, 2.2, -0.2, 0, TAU); ctx.ellipse(7.6, -17, 2.8, 2.2, 0.2, 0, TAU); ctx.fill();
+  ctx.fillStyle = '#f2e6d0'; ctx.beginPath(); ctx.ellipse(5.2, -13.8, 3.6, 2.4, 0, 0, TAU); ctx.fill();
+  petEyes(ctx, 2.6, -17.2, 1.6, st.happy, st.sleep, st.blink, '#fff'); petEyes(ctx, 7.6, -17.2, 1.6, st.happy, st.sleep, st.blink, '#fff');
+  ctx.fillStyle = '#1a1010'; ctx.beginPath(); ctx.arc(6.2, -14.4, 1, 0, TAU); ctx.fill();
+  petBlush(ctx, 1, -14); petBlush(ctx, 9.6, -14);
+  for (const s of [-1, 1]) { ctx.fillStyle = c; ctx.beginPath(); ctx.ellipse(s < 0 ? -6 : 7, -11.6, 2, 1.5, 0, 0, TAU); ctx.fill(); } // лапки на краю чайника
+  if (form >= 1) { ctx.fillStyle = pot; ctx.beginPath(); ctx.ellipse(4.5, -23.6, 6, 1.6, 0, 0, TAU); ctx.fill(); ctx.beginPath(); ctx.ellipse(4.5, -24.6, 2.8, 1.8, 0, Math.PI, 0); ctx.fill(); ctx.fillStyle = pot2; ctx.beginPath(); ctx.arc(4.5, -26.2, 0.9, 0, TAU); ctx.fill(); } // крышка-шляпа
+  ctx.save(); for (let k = 0; k < 3; k++) { const ph = (t * 0.7 + k / 3) % 1, x = 13.5 + ph * 3 + Math.sin(t * 2 + k) * 0.8, y = -13 - ph * 9; ctx.fillStyle = `rgba(235,245,255,${0.32 * (1 - ph)})`; ctx.beginPath(); ctx.arc(x, y, 0.9 + ph * 1.4, 0, TAU); ctx.fill(); } ctx.restore(); // мягкий пар
+}
+function drawSkinSakuraImp(ctx, form, t, st, legs, aura) { // Сакуровый бесёнок: розовый, крылышки-лепестки, рожки с цветком, за ним летят лепестки
+  const c = '#ff9ac4', c2 = '#ffd6e8', fl = -6 + Math.sin(t * 4) * 1.6, sw = Math.sin(t * 3) * 0.15;
+  ctx.translate(0, fl);
+  if (form >= 1) aura('#ff9ac4', 24 + form * 4);
+  const petal = (x, y, r, a, col, edge) => { ctx.save(); ctx.translate(x, y); ctx.rotate(a); ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(r * 0.7, -r * 0.45, r, -r * 0.12); ctx.lineTo(r * 0.86, 0); ctx.lineTo(r, r * 0.12); ctx.quadraticCurveTo(r * 0.7, r * 0.45, 0, 0); ctx.fill(); if (edge) { ctx.strokeStyle = edge; ctx.lineWidth = 0.5; ctx.stroke(); } ctx.restore(); };
+  for (const s of [-1, 1]) { ctx.save(); ctx.translate(-2, -12); ctx.scale(s < 0 ? 1 : 0.8, 1); ctx.rotate(-0.6 + Math.sin(t * 10) * 0.3 * s); petal(0, 0, -12 - form * 2, 0.25, c2, '#e0709a'); petal(0, 0, -9 - form, -0.45, '#ffb8d4', '#e0709a'); ctx.restore(); } // крылышки-лепестки
+  for (let k = 0; k < 3 + form; k++) { const ph = (t * 0.5 + k / (3 + form)) % 1; petal(-8 - ph * 16, -14 + ph * 12 + Math.sin(t * 3 + k) * 2, 2.4, t * 2 + k, `rgba(255,170,205,${0.8 * (1 - ph)})`); } // летят лепестки
+  ctx.strokeStyle = c; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(-5, -6); ctx.quadraticCurveTo(-12, -2 + sw * 10, -11, -9); ctx.stroke(); petal(-11, -9, 3, -2.2, c2); // хвостик с лепестком
+  ctx.fillStyle = c; ctx.beginPath(); ctx.ellipse(1, -8, 5.5, 5, 0, 0, TAU); ctx.fill();
+  ctx.fillStyle = c2; ctx.beginPath(); ctx.ellipse(2, -7, 3, 2.8, 0, 0, TAU); ctx.fill();
+  ctx.fillStyle = c; ctx.beginPath(); ctx.arc(3, -16, 7, 0, TAU); ctx.fill();
+  for (const [hx, d] of [[-1, -1], [7, 1]]) { ctx.fillStyle = '#fff4f8'; ctx.beginPath(); ctx.moveTo(hx - 1.4, -21); ctx.quadraticCurveTo(hx + d * 1.2, -24, hx + d * (2 + form * 0.6), -25.5 - form); ctx.quadraticCurveTo(hx + d * 0.5, -22.6, hx + 1.4, -21.5); ctx.closePath(); ctx.fill(); }
+  if (form >= 1) { for (let k = 0; k < 5; k++) petal(7.6, -24.6, 2.2, k * TAU / 5, '#ffc0da'); ctx.fillStyle = '#ffd76a'; ctx.beginPath(); ctx.arc(7.6, -24.6, 0.7, 0, TAU); ctx.fill(); } // цветок на рожке
+  petEyes(ctx, 1, -16.5, 1.9, st.happy, st.sleep, st.blink, '#c8407a'); petEyes(ctx, 6, -16.5, 1.9, st.happy, st.sleep, st.blink, '#c8407a');
+  ctx.strokeStyle = '#7a2a4a'; ctx.lineWidth = 0.5; ctx.beginPath(); ctx.moveTo(3.6, -12.4); ctx.quadraticCurveTo(2.8, -11.4, 2.2, -12); ctx.moveTo(3.6, -12.4); ctx.quadraticCurveTo(4.4, -11.4, 5, -12); ctx.stroke(); // улыбка
+  ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.moveTo(2.9, -12.3); ctx.lineTo(3.2, -11.5); ctx.lineTo(3.5, -12.3); ctx.fill(); // клычок
+  petBlush(ctx, -0.6, -13.6); petBlush(ctx, 7, -13.6);
+  if (form >= 2) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; glowDot(ctx, 7.6, -24.6, 5, '#ffc0da', 0.7); ctx.restore(); }
 }
 function drawPet(ctx, t) {
   const p = G.pet; if (!p) return; const pd = activePet(); if (!pd) return;
