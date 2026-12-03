@@ -16,7 +16,7 @@ def test_normal_expedition_gives_xp_after_time(page):
 
 def test_expedition_excluded_from_call_and_take(page):
     run(page, PREP + "runCmd('adv seeker 3 10'); const K = S.guild.adv[1]; S.guild.seeker = K.id; expSend(K.id, 'n', 0); expSend(A.id, 'n', 0); fixWb();")
-    assert js(page, "[S.guild.seeker, wbCallCards().every(a => a.guest)]") == [None, True]
+    assert js(page, "[S.guild.seeker, (fixWb(), G.wb = {pool: [], st: {}}, wbCallFill(), G.wb.pool.every(a => a.guest))]") == [None, True]
 
 
 def test_special_expedition_costs_influence_gives_finds(page):
@@ -55,8 +55,8 @@ def test_gear_button_needs_second_press(page):
 
 def test_xp_for_call_and_kill(page):
     run(page, "runCmd('unlock3'); fixWb(); S.wb.force = true; for (let i = 0; i < 4; i++) wbDay().zt[i] = 999; G.speed = 0.0001; runCmd('guild 1'); runCmd('adv fighter 3 5'); window.A = S.guild.adv[0];"
-        " wbEnter(); window.B = G.wb.boss; B.hp = B.maxHp * 0.81; dealDamage(B, B.maxHp * 0.5, {noKb: true, noEva: true, noCrit: true}); update(0.016);")
-    k = js(page, "G.wb.call.cards.findIndex(a => a === A)")
+        " wbEnter(); window.B = G.wb.boss; wbCallTick(1);")
+    k = js(page, "G.wb.pool.findIndex(a => a === A)")
     run(page, f"wbCallPick({k});")
     assert js(page, "A.xp === Math.round(0.5 * advXpNeed(5))") is True
     run(page, "const l0 = A.lvl, i0 = S.wb.infl, f0 = S.guild.finds; wbBossKilled(B); window.r = [A.lvl > l0 || A.xp > 0, S.wb.infl - i0, S.guild.finds - f0];")

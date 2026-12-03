@@ -65,11 +65,13 @@ def test_bench_promote_when_free_and_swap(page):
     assert js(page, "[S.guild.adv.length, S.guild.bench.length]") == [2, 0]
 
 
-def test_wb_tab_has_guild_button(page):
-    run(page, "runCmd('unlock3'); runCmd('guild 1'); fixWb(); S.wb.force = true;")
-    assert 'data-act="wbguild"' in js(page, "wbTabHtml()")
-    run(page, "wbTravelClick({dataset: {act: 'wbguild'}});")
-    assert js(page, "G.vGuild && G.villageOpen") is True
+def test_guild_circle_opens_window(page):
+    run(page, "runCmd('unlock3'); runCmd('guild 1'); G.speed = 1; hero.x = GUILD_C.x; hero.y = GUILD_C.y;")
+    page.wait_for_timeout(300)
+    assert js(page, "[G.inGuildCircle, G.vGuild, G.villageOpen]") == [True, True, True]
+    run(page, "hero.x = GUILD_C.x; hero.y = GUILD_C.y - 300;"); page.wait_for_timeout(300)
+    assert js(page, "[G.inGuildCircle, G.villageOpen]") == [False, False]
+    assert 'wbguild' not in js(page, "(fixWb(), S.wb.force = true, wbTabHtml())")
 
 
 def test_guild_card_texts(page):
