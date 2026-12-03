@@ -934,6 +934,7 @@ function petFx() {
   const fx = {}, id = S.pets && S.pets.active, p = id && S.pets.owned[id]; if (!p) return fx;
   PET_TREE[id].forEach((tier, i) => { const c = p.picks[i]; if ((c === 0 || c === 1) && p.lvl >= PET_TIERS[i]) { const o = tier[c].fx; for (const k in o) { if (k === 'ult') fx.ult = o.ult; else fx[k] = (fx[k] || 0) + o[k]; } } });
   if (typeof bondFx === 'function') bondFx(fx, id, p); // руна «Узы»: второй навык уровня
+  if (typeof tamerPetMul === 'function') tamerPetMul(fx); // аура Петовода: навыки древа сильнее
   if (p.skin && S.pets.skins && S.pets.skins[id] && PET_SKINS[id]) { const u2 = petSkinUlt2(id, p); if (u2) fx.ult2 = u2; if (PET_SKINS[id].marks) fx.rmarkUp = (fx.rmarkUp || 0) + PET_SKINS[id].marks; } // скин: вторая ульта, у Зебры +6 меток
   return fx;
 }
@@ -6740,7 +6741,7 @@ function wbStatTick(dt) { // время боя: босс проснулся, г�
   if (e && !e.dead && e.state !== 'sleep' && !hero.dead && hero.x >= CFG.BASE_X && !(g.frzT > 0)) { g.st.ft += dt; D.ft += dt; }
 }
 const wbDps = (d, t) => t > 1 ? d / t : 0;
-function wbOnLeave() { wbSaveHp(); document.body.classList.remove('in-wb'); wbCallClose(); G.wb = null; G.allies = []; G.allyAura = null; G.allyBanner = null; refreshStats(); }
+function wbOnLeave() { wbSaveHp(); document.body.classList.remove('in-wb'); wbCallClose(); G.wb = null; G.allies = []; G.allyAura = null; G.allyBanner = null; refreshPetFx(); refreshStats(); }
 function wbUpdate(dt) {
   const g = G.wb; if (!g) return;
   if (!g.endAt && !wbOpen()) { g.endAt = performance.now() + 5000; banner('⚔ Суббота закончилась!', 'Через 5 секунд героиня вернётся домой'); SFX.warn(); }
@@ -7221,6 +7222,7 @@ const ADV_ROLES = {
   support: { name: 'Поддержка', icon: '🌸', col: '#ff8ac8', fem: true }, // жрица-мико — всегда девушка
   fighter: { name: 'Боец',      icon: '🔨', col: '#3c3a4c' },
   hunter:  { name: 'Охотник',   icon: '🏹', col: '#4fd27a' },
+  tamer:   { name: 'Петовод',   icon: '🐺', col: '#f0a050' }, // в белых мехах, со снежными волками; только из экспедиций, реже Искателя (03.12)
   seeker:  { name: 'Искатель',  icon: '🧭', col: '#f2f2f6' }, // только из особой экспедиции за влияние
 };
 const ADV_ROLE_IDS = Object.keys(ADV_ROLES);
@@ -7246,7 +7248,7 @@ function advRarWeights(stars = guildFameStars()) { // слава сдвигае�
 }
 function advRollRar(stars) { const w = advRarWeights(stars), sum = w.reduce((a, b) => a + b, 0); let x = Math.random() * sum; for (let i = 0; i < w.length; i++) { x -= w[i]; if (x < 0) return i; } return 0; }
 function advRollRole() { // мягко подталкиваем к ролям, которых в Гильдии ещё нет (не гарантия); Искатель при найме не выпадает
-  const have = new Set(S.guild.adv.map(a => a.role)), ids = ADV_ROLE_IDS.filter(r => r !== 'seeker'), w = ids.map(r => have.has(r) ? 1 : 2.5), sum = w.reduce((a, b) => a + b, 0);
+  const have = new Set(S.guild.adv.map(a => a.role)), ids = ADV_ROLE_IDS.filter(r => r !== 'seeker' && r !== 'tamer'), w = ids.map(r => have.has(r) ? 1 : 2.5), sum = w.reduce((a, b) => a + b, 0);
   let x = Math.random() * sum; for (let i = 0; i < ids.length; i++) { x -= w[i]; if (x < 0) return ids[i]; } return ids[0];
 }
 function advMake(o = {}) { // новый авантюрист: роль/редкость/уровень можно задать
@@ -7301,8 +7303,8 @@ function fixGuild() {
 // ---------- Этап 2: союзники в бою с Мировым боссом ----------
 // Урон союзника — свои характеристики (не процент от Аки); основной вклад — ауры. Эталон «пиковой Аки» — ALLY.PEAK (замер 02.12).
 const ALLY = { MAX: 2, HALL_T: 20, CARDS: 3, PEAK: 1.5e9, DPS0: 35e6, DPS_L: 2.5e6, CRIT: 0.1, CRIT_D: 0.8, SPEED: 300,
-  DMG: { guard: 0.7, support: 0.5, fighter: 1.2, hunter: 1.0, seeker: 0.6 }, HP: { guard: 1.6, support: 1, fighter: 1.2, hunter: 1, seeker: 1 },
-  RANGE: { guard: 85, fighter: 85, support: 300, hunter: 340, seeker: 280 }, CD: { guard: 0.8, fighter: 1.0, support: 0.7, hunter: 0.5, seeker: 0.7 } };
+  DMG: { guard: 0.7, support: 0.5, fighter: 1.2, hunter: 1.0, seeker: 0.6, tamer: 0.6, wolf: 0.48 }, HP: { guard: 1.6, support: 1, fighter: 1.2, hunter: 1, seeker: 1, tamer: 1, wolf: 0.4 }, // волк: 40% Бойца той же редкости (0,4 × 1,2), здоровье 40% Петовода
+  RANGE: { guard: 85, fighter: 85, support: 300, hunter: 340, seeker: 280, tamer: 300, wolf: 70 }, CD: { guard: 0.8, fighter: 1.0, support: 0.7, hunter: 0.5, seeker: 0.7, tamer: 0.8, wolf: 0.6 } };
 const auraK = L => clamp((L - 1) / 49, 0, 1);
 const ALLY_AURA = { // уровень 1 → 50; одинаковые ауры не складываются — действует сильнейшая
   guard:   L => ({ hp: 0.03 + 0.12 * auraK(L), red: 0.02 + 0.08 * auraK(L) }),
@@ -7310,21 +7312,22 @@ const ALLY_AURA = { // уровень 1 → 50; одинаковые ауры н
   fighter: L => ({ cc: 0.02 + 0.06 * auraK(L), cd: 0.10 + 0.30 * auraK(L) }),
   hunter:  L => ({ boss: 0.04 + 0.16 * auraK(L) }),
   seeker:  L => ({ zone: 0.05 + 0.20 * auraK(L), tear: 0.10 + 0.40 * auraK(L) }),
+  tamer:   L => ({ pet: 0.04 + 0.16 * auraK(L) }), // навыки древа питомца Аки сильнее (до +20%)
 };
 const pc = v => Math.round(v * 1000) / 10 + '%';
 function auraTxt(role, L) {
   const a = ALLY_AURA[role](L);
   return { guard: `здоровье +${pc(a.hp)}, получаемый урон −${pc(a.red)}`, support: `проклятия и яд −${pc(a.res)}, регенерация ${pc(a.regen)} HP/с, лечение +${pc(a.heal)}`,
-    fighter: `шанс крита +${pc(a.cc)}, крит. урон +${pc(a.cd)}`, hunter: `урон по боссу и элите +${pc(a.boss)}`, seeker: `зоны быстрее на ${pc(a.zone)}, шанс +1 «Слезы мастера» за босса ${pc(a.tear)}` }[role];
+    fighter: `шанс крита +${pc(a.cc)}, крит. урон +${pc(a.cd)}`, hunter: `урон по боссу и элите +${pc(a.boss)}`, tamer: `навыки древа питомца Аки сильнее на ${pc(a.pet)}`, seeker: `зоны быстрее на ${pc(a.zone)}, шанс +1 «Слезы мастера» за босса ${pc(a.tear)}` }[role];
 }
 const advDps = a => (ALLY.DPS0 + ALLY.DPS_L * a.lvl) * (1 + 0.5 * (a.g[0] - 1) / (GUILD.GEAR_MAX - 1)) * ALLY.DMG[a.role]; // оружие 1–10: ×1 → ×1,5
 const advHpK = a => (6 + 0.1 * a.lvl) * (1 + 0.08 * (a.g[1] - 1)) * ALLY.HP[a.role]; // здоровье — в ударах босса (доспех +8% за уровень)
 const wbBossDmgBase = () => (G.wb && G.wb.boss) ? G.wb.boss.dmg : 16 * ZONES3[4].dmgM * ZONES3[4].boss.dmgX * 1.2;
 const allyOn = () => wbIn() && !!G.wb && G.allies.length > 0;
-const allyLive = () => G.allies.filter(al => !(al.out > 0));
+const allyLive = () => G.allies.filter(al => !(al.out > 0) && !al.wolf); // волки — не союзники (без аур, без лимита)
 function allyAuraRefresh() { // сильнейшая аура каждой роли среди союзников на арене (не в холле)
   const best = {}; for (const al of allyLive()) { const r = al.a.role; if (!best[r] || al.a.lvl > best[r]) best[r] = al.a.lvl; }
-  const A = {}; for (const r in best) A[r] = ALLY_AURA[r](best[r]); G.allyAura = Object.keys(A).length ? A : null; refreshStats();
+  const A = {}; for (const r in best) A[r] = ALLY_AURA[r](best[r]); G.allyAura = Object.keys(A).length ? A : null; refreshPetFx(); refreshStats(); // Петовод: аура и «Узы» меняют навыки питомца
   for (const al of G.allies) { const k = al.maxHp ? al.hp / al.maxHp : 1; al.maxHp = allyMaxHp(al); al.hp = al.maxHp * k; }
 }
 function applyAllyStats(st) { // ауры союзников на Аки (только на арене Мирового босса)
@@ -7351,8 +7354,8 @@ function wbCallCards() { // 2–3 карточки: свои авантюрис�
   const out = own.slice(0, ALLY.CARDS); while (out.length < ALLY.CARDS) out.push(wbGuest()); return out;
 }
 function allySpawn(a, x, y) { // на арене не больше двух: новый сверх двух заменяет давнего (Искатель уходит последним)
-  if (G.allies.length >= ALLY.MAX) { let i = G.allies.findIndex(al => al.a.role !== 'seeker'); if (i < 0) i = 0; const old = G.allies.splice(i, 1)[0]; burst(old.x, old.y - 20, 10, '180,220,255', 120, 0.5, 4, 'glow'); spawnText(old.x, old.y - 80, `${old.a.name} уходит в холл`, '#cfe9ff', 13); }
-  const al = { a, x: clamp(x, WB.AX0 + 40, WB.AX1 - 40), y: clamp(y, WB.AY0 + 50, WB.AY1 - 30), r: 16, hp: 1, maxHp: 1, cd: 0.5, face: 1, out: 0, anim: 0, moving: false, tg: null, shotT: 0, slot: G.allies.length ? 1 - G.allies[0].slot : 0, hurtT: 0, sk: 3, rep: 0, clip: ADV_RAR[a.rar].clip, rel: 0, stk: null, icT: 0, ic: '' };
+  if (G.allies.filter(al => !al.wolf).length >= ALLY.MAX) { let i = G.allies.findIndex(al => !al.wolf && al.a.role !== 'seeker'); if (i < 0) i = G.allies.findIndex(al => !al.wolf); const old = G.allies.splice(i, 1)[0]; wolvesDrop(old); burst(old.x, old.y - 20, 10, '180,220,255', 120, 0.5, 4, 'glow'); spawnText(old.x, old.y - 80, `${old.a.name} уходит в холл`, '#cfe9ff', 13); }
+  const al = { a, x: clamp(x, WB.AX0 + 40, WB.AX1 - 40), y: clamp(y, WB.AY0 + 50, WB.AY1 - 30), r: 16, hp: 1, maxHp: 1, cd: 0.5, face: 1, out: 0, anim: 0, moving: false, tg: null, shotT: 0, slot: G.allies.some(o => !o.wolf) ? 1 - G.allies.find(o => !o.wolf).slot : 0, hurtT: 0, sk: 3, rep: 0, clip: ADV_RAR[a.rar].clip, rel: 0, stk: null, icT: 0, ic: '' };
   G.allies.push(al); if (!a.guest) a.st.f++; allyAuraRefresh(); al.hp = al.maxHp;
   burst(al.x, al.y - 20, 18, hexRGB(ADV_ROLES[a.role].col === '#3c3a4c' ? '#9a98b8' : ADV_ROLES[a.role].col), 160, 0.6, 3, 'glow'); P('ring', al.x, al.y, 0, 0, 0.4, 60, '180,230,255');
   return al;
@@ -7362,7 +7365,8 @@ function wbCallFill() { // постоянная панель «Позвать н
   const g = G.wb; if (!g) return false; g.pool = g.pool || []; const need = 2 + wbThN() - (g.called | 0); let ch = false;
   g.pool = g.pool.filter(a => a.guest || (guildFind(a.id) && !a.exp && !allyOnArena(a.id)));
   while (g.pool.length < need) {
-    const own = S.guild.adv.filter(a => a.role !== 'seeker' && !a.exp && !allyOnArena(a.id) && !g.pool.includes(a));
+    const tm = G.allies.some(o => o.a.role === 'tamer') || g.pool.some(o => o.role === 'tamer'); // не больше одного Петовода
+    const own = S.guild.adv.filter(a => a.role !== 'seeker' && !(a.role === 'tamer' && tm) && !a.exp && !allyOnArena(a.id) && !g.pool.includes(a));
     g.pool.push(own.length ? own[randi(0, own.length - 1)] : wbGuest()); ch = true;
   }
   return ch;
@@ -7385,7 +7389,7 @@ function renderWbCall() {
   const el = $('#wb-call'), g = G.wb; if (!el || !g || !wbCallOn()) return; const frz = g.frzT > 0, tot = Math.max(1, g.st.dmg);
   const cards = (g.pool || []).map((a, k) => { const R = ADV_ROLES[a.role], Q = ADV_RAR[a.rar];
     return `<button class="wc-card${Q.rainbow ? ' rb' : ''}" data-k="${k}" style="--rc:${Q.col}" title="${auraTxt(a.role, a.lvl)}"><span class="wc-ic">${R.icon}</span><span class="wc-tx"><b>${a.name}</b><span class="wc-q">${Q.name} · ${R.name} · ур. ${a.lvl}${a.guest ? ' · гость' : ' · ⚔'}</span></span></button>`; }).join('');
-  const on = G.allies.map(al => `<div class="wc-al${al.out > 0 ? ' out' : ''}">${ADV_ROLES[al.a.role].icon} ${al.a.name} · <b>${fmt(al.dmg || 0)}</b> (${Math.round((al.dmg || 0) / tot * 100)}%)${al.heal ? ` · 🌸 ${fmt(al.heal)}` : ''}${al.out > 0 ? ` · в холле ${Math.ceil(al.out)} с` : ''}</div>`).join('');
+  const on = G.allies.filter(al => !al.wolf).map(al => `<div class="wc-al${al.out > 0 ? ' out' : ''}">${ADV_ROLES[al.a.role].icon} ${al.a.name} · <b>${fmt(al.dmg || 0)}</b> (${Math.round((al.dmg || 0) / tot * 100)}%)${al.heal ? ` · 🌸 ${fmt(al.heal)}` : ''}${al.out > 0 ? ` · в холле ${Math.ceil(al.out)} с` : ''}</div>`).join('');
   const h = `<div class="wc-t${frz ? ' frz' : ''}">${frz ? '❄ Позови — союзник растопит лёд' : `🤝 Позвать на помощь`}</div>${cards || '<div class="wc-none">Новый кандидат — на следующем пороге</div>'}${on ? `<div class="wc-sub">На арене · урон за заход</div>${on}` : ''}`;
   if (el._h !== h) { el.innerHTML = h; el._h = h; } el.classList.remove('hidden');
 }
@@ -7394,6 +7398,7 @@ function allyHurt(al, amount, src, pure) { // урон союзнику: аур�
   if (al.out > 0) return; const A = G.allyAura; if (!pure) amount *= (1 - (A && A.guard ? A.guard.red : 0)) * (1 - allyBannerRed(al)) * (al.frail && al.frail.t > G.time ? 1 + 0.15 * al.frail.n : 1); // «Хрупкость» от 6.1
   al.hp -= amount; al.hurtT = 0.2; if (dmgNumOn() && G.texts.length < 60) spawnText(al.x + rand(-6, 6), al.y - 70, '-' + fmt(amount), '#ffa0b0', 12);
   if (al.hp <= 0 && al.a.role === 'guard' && Math.random() < advPas(al.a)) { al.hp = al.maxHp * 0.5; spawnText(al.x, al.y - 92, '🛡 Не сдаётся!', '#9ec4ff', 15, true); P('ring', al.x, al.y - 20, 0, 0, 0.4, 50, '158,196,255'); return; } // пассивка Стража
+  if (al.hp <= 0 && al.wolf) { G.allies.splice(G.allies.indexOf(al), 1); burst(al.x, al.y - 16, 16, '230,245,255', 140, 0.6, 4, 'glow'); spawnText(al.x, al.y - 50, '❄ волк рассыпался снегом', '#e8f4ff', 12); return; } // волк: снежный вихрь, вернётся со следующим умением
   if (al.hp <= 0) { al.hp = 0; al.out = ALLY.HALL_T; al.tg = null; burst(al.x, al.y - 24, 16, '180,220,255', 160, 0.6, 4, 'glow'); spawnText(al.x, al.y - 90, `${al.a.name} отступает в холл · вернётся через ${ALLY.HALL_T} с`, '#cfe9ff', 13, true); allyAuraRefresh(); }
 }
 function inTeleAt(x, y, r, o) { const dx = x - o.x, dy = y - o.y, d = Math.hypot(dx, dy);
@@ -7413,7 +7418,7 @@ function allyDealDamage(e, base, al) { // свой удар союзника: з
   if (crit) dmg *= 1 + ALLY.CRIT_D + (A && A.fighter ? A.fighter.cd : 0);
   if (e.def) dmg *= 1 - e.def * (1 - allyBreak(e)); if ((e.boss || e.elite || e.mini) && A && A.hunter) dmg *= 1 + A.hunter.boss; if (e.aMark && e.aMark.t > G.time) dmg *= 1 + e.aMark.v;
   if (e.wbBoss) dmg = wbBossDmg(e, dmg); if (!(dmg > 0)) return 0;
-  dpsHit(e, 'ally', dmg, crit); e.hp -= dmg; if (!al.a.guest) al.a.st.dmg += dmg; al.dmg = (al.dmg || 0) + dmg; if (G.wb) G.wb.st.ally = (G.wb.st.ally || 0) + dmg;
+  dpsHit(e, 'ally', dmg, crit); e.hp -= dmg; const cr = al.owner || al; if (!cr.a.guest) cr.a.st.dmg += dmg; cr.dmg = (cr.dmg || 0) + dmg; if (G.wb) G.wb.st.ally = (G.wb.st.ally || 0) + dmg; // урон волков — в счёт Петовода if (G.wb) G.wb.st.ally = (G.wb.st.ally || 0) + dmg;
   if (!e.boss && !(e.flashCd > 0)) { e.flash = 0.07; e.flashCd = 0.35; }
   if (dmgNumOn() && G.texts.length < 40) spawnText(e.x + rand(-14, 14), e.y - (e.boss ? 120 : 62), fmt(dmg), crit ? '#ffe08a' : '#b8e4ff', crit ? 15 : 12, false);
   if (e.hp <= 0) killEnemy(e); return dmg;
@@ -7449,7 +7454,7 @@ function allyTick(dt) {
 const advPas = a => ADV_RAR[a.rar].pas; // шанс особой пассивки — только от редкости
 const advTal = a => 1 + 0.04 * (a.g[2] - 1); // талисман: сила умения +4% за уровень
 const ALLY_SK = { // откаты умений; X растёт с уровнем (k = 0…1) и талисманом
-  guard: k => 20, support: k => 8 - 4 * k, fighter: k => 12, seeker: k => 25 - 13 * k,
+  guard: k => 20, support: k => 8 - 4 * k, fighter: k => 12, seeker: k => 25 - 13 * k, tamer: k => 25 - 7 * k,
 };
 function allyAttack(al, tg) {
   const role = al.a.role, cd = ALLY.CD[role]; al.cd = cd; let base = advDps(al.a) * cd;
@@ -7457,6 +7462,7 @@ function allyAttack(al, tg) {
     if (!al.stk || al.stk.tg !== tg) al.stk = { tg, n: 0 }; base *= 1 + 0.01 * al.stk.n; al.stk.n = Math.min(99, al.stk.n + 1);
     if (--al.clip <= 0) { al.rel = 2; al.stk.n = Math.ceil(al.stk.n / 2); }
   }
+  if (role === 'wolf') { const mate = G.allies.find(o => o.wolf && o !== al && o.owner === al.owner && !(o.out > 0)); if (mate && mate.tg === tg) base *= 1.2; if (al.howlT > G.time) base *= 1.15; } // «Стая» и «Вой стаи»
   if (role === 'fighter' && al.mighty) { const v = al.mighty; al.mighty = 0; allyBreakApply(tg, v, al); base *= 1.5; }
   allyDealDamage(tg, base, al); al.shotT = 0.14; al.shotX = tg.x; al.shotY = tg.y - (tg.boss ? 70 : 26);
   if (role === 'fighter' && !tg.dead && Math.random() < advPas(al.a)) { allyDealDamage(tg, advDps(al.a) * cd, al); textRoom() && spawnText(tg.x + 18, tg.y - (tg.boss ? 150 : 80), '🔨 Ещё удар!', '#c8c4e8', 12); } // пассивка Бойца
@@ -7488,6 +7494,7 @@ function allySkillTick(al) { // возвращает время до следу�
   if (role === 'guard') { allyBannerPlace(al, 1); return ALLY_SK.guard(k); }
   if (role === 'support') return allyHealCast(al, 1) ? ALLY_SK.support(k) : 0.5;
   if (role === 'fighter') { al.mighty = (0.10 + 0.20 * k) * advTal(al.a); return ALLY_SK.fighter(k); }
+  if (role === 'tamer') { tamerCall(al); return ALLY_SK.tamer(k); }
   if (role === 'seeker') { // повторяет умение роли, которой нет в бою, по очереди; сила 40→80%
     const have = new Set(allyLive().map(o => o.a.role)), miss = ['guard', 'support', 'fighter', 'hunter'].filter(r => !have.has(r)); if (!miss.length) return 3;
     const r = miss[al.rep++ % miss.length], pow = (0.4 + 0.4 * k) * advTal(al.a);
@@ -7495,6 +7502,35 @@ function allySkillTick(al) { // возвращает время до следу�
     if (!ok) return 1; al.ic = ADV_ROLES[r].icon; al.icT = 2.5; return ALLY_SK.seeker(k);
   }
   return 99;
+}
+function drawWolfFig(ctx, t, o = {}) { // снежный волчонок: белый, пушистый, с голубыми глазами (ноги в (0,0), смотрит вправо)
+  const mv = !!o.moving, ph = (o.anim || 0) * 14, sw = o.swing || 0, W = '#f4f8fc', S2 = '#d4dee8', K = '#2a3040';
+  for (const [x, off] of [[-9, 0], [-5, Math.PI], [6, Math.PI], [10, 0]]) { const k = mv ? Math.sin(ph + off) * 2.5 : 0; ctx.fillStyle = S2; ctx.fillRect(x - 1.8 + k, -9, 3.6, 9); } // лапки
+  ctx.fillStyle = W; ctx.beginPath(); ctx.moveTo(-14, -14); ctx.quadraticCurveTo(-22, -22 + Math.sin(t * 5) * 2, -20, -12); ctx.closePath(); ctx.fill(); // хвост
+  ctx.beginPath(); ctx.ellipse(0, -12, 14, 7.5, 0, 0, TAU); ctx.fill(); ctx.fillStyle = S2; ctx.beginPath(); ctx.ellipse(-2, -8, 10, 3, 0, 0, TAU); ctx.fill();
+  const hx = 13 + sw * 4, hy = -18; ctx.fillStyle = W; ctx.beginPath(); ctx.arc(hx, hy, 7, 0, TAU); ctx.fill(); ctx.beginPath(); ctx.ellipse(hx + 6, hy + 2.5, 4.5, 3, 0, 0, TAU); ctx.fill(); // голова и мордочка
+  for (const ex of [-3.5, 2.5]) { ctx.fillStyle = W; ctx.beginPath(); ctx.moveTo(hx + ex - 2.5, hy - 4); ctx.lineTo(hx + ex, hy - 11); ctx.lineTo(hx + ex + 2.5, hy - 4); ctx.closePath(); ctx.fill(); ctx.fillStyle = '#ffd0d8'; ctx.beginPath(); ctx.moveTo(hx + ex - 1, hy - 5); ctx.lineTo(hx + ex, hy - 8.5); ctx.lineTo(hx + ex + 1, hy - 5); ctx.closePath(); ctx.fill(); }
+  ctx.fillStyle = '#5ab4ff'; ctx.beginPath(); ctx.arc(hx + 2.5, hy - 0.5, 1.4, 0, TAU); ctx.fill(); ctx.fillStyle = K; ctx.beginPath(); ctx.arc(hx + 10, hy + 1.8, 1.3, 0, TAU); ctx.fill(); // глазик и носик
+  ctx.fillStyle = 'rgba(255,140,170,0.35)'; ctx.beginPath(); ctx.ellipse(hx + 1, hy + 3, 1.8, 1, 0, 0, TAU); ctx.fill();
+}
+function wolvesDrop(owner) { for (let i = G.allies.length - 1; i >= 0; i--) if (G.allies[i].owner === owner) { const w = G.allies.splice(i, 1)[0]; burst(w.x, w.y - 16, 10, '230,245,255', 120, 0.5, 4, 'glow'); } }
+function tamerCall(al) { // умение Петовода: не хватает волков — зовёт (до двух); оба рядом — «Вой стаи»: лечение 30% и +15% урона на 10 с
+  const ws = G.allies.filter(o => o.wolf && o.owner === al);
+  if (ws.length >= 2) { for (const w of ws) { w.hp = Math.min(w.maxHp, w.hp + w.maxHp * 0.3); w.howlT = G.time + 10; burst(w.x, w.y - 16, 8, '200,230,255', 100, 0.5, 3, 'glow'); } spawnText(al.x, al.y - 104, '🐺 Вой стаи · волки +15% урона', '#e8f4ff', 14, true); return; }
+  for (let k = ws.length; k < 2; k++) {
+    const used = new Set(ws.map(o => o.slot)), slot = used.has(0) ? 1 : 0;
+    const a = { id: -1e9 - k, role: 'wolf', rar: al.a.rar, lvl: al.a.lvl, g: al.a.g, fem: false, guest: true, name: 'Снежный волк', nick: '', st: { f: 0, dmg: 0, heal: 0 } };
+    const w = { a, wolf: true, owner: al, x: clamp(al.x + (slot ? 40 : -40), WB.AX0 - 900, WB.AX1 - 40), y: al.y + 30, r: 14, hp: 1, maxHp: 1, cd: 0.4, face: al.face, out: 0, anim: 0, moving: false, tg: null, shotT: 0, slot, hurtT: 0, sk: 1e9, rep: 0, clip: 0, rel: 0, stk: null, icT: 0, ic: '' };
+    w.maxHp = allyMaxHp(w); w.hp = w.maxHp; G.allies.push(w); ws.push(w); burst(w.x, w.y - 16, 16, '230,245,255', 160, 0.6, 3, 'glow'); P('ring', w.x, w.y, 0, 0, 0.4, 44, '200,230,255');
+  }
+  spawnText(al.x, al.y - 104, '🐺 Снежные волки!', '#e8f4ff', 14, true);
+}
+const tamerOnArena = () => (typeof wbIn === 'function' && wbIn() && G.allies) ? G.allies.find(o => o.a.role === 'tamer' && !(o.out > 0)) || null : null;
+function tamerBond() { // пассивка: «Узы» — точки древа по редкости (5 / +10 / +20 / +30 / все), сила 40% → 100% по уровню; только на арене
+  const tm = tamerOnArena(); if (!tm) return {}; const n = [1, 2, 3, 4, 5, 5][tm.a.rar], k = 0.4 + 0.6 * auraK(tm.a.lvl), o = {}; for (let i = 0; i < n; i++) o[i] = k; return o;
+}
+function tamerPetMul(fx) { // аура Петовода: числа навыков древа питомца сильнее (до +20%); счётные навыки и ульты не трогаем
+  const A = G.allyAura && G.allyAura.tamer; if (!A || !tamerOnArena()) return; for (const k in fx) { const v = fx[k]; if (typeof v === 'number' && !BOND_COUNT[k] && !(Number.isInteger(v) && v >= 1)) fx[k] = v * (1 + A.pet); } /* целые — счётчики (удары, метки, стаки) */
 }
 function allySeekerOff(i) { // пассивка Искателя: шанс отключить негативный модификатор зоны при входе в неё
   const g = G.wb, sk = allyLive().find(o => o.a.role === 'seeker'); if (!g || !sk) return null; g.modOff = g.modOff || {}; g.modTried = g.modTried || {};
@@ -7507,10 +7543,11 @@ const ADV_SK_TXT = {
   support: L => `🌸 Раз в ${Math.round((8 - 4 * auraK(L)) * 10) / 10} с лечит самого раненого на ${Math.round((0.08 + 0.12 * auraK(L)) * 100)}% HP`,
   fighter: L => `🔨 Могучий удар раз в 12 с: защита цели −${Math.round((0.10 + 0.20 * auraK(L)) * 100)}% на ${Math.round(4 + 4 * auraK(L))} с`,
   hunter: L => '🏹 Каждый выстрел подряд по цели +1% урона ей (до 99); перезарядка — стаки теряют половину',
+  tamer: L => `🐺 Раз в ${Math.round(25 - 7 * auraK(L))} с зовёт двух снежных волков (каждый — 40% Бойца, «Стая» +20% по общей цели); если оба рядом — «Вой стаи»: лечит их на 30% и +15% урона на 10 с`,
   seeker: L => `🧭 Раз в ${Math.round(25 - 13 * auraK(L))} с повторяет умение роли, которой нет в бою (сила ${Math.round((0.4 + 0.4 * auraK(L)) * 100)}%)`,
 };
-const ADV_PAS_TXT = { guard: 'не уходит в холл от смертельного удара', support: 'критическое лечение ×2', fighter: 'мгновенный дополнительный удар', hunter: 'обойма', seeker: 'снимает модификатор зоны при входе' };
-const advPasLine = a => a.role === 'hunter' ? `обойма ${ADV_RAR[a.rar].clip} выстрелов` : `${Math.round(advPas(a) * 100)}% — ${ADV_PAS_TXT[a.role]}`;
+const ADV_PAS_TXT = { tamer: 'эффект руны «Узы»', guard: 'не уходит в холл от смертельного удара', support: 'критическое лечение ×2', fighter: 'мгновенный дополнительный удар', hunter: 'обойма', seeker: 'снимает модификатор зоны при входе' };
+const advPasLine = a => a.role === 'tamer' ? `«Узы» на арене: второй навык питомца на ${['5', '5 и 10', '5–20', '5–30', 'всех', 'всех'][a.rar]} ур. древа, сила ${Math.round((0.4 + 0.6 * auraK(a.lvl)) * 100)}%` : a.role === 'hunter' ? `обойма ${ADV_RAR[a.rar].clip} выстрелов` : `${Math.round(advPas(a) * 100)}% — ${ADV_PAS_TXT[a.role]}`;
 function guildRecruit(a, why) { // новичок: в Гильдию или на скамью
   if (typeof why === 'function') why = why(a); const where = guildAdd(a); S.guild.st.hired++; save(); const R = ADV_ROLES[a.role], Q = ADV_RAR[a.rar];
   setTimeout(() => vSayBox('Гильдия авантюристов', `${R.icon} <b style="color:${Q.col}">${advFull(a)}</b> — ${Q.name.toLowerCase()} ${R.name.toLowerCase()}, ур. ${a.lvl} — ${why} и хочет вступить в Гильдию!<br>${where === 'adv' ? '✓ Теперь в твоей Гильдии.' : `Мест нет — ждёт на скамье ${GUILD.BENCH_DAYS} дней: в окне Гильдии можно взять вместо кого-то.`}`, '⚔'), 400);
@@ -7587,6 +7624,8 @@ function expFinish(a) {
   if (x.xp > 0) { advXp(a, x.xp, true); msg += ` · опыт +${fmt(x.xp)} (ур. ${a.lvl})`; }
   if (x.kind === 's') { const E = EXP_S[x.t]; if (E) { const n = randi(E.f[0], E.f[1]); S.guild.finds += n; msg += ` · 💎 редкие находки +${n}`;
     if (E.seeker && Math.random() < E.seeker) { setTimeout(() => guildRecruit(advMake({ role: 'seeker', rar: Math.max(1, advRollRar()) }), y => `встретил${y.fem ? 'а' : ''} отряд в древних руинах`), 1500); msg += ' · 🧭 с ними пришёл Искатель!'; } } }
+  const tp = (x.kind === 'n' ? (x.t === 3 ? 0.01 : 0) : (x.t === 0 ? 0.01 : 0.05)) * (a.role === 'seeker' ? 1 : 0.1); // Петовод: 1% короткая (обычная 8 ч, особая 4 ч), 5% долгая (особая 8 ч); без Искателя — в 10 раз реже
+  if (tp > 0 && Math.random() < tp) { setTimeout(() => guildRecruit(advMake({ role: 'tamer', rar: Math.max(1, advRollRar()) }), y => `вышел${y.fem ? 'а' : ''} к отряду из снежной чащи со своими волками`), 2600); msg += ' · 🐺 по следам пришёл Петовод!'; }
   toast(msg);
 }
 function guildExpTick(now = Date.now()) { const g = S.guild; if (!g) return; let done = false; for (const a of g.adv) if (a.exp && a.exp.endTs <= now) { expFinish(a); done = true; } if (done) { save(); if (G.boardOpen) renderBoard(); } }
@@ -7624,19 +7663,22 @@ function advSprite(a) { // кэш стоящей фигурки: роль, по�
   const c = cv.getContext('2d'); c.scale(res, res); c.translate(W / 2, H - 8); drawAdvFig(c, a, 0, {}); if (ADV_SPR.size > 40) ADV_SPR.clear(); ADV_SPR.set(key, cv); cv.res = res; return cv;
 }
 function drawAdvFig(ctx, a, t, o = {}) { // авантюрист в своих координатах: ноги в (0,0), смотрит вправо, рост ~58
+  if (a.role === 'wolf') return drawWolfFig(ctx, t, o);
   const role = a.role, fem = a.fem, mv = !!o.moving, ph = (o.anim || 0) * 12, sw = o.swing || 0, lk = ADV_LOOK[role] || 1, K = '#1b1824';
   const skin = '#ffe0c4', hair = role === 'seeker' ? '#8a5a32' : fem ? (a.id % 3 === 0 ? '#5a2a3a' : '#2a1e2e') : (a.id % 3 === 0 ? '#4a3020' : '#1e1a24');
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-  const L = { guard: ['#2f4fa8', '#1e3270'], support: ['#e04a7a', '#a8305a'], fighter: ['#2a2834', '#16141e'], hunter: ['#3f8a4a', '#26582e'], seeker: ['#b89a6a', '#7a6040'] }[role];
+  const L = { guard: ['#2f4fa8', '#1e3270'], support: ['#e04a7a', '#a8305a'], fighter: ['#2a2834', '#16141e'], hunter: ['#3f8a4a', '#26582e'], seeker: ['#b89a6a', '#7a6040'], tamer: ['#8a7a68', '#5a4a3a'] }[role];
   for (const s of [1, -1]) { const k = mv ? Math.sin(ph + (s > 0 ? 0 : Math.PI)) * 4 : 0; ctx.fillStyle = L[0]; ctx.fillRect(-4 + s * 3 - 2.5 + k * 0.4, -16, 5, 12); ctx.fillStyle = K; ctx.beginPath(); ctx.ellipse(s * 3 + k, -2.5, 4, 2.6, 0, 0, TAU); ctx.fill(); } // ноги и сапожки
   if (role === 'support') { ctx.fillStyle = '#e04a7a'; ctx.beginPath(); ctx.moveTo(-9, -4); ctx.lineTo(-6.5, -22); ctx.lineTo(6.5, -22); ctx.lineTo(9, -4); ctx.closePath(); ctx.fill(); ctx.strokeStyle = '#b8305a'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(0, -21); ctx.lineTo(0, -5); ctx.moveTo(-4, -21); ctx.lineTo(-5, -5); ctx.moveTo(4, -21); ctx.lineTo(5, -5); ctx.stroke(); } // хакама мико
   if (role === 'hunter') { ctx.fillStyle = '#26582e'; ctx.beginPath(); ctx.moveTo(-6, -36); ctx.quadraticCurveTo(-14, -20, -12, -8); ctx.lineTo(-3, -12); ctx.closePath(); ctx.fill(); } // плащ за спиной
-  const top = { guard: '#3a6ad8', support: '#f6f2f4', fighter: '#2e2c3a', hunter: '#4fae5f', seeker: '#f2ece0' }[role];
+  if (role === 'tamer') { ctx.fillStyle = '#eef3f8'; ctx.beginPath(); ctx.moveTo(-7, -37); ctx.quadraticCurveTo(-16, -22, -13, -6); ctx.quadraticCurveTo(-8, -9, -4, -6); ctx.lineTo(-2, -14); ctx.closePath(); ctx.fill(); ctx.fillStyle = '#d6dee8'; for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.arc(-12 + i * 2.6, -7 + (i % 2), 2.2, 0, TAU); ctx.fill(); } } // белая меховая накидка
+  const top = { guard: '#3a6ad8', support: '#f6f2f4', fighter: '#2e2c3a', hunter: '#4fae5f', seeker: '#f2ece0', tamer: '#8aa0b4' }[role];
   ctx.fillStyle = top; ctx.beginPath(); ctx.moveTo(-8, -15); ctx.quadraticCurveTo(-9, -30, -6.5, -35); ctx.lineTo(6.5, -35); ctx.quadraticCurveTo(9, -30, 8, -15); ctx.closePath(); ctx.fill(); // туловище
   if (role === 'guard') { ctx.fillStyle = '#5a8cf0'; ctx.fillRect(-6, -32, 12, 7); ctx.fillStyle = '#9ec4ff'; ctx.fillRect(-6, -24, 12, 2); ctx.fillStyle = '#2a4aa0'; ctx.beginPath(); ctx.ellipse(-7, -33, 4.5, 3.2, -0.3, 0, TAU); ctx.ellipse(7, -33, 4.5, 3.2, 0.3, 0, TAU); ctx.fill(); ctx.fillStyle = '#ffd76a'; ctx.fillRect(-7.5, -17, 15, 2.2); } // нагрудник, наплечники, пояс
   else if (role === 'support') { ctx.strokeStyle = '#e04a7a'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(-4, -35); ctx.lineTo(1, -26); ctx.lineTo(5, -35); ctx.stroke(); ctx.fillStyle = '#f6f2f4'; ctx.beginPath(); ctx.moveTo(-8, -32); ctx.quadraticCurveTo(-13, -24, -11, -19); ctx.lineTo(-6, -22); ctx.closePath(); ctx.fill(); } // ворот и широкий рукав
   else if (role === 'fighter') { ctx.fillStyle = '#6a6a7a'; ctx.fillRect(-8, -19, 16, 3); ctx.strokeStyle = '#4a4858'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(-5, -35); ctx.lineTo(2, -20); ctx.stroke(); } // пояс и запах
   else if (role === 'hunter') { ctx.strokeStyle = '#7a5a32'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-6, -34); ctx.lineTo(6, -18); ctx.stroke(); ctx.fillStyle = '#7a5a32'; ctx.fillRect(-8, -19, 16, 2.5); } // ремень колчана
+  else if (role === 'tamer') { ctx.fillStyle = '#f4f8fc'; ctx.beginPath(); ctx.ellipse(0, -34, 9, 4, 0, 0, TAU); ctx.fill(); ctx.fillStyle = '#6a4a2a'; ctx.fillRect(-8, -19, 16, 2.6); ctx.fillStyle = '#c8d0da'; ctx.beginPath(); ctx.moveTo(-6, -19); ctx.lineTo(-3, -12); ctx.lineTo(-8, -13); ctx.closePath(); ctx.fill(); } // меховой воротник, пояс, топорик за поясом
   else { ctx.fillStyle = '#e2d8c4'; ctx.fillRect(-1, -35, 2, 20); ctx.strokeStyle = '#8a5a32'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(5, -35); ctx.lineTo(-6, -19); ctx.stroke(); ctx.fillStyle = '#8a5a32'; ctx.beginPath(); ctx.ellipse(-7, -17.5, 4, 3, 0, 0, TAU); ctx.fill(); } // пальто, ремень сумки, сумка
   // голова
   const hy = -44; if (fem && role !== 'seeker') { ctx.fillStyle = hair; ctx.beginPath(); ctx.ellipse(-3, hy + 7, 7, 11, 0.1, 0, TAU); ctx.fill(); } // длинные волосы сзади
@@ -7650,6 +7692,7 @@ function drawAdvFig(ctx, a, t, o = {}) { // авантюрист в своих �
   else if (role === 'support') { ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.ellipse(-8, hy + 2, 2.4, 3.6, 0.3, 0, TAU); ctx.fill(); ctx.fillStyle = '#e04a7a'; ctx.beginPath(); ctx.arc(-6, hy - 7, 2.2, 0, TAU); ctx.fill(); } // белая лента и красное украшение
   else if (role === 'fighter') { ctx.fillStyle = '#d6402e'; ctx.fillRect(-9, hy - 4.5, 19, 2.6); ctx.beginPath(); ctx.moveTo(-9, hy - 3.5); ctx.lineTo(-15, hy - 1 + Math.sin(t * 5) * 1.5); ctx.lineTo(-14, hy + 2 + Math.sin(t * 5) * 1.5); ctx.closePath(); ctx.fill(); } // красная хатимаки
   else if (role === 'hunter') { ctx.fillStyle = '#2e6a38'; ctx.beginPath(); ctx.arc(0.5, hy - 1, 10.5, Math.PI * 0.75, Math.PI * 2.02); ctx.quadraticCurveTo(10, hy - 14, 4, hy - 16); ctx.fill(); ctx.fillStyle = '#ffd76a'; ctx.beginPath(); ctx.ellipse(-4, hy - 10, 1.4, 4, -0.6, 0, TAU); ctx.fill(); } // капюшон с пером
+  else if (role === 'tamer') { ctx.fillStyle = '#f2f6fa'; ctx.beginPath(); ctx.ellipse(-6, hy + 2, 5, 10, 0.15, 0, TAU); ctx.fill(); ctx.beginPath(); ctx.arc(0.5, hy - 1.5, 10.6, Math.PI * 0.95, Math.PI * 2.05); ctx.closePath(); ctx.fill(); ctx.fillStyle = '#dfe6ee'; ctx.fillRect(-9.5, hy - 3, 20, 2); ctx.fillStyle = '#dfe6ee'; for (const ex of [-5, 5]) { ctx.beginPath(); ctx.moveTo(ex - 3, hy - 8); ctx.lineTo(ex, hy - 15); ctx.lineTo(ex + 3, hy - 8); ctx.closePath(); ctx.fill(); } ctx.fillStyle = '#ffd0d8'; for (const ex of [-5, 5]) { ctx.beginPath(); ctx.moveTo(ex - 1.4, hy - 9); ctx.lineTo(ex, hy - 12.5); ctx.lineTo(ex + 1.4, hy - 9); ctx.closePath(); ctx.fill(); } } // меховой капюшон с волчьими ушками
   else if (lk === 1) { ctx.fillStyle = '#9a6a3a'; ctx.beginPath(); ctx.ellipse(1, hy - 6, 15, 3.6, 0, 0, TAU); ctx.fill(); ctx.fillStyle = '#b07a44'; ctx.beginPath(); ctx.moveTo(-6, hy - 6); ctx.quadraticCurveTo(-6, hy - 15, 1, hy - 15); ctx.quadraticCurveTo(8, hy - 15, 8, hy - 6); ctx.closePath(); ctx.fill(); ctx.fillStyle = '#5a3a1a'; ctx.fillRect(-6, hy - 8.5, 14, 2.4); } // шляпа археолога
   else { ctx.fillStyle = '#e8d8b0'; ctx.beginPath(); ctx.arc(0.5, hy - 2, 9.6, Math.PI, TAU); ctx.fill(); ctx.fillStyle = '#c8a46a'; ctx.beginPath(); ctx.arc(-6, hy - 3, 2, 0, TAU); ctx.fill(); } // бандана
   // руки и оружие
@@ -7659,6 +7702,7 @@ function drawAdvFig(ctx, a, t, o = {}) { // авантюрист в своих �
   else if (role === 'support') { arm(4, -32, 9, -25 - sw * 4, '#f6f2f4'); ctx.strokeStyle = '#c8a46a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(9, -22 - sw * 4); ctx.lineTo(11, -46 - sw * 4); ctx.stroke(); ctx.fillStyle = '#fff'; for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(11, -44 - sw * 4); ctx.lineTo(11 + s * 4, -41 - sw * 4); ctx.lineTo(11 + s * 2, -39 - sw * 4); ctx.lineTo(11 + s * 5, -35 - sw * 4); ctx.lineTo(11, -38 - sw * 4); ctx.closePath(); ctx.fill(); } } // гохэй
   else if (role === 'fighter') { const ang = -2.2 + sw * 2.4, hx = 4, hyy = -28; arm(-4, -32, hx - 2, hyy, '#2e2c3a'); arm(5, -32, hx + 2, hyy + 2, '#2e2c3a'); ctx.save(); ctx.translate(hx, hyy); ctx.rotate(ang); ctx.strokeStyle = '#7a5a3a'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(-4, 0); ctx.lineTo(30, 0); ctx.stroke(); ctx.fillStyle = '#8a90a8'; ctx.fillRect(26, -8, 11, 16); ctx.fillStyle = '#b8bed4'; ctx.fillRect(26, -8, 11, 4); ctx.fillStyle = '#5a6078'; ctx.fillRect(25, -9, 2, 18); ctx.fillRect(36, -9, 2, 18); ctx.restore(); } // двуручный молот
   else if (role === 'hunter') { arm(-4, -32, 6, -27, '#4fae5f'); arm(5, -32, 12, -28, '#4fae5f'); ctx.fillStyle = '#7a5a32'; ctx.fillRect(2, -29.5, 16, 3.4); ctx.strokeStyle = '#c8b08a'; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.moveTo(16, -38); ctx.quadraticCurveTo(21, -28, 16, -18); ctx.stroke(); ctx.strokeStyle = 'rgba(240,240,220,0.8)'; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.moveTo(16, -38); ctx.lineTo(8 - sw * 3, -28); ctx.lineTo(16, -18); ctx.stroke(); if (!sw) { ctx.fillStyle = '#d8dde8'; ctx.fillRect(9, -28.6, 10, 1.4); } } // арбалет
+  else if (role === 'tamer') { arm(-4, -32, -8, -22, '#8aa0b4'); const ang = 0.6 - sw * 2; arm(5, -32, 9, -27, '#8aa0b4'); ctx.save(); ctx.translate(9, -27); ctx.rotate(ang); ctx.strokeStyle = '#7a5a3a'; ctx.lineWidth = 2.4; ctx.beginPath(); ctx.moveTo(0, 2); ctx.lineTo(0, -14); ctx.stroke(); ctx.fillStyle = '#c8d0da'; ctx.beginPath(); ctx.moveTo(0, -14); ctx.quadraticCurveTo(8, -15, 7, -8); ctx.lineTo(0, -10); ctx.closePath(); ctx.fill(); ctx.restore(); } // топорик для метания
   else { arm(-4, -32, -9, -22, '#f2ece0'); arm(5, -32, 10, -24, '#f2ece0'); ctx.strokeStyle = '#5a4a3a'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(10, -24); ctx.lineTo(10, -20); ctx.stroke(); ctx.fillStyle = '#5a4a3a'; ctx.fillRect(7, -20, 6, 9); ctx.fillStyle = `rgba(255,214,120,${0.75 + 0.15 * Math.sin(t * 2)})`; ctx.fillRect(8, -18.5, 4, 6); } // фонарь
 }
 function drawAlly(ctx, al, t) { // авантюрист на арене: тень, фигурка (drawAdvFig), имя редкостью и полоска здоровья
@@ -7669,7 +7713,8 @@ function drawAlly(ctx, al, t) { // авантюрист на арене: тен�
   else { ctx.save(); ctx.translate(x, y + bob); ctx.scale(f, 1); drawAdvFig(ctx, al.a, t, { moving: al.moving, anim: al.anim, swing: swg }); ctx.restore(); }
   const hx = x + f * 14, hy = y - 26 + bob;
   if (al.hurtT > 0) { ctx.globalAlpha = al.hurtT * 2; ctx.fillStyle = 'rgba(255,90,120,0.5)'; ctx.beginPath(); ctx.arc(x, y - 26 + bob, 20, 0, TAU); ctx.fill(); ctx.globalAlpha = 1; } // мягкий оттенок попадания, без белого
-  if (al.shotT > 0 && ALLY.RANGE[al.a.role] > 150 && al.shotX != null) { ctx.strokeStyle = `rgba(${al.a.role === 'support' ? '255,170,210' : al.a.role === 'seeker' ? '255,220,140' : '160,255,190'},${al.shotT / 0.14 * 0.8})`; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(al.shotX, al.shotY); ctx.stroke(); }
+  if (al.wolf) { if (al.howlT > G.time) { ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(160,210,255,0.12)'; ctx.beginPath(); ctx.arc(x, y - 12, 22, 0, TAU); ctx.fill(); ctx.globalCompositeOperation = 'source-over'; } ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(x - 14, y - 40, 28, 3.5); ctx.fillStyle = '#bfe4ff'; ctx.fillRect(x - 14, y - 40, 28 * clamp(al.hp / al.maxHp, 0, 1), 3.5); ctx.restore(); return; } // волк: только полоска здоровья
+  if (al.shotT > 0 && ALLY.RANGE[al.a.role] > 150 && al.shotX != null) { ctx.strokeStyle = `rgba(${al.a.role === 'support' ? '255,170,210' : al.a.role === 'seeker' ? '255,220,140' : al.a.role === 'tamer' ? '225,235,245' : '160,255,190'},${al.shotT / 0.14 * 0.8})`; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(al.shotX, al.shotY); ctx.stroke(); }
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = '700 11px "Segoe UI",sans-serif'; const nm = `${R.icon} ${al.a.name}${al.a.role === 'hunter' && al.stk && al.stk.n ? ' ×' + al.stk.n : ''}${al.rel > 0 ? ' ⟳' : ''}`, tw = ctx.measureText(nm).width + 12;
   if (al.icT > 0) { ctx.globalAlpha = Math.min(1, al.icT); ctx.font = '700 18px "Segoe UI",sans-serif'; ctx.fillText(al.ic, x, y - 114); ctx.globalAlpha = 1; ctx.font = '700 11px "Segoe UI",sans-serif'; } // Искатель: чьё умение повторил
   ctx.fillStyle = 'rgba(10,12,26,0.7)'; ctx.fillRect(x - tw / 2, y - 96, tw, 15); ctx.fillStyle = Q.rainbow ? `hsl(${(t * 80) % 360},90%,70%)` : Q.col; ctx.fillText(nm, x, y - 88.5);
@@ -8851,7 +8896,7 @@ function renderConsolePanel() {
     ['МИР', B('🗺 Открыть все карты', 'открыть всё') + ' Район: ' + [0, 1, 2, 3, 4].map(z => B(z ? String(z) : 'база', 'tp ' + z)).join('') + B('☠ Убить всех', 'killall') + B('🏯 Процветание', 'процветание') + ' Скорость: ' + [1, 2, 4].map(s => B('×' + s, 'speed ' + s, G.speed === s ? 'on' : '')).join('') + B('👑 Боссы', 'boss')],
     ['БАШНЯ', B('+2 заряда', 'tower') + ' Этаж: ' + [10, 50, 90].map(f => B(String(f), 'twfloor ' + f)).join('') + ' Уровень: ' + [8, 15, 25].map(l => B(String(l), 'twlvl ' + l)).join('')],
     ['МИРОВОЙ БОСС', B(`⚔ Суббота ${S.wb && S.wb.force ? '✓' : '✗'}`, 'wboss', S.wb && S.wb.force ? 'on' : '') + ' HP босса: ' + [1e9, 20e9, 200e9].map(v => B(fmt(v), 'wbhp ' + v)).join('') + B('↺ Сброс дня', 'wbreset') + B('↺ Сброс всего', 'wbreset all')],
-    ['ГИЛЬДИЯ', B(`⚔ Гильдия 5 мест`, 'guild 5') + ' Авантюрист: ' + ADV_ROLE_IDS.map(r => B(ADV_ROLES[r].icon + ' ' + ADV_ROLES[r].name, 'adv ' + r)).join('') + ' Легенда 50: ' + B('🔨', 'adv fighter 5 50') + B('🏹', 'adv hunter 5 50') + B('★ Слава 150', 'fame 150')],
+    ['ГИЛЬДИЯ', B(`⚔ Гильдия 5 мест`, 'guild 5') + ' Авантюрист: ' + ADV_ROLE_IDS.map(r => B(ADV_ROLES[r].icon + ' ' + ADV_ROLES[r].name, 'adv ' + r)).join('') + ' Легенда 50: ' + B('🔨', 'adv fighter 5 50') + B('🏹', 'adv hunter 5 50') + B('🐺', 'adv tamer 5 50') + B('★ Слава 150', 'fame 150')],
     ['ЭКОНОМИКА', B(`🪙 Мидас ${SET.midas ? '✓' : '✗'}`, 'мидас', SET.midas ? 'on' : '') + B('¥ ◆ ✧ 💧 ✦ +много', 'богатство')],
     ['РУНЫ', Object.keys(RUNES).map(id => `<span class="c-rg"><span class="c-rune" style="color:${RUNES[id].col}">${RUNES[id].icon} ${RUNES[id].name}</span>` + [0, 1, 2, 3, 4, 5].map(r => `<button class="c-rk" style="border-color:${RRANK[r].col}" title="${RRANK[r].n}" data-cmd="rune ${id} ${r}">${r + 1}</button>`).join('') + '</span>').join('') + '<br>' + B('+100 фрагментов каждого ранга', 'rfrag all 100') + B('🧩 Открыть вкладку рун', 'руны') + '<br><span style="margin-right:4px">Набор под сочетание:</span>' + RCOMBO.map(c => `<button class="c-rk" title="${c.d}" data-cmd="combo ${c.id}">${{ w: '⚔', a: '◈', j: '💍' }[c.it]} ${c.n}</button>`).join('')],
   ];
@@ -8947,8 +8992,9 @@ setInterval(() => { const z = G.zm; if (!z) return; if (z.t0 !== null) { if (G.t
 const BOND_COUNT = { atkN: 1, cleanse: 1 }, BOND_K = [0.4, 0.52, 0.64, 0.76, 0.88, 1], BOND_TIERS = { w: [0, 1], a: [2, 3], j: [4] }; // место руны — какие уровни ветки (5/10, 20/30, 40), ранг — сила
 function bondTiers() { const o = {}; if (!S.runes || !runesOn()) return o; for (const k in BOND_TIERS) { const r = runeR(k, 'bond'); if (r >= 0) for (const i of BOND_TIERS[k]) o[i] = r; } return o; }
 function bondFx(fx, id, p) {
-  const bt = bondTiers(); for (const i in bt) { const c = p.picks[i], x = p.x2 && p.x2[i]; if (!(c === 0 || c === 1) || !(x === 0 || x === 1) || x === c || p.lvl < PET_TIERS[i]) continue;
-    const o = PET_TREE[id][i][x].fx, kk = BOND_K[bt[i]]; for (const k in o) { if (k === 'ult') continue; const v = o[k]; fx[k] = (fx[k] || 0) + (BOND_COUNT[k] ? Math.max(1, Math.round(v * kk)) : v * kk); } }
+  const bt = bondTiers(), tk = typeof tamerBond === 'function' ? tamerBond() : {}, KK = {}; for (const i in bt) KK[i] = BOND_K[bt[i]]; for (const i in tk) KK[i] = Math.max(KK[i] || 0, tk[i]); // Петовод на арене — как руна «Узы» (не складывается, сильнейшее)
+  for (const i in KK) { const c = p.picks[i]; let x = p.x2 && p.x2[i]; if (!(x === 0 || x === 1) && tk[i] && (c === 0 || c === 1)) x = 1 - c; /* Петовод: второй навык — тот, что не выбран */ if (!(c === 0 || c === 1) || !(x === 0 || x === 1) || x === c || p.lvl < PET_TIERS[i]) continue;
+    const o = PET_TREE[id][i][x].fx, kk = KK[i]; for (const k in o) { if (k === 'ult') continue; const v = o[k]; fx[k] = (fx[k] || 0) + (BOND_COUNT[k] ? Math.max(1, Math.round(v * kk)) : v * kk); } }
 }
 // ---------- Тень и Время ----------
 const runeDodge = () => ST.dodge + ((G.dodgeBuffT || 0) > G.time ? Math.max(0, Math.min(ST.ru.dodgeBuff || 0, 0.45 - ST.dodge)) : 0); // Тень в бижутерии: после крита уклонение выше (общий предел 45%)
@@ -9109,7 +9155,7 @@ function runCmd(line) {
       save(); clog(`⚔ Мировой босс сброшен: прогресс дня (зоны, пороги, HP, победа)${all ? ' + фрагменты, слёзы, пул наград, древние чары' : ''}${wbIn() ? ' · босс снова на арене' : ''}`, 'ok'); break; }
     case 'guild': { if (!S.village.crystal) godVillage(); S.village.steps.guild = clamp(has ? n | 0 : 5, 0, 5); S.village.queue = S.village.queue.filter(q => q.id !== 'guild'); fixGuild(); clog(`⚔ Гильдия: шаг ${guildSlots()} · мест ${guildSlots()}`, 'ok'); save(); break; }
     case 'adv': { const w = line.split(/\s+/), role = w[1] || '', rar = w[2] != null ? +w[2] : null, lvl = w[3] != null ? +w[3] : 1; /* adv [роль] [редкость 0–5] [уровень] */
-      if (role && !ADV_ROLES[role]) return clog('adv guard|support|fighter|hunter|seeker [редкость 0–5] [уровень]', 'err'); fixGuild();
+      if (role && !ADV_ROLES[role]) return clog('adv guard|support|fighter|hunter|seeker|tamer [редкость 0–5] [уровень]', 'err'); fixGuild();
       const a = advMake({ role: role || null, rar: isNaN(rar) ? null : rar, lvl: isNaN(lvl) ? 1 : lvl }), where = guildAdd(a); save();
       clog(`${ADV_ROLES[a.role].icon} ${advFull(a)} — ${ADV_ROLES[a.role].name}, ${ADV_RAR[a.rar].name}, ур. ${a.lvl} → ${where === 'adv' ? 'в Гильдию' : 'на скамью'}`, 'ok'); break; }
     case 'fame': fixGuild(); S.guild.fame = Math.max(0, has ? n | 0 : 150); clog(`⚔ Слава Гильдии: ${S.guild.fame} (${guildFameStars()}★)`, 'ok'); save(); break;
