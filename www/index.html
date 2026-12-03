@@ -95,8 +95,13 @@ button.big{padding:10px 16px;font-size:14px;border-radius:12px}
 #vl-guild .gl-q{color:var(--rc);font-weight:700;font-size:12px}#vl-guild .gl-xp{height:4px;border-radius:2px;background:rgba(255,255,255,.1);margin:4px 0}#vl-guild .gl-xp i{display:block;height:100%;background:#8fe8ff;border-radius:2px}
 #vl-guild .gl-l{font-size:12px;color:#c8d4ea;margin-top:3px}#vl-guild .gl-l u{text-decoration:none;color:#8fe8ff}#vl-guild .gl-st{font-size:11px;color:#9aa3c9;margin-top:4px}
 #vl-guild .gl-b{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}#vl-guild .gl-b button{font-size:12px;padding:5px 10px}#vl-guild .gl-b button.arm{background:rgba(255,120,120,.25);border-color:#ff8a8a}
-#vl-guild .gl-sec{margin:14px 0 6px}#vl-guild .gl-empty{padding:14px;border-radius:12px;background:rgba(255,255,255,.03);color:#9aa3c9}
-#vl-card .why{margin-top:8px;color:#ffb36b}#vl-card .vb{margin-top:10px;display:flex;flex-direction:column;gap:6px}
+#vl-guild .gl-g button{font-size:11px;padding:3px 7px}#vl-guild .gl-g .pr{font-size:10.5px}#vl-guild .gl-sec{margin:14px 0 6px}#vl-guild .gl-empty{padding:14px;border-radius:12px;background:rgba(255,255,255,.03);color:#9aa3c9}
+#vl-card .why{margin-top:8px;color:#ffb36b}
+#b-offers .ex-top{color:#ffe9c0;font-size:13.5px;margin-bottom:4px}#b-offers .ex-top b{color:#ffd76a}#b-offers .ex-note{color:#d8c8a8;font-size:12px;margin-bottom:8px}
+#b-offers .ex-row{padding:8px 10px;margin:6px 0;border-radius:12px;background:rgba(10,12,26,.55);border-left:4px solid var(--rc);color:#e8eef8}
+#b-offers .ex-n b{font-size:14px}#b-offers .ex-n i{color:#9aa3c9;font-size:12px}#b-offers .ex-n small{margin-left:8px;color:var(--rc);font-size:12px}
+#b-offers .ex-b{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px;align-items:center}#b-offers .ex-b button{font-size:12px;padding:4px 9px;display:flex;flex-direction:column;align-items:center;line-height:1.15}#b-offers .ex-b button small{font-size:10px;color:#9dffd0}
+#b-offers .ex-b button.sp small{color:#c9b0ff}#b-offers .ex-b button.arm{background:rgba(255,120,120,.25);border-color:#ff8a8a}#b-offers .ex-sep{width:8px}#b-offers .ex-go{margin-top:5px;font-size:12.5px;color:#ffd27a}#vl-card .vb{margin-top:10px;display:flex;flex-direction:column;gap:6px}
 @media (max-height:520px){#vl-map{grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:6px}#vl-map button{min-height:44px;padding:5px 8px;font-size:11.5px}#vl-map button .vi{font-size:16px}.vl-body{gap:10px;margin-top:6px}}
 .star-n{color:#ffd76a;font-weight:700;margin-left:4px}.starb{border-color:rgba(255,215,110,.55)!important}
 .b-herald{margin-top:4px;color:#ffe2a8;font-size:13px}.b-herald b{color:#8fe8ff}
@@ -4719,8 +4724,9 @@ function renderBoard() {
   $('#b-res').innerHTML = `<span class="res g"><i>¥</i>${fmt(S.gold)}</span><span class="res s"><i>◆</i>${fmt(S.souls)}</span>`;
   const full = Q.active.length >= vActiveMax(), seals = ['依', '頼', '急', '令'], rots = [-2.2, 1.6, 1.1, -1.4];
   const tab = G.boardTab || 'orders', trialBusy = Q.active.some(x => x.trial);
-  $('#b-tabs').innerHTML = `<button class="btab ${tab === 'orders' ? 'active' : ''}" data-act="btab" data-tab="orders">📜 Заказы жителей</button><button class="btab trial ${tab === 'trials' ? 'active' : ''}" data-act="btab" data-tab="trials">試 Испытания <small>выше риск — выше награда</small></button>`;
-  if (tab === 'trials') $('#b-offers').innerHTML = Q.trials.map((q, i) => `<div class="bnote trial" style="--r:${rots[i % 4]}deg"><div class="hanko">試</div><div class="nz">${qZone(q).short} · ${'★'.repeat(q.z)}${'☆'.repeat(4 - q.z)} · модификаторов: ${q.mods.length}</div><h4>${QUEST_ICON[q.type]} ${q.title}</h4><div class="nd">${q.desc}</div><div class="tmods">${modsHtml(q)}</div><div class="rw">Награда ×${q.mult}: ${rewardHtml(q)}</div><button class="primary" data-act="accept" data-kind="trial" data-i="${i}" ${full || trialBusy ? `disabled title="${trialBusy ? 'Сначала заверши текущее испытание' : `Можно держать не больше ${vActiveMax()} заданий`}"` : ''}>Принять испытание</button></div>`).join('');
+  $('#b-tabs').innerHTML = `<button class="btab ${tab === 'orders' ? 'active' : ''}" data-act="btab" data-tab="orders">📜 Заказы жителей</button><button class="btab trial ${tab === 'trials' ? 'active' : ''}" data-act="btab" data-tab="trials">試 Испытания <small>выше риск — выше награда</small></button>${vStep('guild') >= 1 ? `<button class="btab ${tab === 'exp' ? 'active' : ''}" data-act="btab" data-tab="exp">⚔ Экспедиции <small>опыт авантюристам</small></button>` : ''}`;
+  if (tab === 'exp' && vStep('guild') >= 1) $('#b-offers').innerHTML = expHtml();
+  else if (tab === 'trials') $('#b-offers').innerHTML = Q.trials.map((q, i) => `<div class="bnote trial" style="--r:${rots[i % 4]}deg"><div class="hanko">試</div><div class="nz">${qZone(q).short} · ${'★'.repeat(q.z)}${'☆'.repeat(4 - q.z)} · модификаторов: ${q.mods.length}</div><h4>${QUEST_ICON[q.type]} ${q.title}</h4><div class="nd">${q.desc}</div><div class="tmods">${modsHtml(q)}</div><div class="rw">Награда ×${q.mult}: ${rewardHtml(q)}</div><button class="primary" data-act="accept" data-kind="trial" data-i="${i}" ${full || trialBusy ? `disabled title="${trialBusy ? 'Сначала заверши текущее испытание' : `Можно держать не больше ${vActiveMax()} заданий`}"` : ''}>Принять испытание</button></div>`).join('');
   else $('#b-offers').innerHTML = Q.offers.map((q, i) => `<div class="bnote" style="--r:${rots[i % 4]}deg"><div class="hanko">${seals[i % 4]}</div><div class="nz">${qZone(q).short} · ${'★'.repeat(q.z)}${'☆'.repeat(4 - q.z)}</div><h4>${QUEST_ICON[q.type]} ${q.title}</h4><div class="nd">${q.desc}</div><div class="rw">Награда: ${rewardHtml(q)}</div><button class="primary" data-act="accept" data-kind="order" data-i="${i}" ${full ? `disabled title="Можно держать не больше ${vActiveMax()} заданий"` : ''}>Взять заказ</button></div>`).join('');
   const c = refreshCost();
   $('#b-refresh').innerHTML = `<button data-act="brefresh" ${S.gold >= c ? '' : 'disabled'}>↻ Сорвать все объявления<span class="pr g">¥${fmt(c)}</span></button>`;
@@ -4731,6 +4737,7 @@ $('#board').addEventListener('click', ev => {
   const b = ev.target.closest('[data-act]'); if (!b || b.disabled) return; const Q = S.quests, act = b.dataset.act;
   if (act === 'close') { closeBoard(); return; }
   if (act === 'btab') { G.boardTab = b.dataset.tab; SFX.click(); }
+  else if (expClick(b)) { }
   else if (act === 'accept') {
     if (Q.active.length >= vActiveMax()) return; const list = b.dataset.kind === 'trial' ? Q.trials : Q.offers;
     if (b.dataset.kind === 'trial' && Q.active.some(x => x.trial)) { SFX.fail(); toast('Одновременно можно проходить только одно испытание'); return; }
@@ -6702,7 +6709,7 @@ function wbNewDay(day) { return { day, lost: 0, zt: [0, 0, 0, 0], th: 0, ph: 0, 
 function fixWb() {
   let W = S.wb; if (!W || typeof W !== 'object') W = S.wb = {};
   W.force = !!W.force; W.fromLoc = [1, 2, 3].includes(W.fromLoc) ? W.fromLoc : 1;
-  for (const k of ['frM', 'frA', 'tears']) W[k] = Math.max(0, Math.floor(+W[k] || 0));
+  for (const k of ['frM', 'frA', 'tears', 'infl']) W[k] = Math.max(0, Math.floor(+W[k] || 0)); // infl — «Мировое влияние» (особые экспедиции)
   if (!W.pool || typeof W.pool !== 'object') W.pool = {};
   W.anc = Array.isArray(W.anc) ? [...new Set(W.anc.filter(id => typeof id === 'string' && id.startsWith('anc')))] : []; // открытые древние чары (проверка по ENCH — в fixSlots, после объявления)
   const D = W.d;
@@ -6849,11 +6856,12 @@ function wbBossKilled(e) {
   const th = 10 - D.th; D.th = 10; const anc = 1 + (Math.random() < WB.ANC_P2 ? 1 : 0);
   wbHireOnKill(D);
   const tearX = ST.allyTear > 0 && Math.random() < ST.allyTear ? 1 : 0; // аура Искателя: шанс +1 «Слезы мастера»
-  W.frM += th + WB.FR_KILL; W.frA += anc; W.tears += WB.TEARS_KILL + tearX;
+  W.frM += th + WB.FR_KILL; W.frA += anc; W.tears += WB.TEARS_KILL + tearX; W.infl++; S.guild.finds++; // влияние +1, редкая находка +1
+  for (const al of G.allies) advXp(al.a, advXpLvl(al.a, XP_KILL)); // опыт союзникам за победу
   g.boss = null; G.telegraphs.length = 0; WORLD.obstacles = WORLD.obstacles.filter(o => o.kind !== 'wbrock');
   addShake(16); G.hitStop = 0.14; flashScreen(0.12); SFX.boom(); burst(e.x, e.y - 60, 60, '90,208,255', 320, 0.9, 4, 'glow');
   banner('ТЭНРАЙ ПОВЕРЖЕН', 'Мировой босс этой субботы побеждён!'); save();
-  setTimeout(() => vSayBox('Награды Мирового босса', `✧ Мистические фрагменты: +${th + WB.FR_KILL} (всего ${W.frM}/${WB.POOL_COST})<br>🏺 Древние фрагменты: +${anc} (всего ${W.frA}/10)<br>💧 Слёзы мастера: +${WB.TEARS_KILL + tearX}${tearX ? ' (🧭 Искатель)' : ''} (всего ${W.tears})<br><small>Бой с боссом за день: ${mmss(D.ft)}, средний урон ${fmt(wbDps(D.dmg, D.ft))}/с · зоны: ${D.zw.map(v => mmss(v)).join(' / ')}</small><br><small>Обмен фрагментов — во вкладке портала «Мировой босс», древние чары и слёзы — в кузнице</small>`, '⚔'), 1600);
+  setTimeout(() => vSayBox('Награды Мирового босса', `✧ Мистические фрагменты: +${th + WB.FR_KILL} (всего ${W.frM}/${WB.POOL_COST})<br>🏺 Древние фрагменты: +${anc} (всего ${W.frA}/10)<br>🌐 Мировое влияние: +1 (всего ${W.infl}) · 💎 редкая находка +1<br>💧 Слёзы мастера: +${WB.TEARS_KILL + tearX}${tearX ? ' (🧭 Искатель)' : ''} (всего ${W.tears})<br><small>Бой с боссом за день: ${mmss(D.ft)}, средний урон ${fmt(wbDps(D.dmg, D.ft))}/с · зоны: ${D.zw.map(v => mmss(v)).join(' / ')}</small><br><small>Обмен фрагментов — во вкладке портала «Мировой босс», древние чары и слёзы — в кузнице</small>`, '⚔'), 1600);
 }
 function wbExchange(id) { // 70 мистических → награда пула на выбор (решение 03.12), без повторов
   const W = S.wb; if (W.frM < WB.POOL_COST) return false;
@@ -7272,13 +7280,14 @@ function fixAdv(a, ids) {
     lvl: clamp(a.lvl | 0, 1, ADV_RAR[rar].cap), xp: Math.max(0, +a.xp || 0), g: [0, 1, 2].map(i => clamp((Array.isArray(a.g) ? a.g[i] : 1) | 0, 1, GUILD.GEAR_MAX)), born: +a.born || Date.now(),
     st: { f: Math.max(0, st.f | 0), dmg: Math.max(0, +st.dmg || 0), heal: Math.max(0, +st.heal || 0) } };
   if (r.lvl >= ADV_RAR[rar].cap) r.xp = 0; if (a.until != null) r.until = +a.until || 0;
+  const x = a.exp; if (x && typeof x === 'object' && (x.kind === 'n' || x.kind === 's') && isFinite(+x.endTs)) r.exp = { kind: x.kind, t: clamp(x.t | 0, 0, x.kind === 'n' ? EXP_N.length - 1 : EXP_S.length - 1), endTs: Math.min(+x.endTs, Date.now() + 8 * 3600e3), xp: Math.max(0, +x.xp || 0) }; // экспедиция (часы назад — не дольше 8 ч)
   return r;
 }
 function fixGuild() {
   let g = S.guild; if (!g || typeof g !== 'object') g = S.guild = {};
   const ids = new Set();
   g.adv = (Array.isArray(g.adv) ? g.adv : []).map(a => fixAdv(a, ids)).filter(Boolean); g.adv.forEach(a => delete a.until);
-  g.bench = (Array.isArray(g.bench) ? g.bench : []).map(a => fixAdv(a, ids)).filter(a => a && a.until > Date.now()); // срок на скамье вышел — ушёл
+  g.bench = (Array.isArray(g.bench) ? g.bench : []).map(a => fixAdv(a, ids)).filter(a => a && a.until > Date.now()); g.bench.forEach(a => delete a.exp); // срок на скамье вышел — ушёл
   g.fame = Math.max(0, Math.floor(+g.fame || 0)); g.finds = Math.max(0, Math.floor(+g.finds || 0));
   g.nid = Math.max(g.nid | 0, 1, ...[...ids].map(i => i + 1));
   g.seeker = g.adv.some(a => a.id === g.seeker && a.role === 'seeker') ? g.seeker : null; // кого Аки берёт с собой с начала боя
@@ -7355,7 +7364,7 @@ function wbCallPick(k) { // выбранный союзник рассеивае
   wbCallClose(); const al = allySpawn(a, hero.x + 70, hero.y + 20); setTimeout(() => wbHireRoll(g.call0 || 1, a), 900);
   g.frzT = 0; if (g.boss) g.boss.wbFrz = G.time; hero.iframe = Math.min(hero.iframe, 0.6);
   const f = a.fem ? 'а' : ''; banner(`${ADV_ROLES[a.role].icon} ${advFull(a)} рассеял${f} лёд!`, `${ADV_RAR[a.rar].name} ${ADV_ROLES[a.role].name.toLowerCase()} · ур. ${a.lvl}${a.guest ? ' · гость' : ' · из твоей Гильдии'} · бой продолжается`);
-  SFX.up(); addShake(4); burst(al.x, al.y - 30, 30, '150,220,255', 260, 0.7, 3, 'glow'); return true;
+  SFX.up(); addShake(4); burst(al.x, al.y - 30, 30, '150,220,255', 260, 0.7, 3, 'glow'); advXp(a, advXpLvl(a, XP_CALL)); return true;
 }
 function renderWbCall() {
   const el = $('#wb-call'), g = G.wb; if (!el || !g || !g.call) return;
@@ -7494,7 +7503,7 @@ function wbHireOnKill(D) { // слава +3; на порогах не вышло
   if (!S.guild) return; S.guild.fame += 3; if (vStep('guild') < 1 || D.hire) return;
   if (Math.random() < 1 - 0.05 * S.guild.adv.length) { D.hire = true; guildRecruit(advMake(), x => `видел${x.fem ? 'а' : ''} твою победу над Тэнраем`); }
 }
-function gArm(act) { const c = G.gConfirm, now = performance.now(); if (c && c.act === act && now - c.t >= 300 && now - c.t <= 3000) { G.gConfirm = null; return true; } if (!(c && c.act === act && now - c.t < 300)) { const rc = G.gConfirm = { act, t: now }; setTimeout(() => { if (G.gConfirm === rc) { G.gConfirm = null; renderVillage(); } }, 3050); } return false; }
+function gArm(act) { const c = G.gConfirm, now = performance.now(); if (c && c.act === act && now - c.t >= 300 && now - c.t <= 3000) { G.gConfirm = null; return true; } if (!(c && c.act === act && now - c.t < 300)) { const rc = G.gConfirm = { act, t: now }; setTimeout(() => { if (G.gConfirm === rc) { G.gConfirm = null; renderVillage(); renderBoard(); } }, 3050); } return false; }
 const gArmed = act => { const c = G.gConfirm; return c && c.act === act && performance.now() - c.t <= 3000; };
 function advCardHtml(a, bench) {
   const R = ADV_ROLES[a.role], Q = ADV_RAR[a.rar], cap = advCap(a), full = a.lvl >= cap, B = (act, txt, cls = '') => `<button class="${cls}" data-act="${act}" data-id="${a.id}">${txt}</button>`;
@@ -7506,12 +7515,13 @@ function advCardHtml(a, bench) {
   return `<div class="gl-c${Q.rainbow ? ' rb' : ''}" style="--rc:${Q.col}"><div class="gl-h"><span class="gl-ic">${R.icon}</span><div><b>${a.name}</b> <i>«${a.nick}»</i><div class="gl-q">${Q.name} · ${R.name} · ур. ${a.lvl}/${cap}${bench ? ` · на скамье ещё ${days} дн.` : ''}</div></div></div>
     <div class="gl-xp"><i style="width:${full ? 100 : Math.round(a.xp / advXpNeed(a.lvl) * 100)}%"></i></div>
     <div class="gl-l"><u>Аура:</u> ${auraTxt(a.role, a.lvl)}</div><div class="gl-l"><u>Умение:</u> ${ADV_SK_TXT[a.role](a.lvl)}</div><div class="gl-l"><u>Пассивка:</u> ${advPasLine(a)}</div>
-    <div class="gl-l"><u>Снаряжение:</u> ⚔ ${a.g[0]} · 🛡 ${a.g[1]} · 🧿 ${a.g[2]} <small style="color:#9aa3c9">(урон ${fmt(advDps(a))}/с)</small></div>
+    <div class="gl-l"><u>Снаряжение:</u> ⚔ ${a.g[0]} · 🛡 ${a.g[1]} · 🧿 ${a.g[2]} <small style="color:#9aa3c9">(урон ${fmt(advDps(a))}/с)</small></div>${a.exp ? `<div class="gl-l" style="color:#ffd27a">🗺 В экспедиции · вернётся через ${vLeft(a.exp.endTs - Date.now())}</div>` : ''}
+    ${bench ? '' : `<div class="gl-b gl-g">${[0, 1, 2].map(i => { const c = gearCost(a, i), why = gearCan(a, i), k = `ggear:${a.id}:${i}`; return a.g[i] >= GUILD.GEAR_MAX ? `<button disabled>${GEAR_NM[i].split(' ')[0]} ${a.g[i]} ✓</button>` : `<button class="${gArmed(k) ? 'arm' : ''}" data-act="ggear" data-id="${a.id}" data-t="${i}" ${why ? `disabled title="${why}"` : `title="${GEAR_NM[i]}: ${GEAR_FX[i]} за уровень"`}>${gArmed(k) ? 'Точно?' : `${GEAR_NM[i].split(' ')[0]} ${a.g[i]}→${a.g[i] + 1}`} <span class="pr g">¥${fmt(c.gold)}</span>${c.finds ? `<span class="pr j">💎${c.finds}</span>` : ''}</button>`; }).join('')}</div>`}
     <div class="gl-st">Боёв: ${a.st.f} · урон ${fmt(a.st.dmg)}${a.st.heal ? ' · лечение ' + fmt(a.st.heal) : ''}</div><div class="gl-b">${btn}</div></div>`;
 }
 function renderGuild() {
   const g = S.guild, st = guildFameStars(), nx = GUILD.FAME[st];
-  let h = `<div class="gl-top"><button data-act="gback">← Деревня</button><span>Слава: <b>${'★'.repeat(st)}${'☆'.repeat(GUILD.FAME.length - st)}</b> ${g.fame}${nx ? ' / ' + nx : ''}</span><span>Места: <b>${g.adv.length}/${guildSlots()}</b></span><span>Нанято всего: ${g.st.hired}</span></div>`;
+  let h = `<div class="gl-top"><button data-act="gback">← Деревня</button><span>Слава: <b>${'★'.repeat(st)}${'☆'.repeat(GUILD.FAME.length - st)}</b> ${g.fame}${nx ? ' / ' + nx : ''}</span><span>Места: <b>${g.adv.length}/${guildSlots()}</b></span><span>Нанято всего: ${g.st.hired}</span><span>💎 Находки: <b>${g.finds}</b></span><span>¥ ${fmt(S.gold)}</span></div>`;
   h += `<small style="color:#9aa3c9;display:block;margin-bottom:8px">Авантюристы приходят на порогах Мирового босса (80/60/40/20%) и после победы над ним. Чем выше слава, тем чаще редкие. Позвать на помощь можно на каждом пороге.</small>`;
   h += g.adv.length ? `<div class="gl-list">${g.adv.map(a => advCardHtml(a, false)).join('')}</div>` : `<div class="gl-empty">Пока никого. Позови гостей на помощь в бою с Мировым боссом — кто-то из них может захотеть остаться.</div>`;
   if (g.bench.length) h += `<div class="ctitle gl-sec">Скамья · ждут места ${GUILD.BENCH_DAYS} дней</div><div class="gl-list">${g.bench.map(a => advCardHtml(a, true)).join('')}</div>`;
@@ -7524,10 +7534,56 @@ function guildClick(b) { // кнопки окна Гильдии; true — об�
   else if (act === 'gin') { if (guildPromote(id)) { save(); SFX.up(); } else SFX.fail(); }
   else if (act === 'grepl') { G.gRepl = G.gRepl === id ? null : id; SFX.click(); }
   else if (act === 'gswap') { if (G.gRepl != null && guildPromote(G.gRepl, id)) { G.gRepl = null; save(); SFX.up(); } else SFX.fail(); }
-  else if (act === 'gtake') { S.guild.seeker = S.guild.seeker === id ? null : id; save(); SFX.click(); }
+  else if (act === 'gtake') { const a = guildFind(id); if (a && a.exp) { SFX.fail(); toast('🧭 Искатель в экспедиции'); } else { S.guild.seeker = S.guild.seeker === id ? null : id; save(); SFX.click(); } }
+  else if (act === 'ggear') { const i = +b.dataset.t; if (gArm(`ggear:${id}:${i}`)) { if (gearUp(id, i)) SFX.up(); else SFX.fail(); } else SFX.click(); }
   renderVillage(); return true;
 }
 function openGuild() { if (offMap()) { toast('⚔ Гильдия — в Деревне на базе'); return; } if (vStep('guild') < 1) { toast('⚔ Сначала построй Гильдию авантюристов в Деревне'); return; } G.vGuild = true; G.gRepl = null; if (G.villageOpen) renderVillage(); else openVillage(); }
+// ---------- Этап 5: прокачка, снаряжение, экспедиции ----------
+const EXP_N = [{ h: 1, k: 1 }, { h: 2, k: 2.1 }, { h: 4, k: 4.4 }, { h: 8, k: 9.2 }]; // обычные: опыт = k × 12% уровня (по уровню на старте)
+const EXP_S = [{ infl: 1, h: 4, f: [1, 2] }, { infl: 3, h: 8, f: [3, 5] }, { infl: 5, h: 8, f: [5, 8], seeker: 0.25 }]; // особые за «Мировое влияние»: редкие находки (и шанс Искателя)
+const EXP_XP = 0.12, XP_CALL = 0.5, XP_KILL = 1;
+const advXpLvl = (a, k) => Math.round(k * advXpNeed(a.lvl)); // опыт «в долях уровня» — от текущего уровня
+function advXp(a, xp, quiet) { // опыт с надписью о новом уровне
+  if (!a || a.guest) return 0; const up = advGainXp(a, xp);
+  if (up && !quiet) toast(`${ADV_ROLES[a.role].icon} ${advFull(a)} — уровень ${a.lvl}${a.lvl >= advCap(a) ? ' (предел)' : ''}!`); return up;
+}
+const gearCost = (a, i) => { const n = a.g[i]; return { gold: Math.round(0.05 * V_GOLD[2] * villageGM() * Math.pow(1.6, n - 1)), finds: n + 1 >= 7 ? n - 5 : 0 }; }; // поздние уровни — ещё и редкие находки
+function gearCan(a, i) { if (!a || a.g[i] >= GUILD.GEAR_MAX) return 'максимум'; const c = gearCost(a, i); if (S.gold < c.gold) return 'не хватает ¥'; if (S.guild.finds < c.finds) return 'нужны находки'; if (a.exp) return 'в экспедиции'; return ''; }
+function gearUp(id, i) { const a = guildFind(id); if (!a || towerIn() || gearCan(a, i)) return false; const c = gearCost(a, i); S.gold -= c.gold; S.guild.finds -= c.finds; a.g[i]++; save(); return true; }
+const GEAR_NM = ['⚔ Оружие', '🛡 Доспех', '🧿 Талисман'], GEAR_FX = ['урон +5,6%', 'здоровье +8%', 'сила умения +4%'];
+function expSend(id, kind, t) { // отправить в экспедицию: обычную (1–8 ч, опыт) или особую (влияние → находки)
+  const a = guildFind(id); if (!a || a.exp || towerIn()) return false; const now = Date.now();
+  if (kind === 'n') { const E = EXP_N[t]; if (!E) return false; a.exp = { kind, t, endTs: now + E.h * 3600e3, xp: a.lvl >= advCap(a) ? 0 : advXpLvl(a, E.k * EXP_XP) }; }
+  else { const E = EXP_S[t]; if (!E || S.wb.infl < E.infl) return false; S.wb.infl -= E.infl; a.exp = { kind, t, endTs: now + E.h * 3600e3, xp: advXpLvl(a, EXP_N[E.h === 8 ? 3 : 2].k * EXP_XP * 0.5) }; }
+  if (S.guild.seeker === id) S.guild.seeker = null; save(); return true;
+}
+function expFinish(a) {
+  const x = a.exp; a.exp = null; let msg = `${ADV_ROLES[a.role].icon} ${advFull(a)} вернул${a.fem ? 'ась' : 'ся'} из экспедиции`;
+  if (x.xp > 0) { advXp(a, x.xp, true); msg += ` · опыт +${fmt(x.xp)} (ур. ${a.lvl})`; }
+  if (x.kind === 's') { const E = EXP_S[x.t]; if (E) { const n = randi(E.f[0], E.f[1]); S.guild.finds += n; msg += ` · 💎 редкие находки +${n}`;
+    if (E.seeker && Math.random() < E.seeker) { setTimeout(() => guildRecruit(advMake({ role: 'seeker', rar: Math.max(1, advRollRar()) }), y => `встретил${y.fem ? 'а' : ''} отряд в древних руинах`), 1500); msg += ' · 🧭 с ними пришёл Искатель!'; } } }
+  toast(msg);
+}
+function guildExpTick(now = Date.now()) { const g = S.guild; if (!g) return; let done = false; for (const a of g.adv) if (a.exp && a.exp.endTs <= now) { expFinish(a); done = true; } if (done) { save(); if (G.boardOpen) renderBoard(); } }
+function expHtml() {
+  const g = S.guild, now = Date.now(), W = S.wb, B = (act, id, t, txt, dis, cls = '') => `<button class="${cls}" data-act="${act}" data-id="${id}" data-t="${t}" ${dis ? 'disabled' : ''}>${txt}</button>`;
+  let h = `<div class="ex-top">⚔ Экспедиции Гильдии · 🌐 Мировое влияние: <b>${W.infl}</b> (+1 за победу над Мировым боссом) · 💎 Редкие находки: <b>${g.finds}</b></div>
+    <div class="ex-note">Обычные — опыт авантюристам (как стройка деревни, идут и без тебя). Особые за влияние — редкие находки для поздних уровней снаряжения и шанс встретить Искателя. В экспедиции авантюрист не приходит на помощь.</div>`;
+  if (!g.adv.length) return h + '<div class="ex-note" style="color:#ffd27a">В Гильдии пока никого — позови гостей на помощь в бою с Мировым боссом.</div>';
+  h += g.adv.map(a => { const R = ADV_ROLES[a.role], Q = ADV_RAR[a.rar], x = a.exp;
+    let r = `<div class="ex-row" style="--rc:${Q.col}"><div class="ex-n">${R.icon} <b>${a.name}</b> <i>«${a.nick}»</i><small>${Q.name} · ур. ${a.lvl}/${advCap(a)}</small></div>`;
+    if (x) r += `<div class="ex-go">${x.kind === 's' ? '🌐 Особая' : '🗺 Обычная'} экспедиция · вернётся через <b>${vLeft(x.endTs - now)}</b>${x.xp ? ` · опыт +${fmt(x.xp)}` : ''}${x.kind === 's' ? ` · 💎 ${EXP_S[x.t].f.join('–')}` : ''}</div>`;
+    else r += `<div class="ex-b">${EXP_N.map((E, t) => B('expn', a.id, t, `${E.h} ч<small>+${a.lvl >= advCap(a) ? 0 : fmt(advXpLvl(a, E.k * EXP_XP))}</small>`, false)).join('')}<span class="ex-sep"></span>${EXP_S.map((E, t) => { const k = `exps:${a.id}:${t}`; return B('exps', a.id, t, `${gArmed(k) ? 'Точно?' : `🌐${E.infl} · ${E.h} ч`}<small>💎${E.f.join('–')}${E.seeker ? ' 🧭' : ''}</small>`, W.infl < E.infl, gArmed(k) ? 'arm' : 'sp'); }).join('')}</div>`;
+    return r + '</div>'; }).join('');
+  return h;
+}
+function expClick(b) { // кнопки вкладки «Экспедиции» доски
+  const act = b.dataset.act, id = +b.dataset.id, t = +b.dataset.t;
+  if (act === 'expn') { if (expSend(id, 'n', t)) SFX.up(); else SFX.fail(); return true; }
+  if (act === 'exps') { if (gArm(`exps:${id}:${t}`)) { if (expSend(id, 's', t)) SFX.up(); else SFX.fail(); } else SFX.click(); return true; }
+  return false;
+}
 function drawAllyGround(ctx, v, t) { // круг баннера Стража (мягкий, без мерцаний)
   const b = G.allyBanner; if (!b || b.t <= G.time) return; const k = clamp((b.t - G.time) / 0.6, 0, 1) * clamp((G.time - b.t0) / 0.3, 0, 1);
   ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = `rgba(90,156,255,${0.07 * k})`; ctx.strokeStyle = `rgba(158,196,255,${0.55 * k})`; ctx.lineWidth = 2.5;
@@ -7781,7 +7837,7 @@ function vStartBuild(id) {
   S.village.queue.push({ id, step, endTs: Date.now() + vTime(id, step) }); save(); return true;
 }
 function vTick() {
-  if (S.guild && S.guild.bench.length) guildBenchTick();
+  if (S.guild && S.guild.bench.length) guildBenchTick(); if (S.guild && S.guild.adv.length) guildExpTick();
   const v = S.village; if (!v || !v.queue.length) return; const now = Date.now(); let done = false;
   for (const q of v.queue) { const full = vTime(q.id, q.step); if (q.endTs - now > full) q.endTs = now + full; } // часы перевели назад
   v.queue.sort((a, b) => a.endTs - b.endTs);
@@ -8227,7 +8283,7 @@ function vSayBox(who, text, icon = '💬', onOk) {
 }
 document.addEventListener('click', ev => { const b = ev.target.closest('#vl-say [data-act="ok"]'); if (!b) return; $('#vl-say').classList.add('hidden'); SFX.click(); const f = G.vSayOk; G.vSayOk = null; if (f) f(); });
 function vInit() {
-  const v = S.village; vTick(); setInterval(() => { vTick(); if (G.villageOpen) renderVillage(); }, 1000);
+  const v = S.village; vTick(); setInterval(() => { vTick(); if (G.villageOpen) renderVillage(); if (G.boardOpen && G.boardTab === 'exp') renderBoard(); }, 1000);
   if (v && !v.crystal && !v.intro && S.unlock2) { v.intro = true; save(); setTimeout(() => vSayBox('Жрица барьера Сэцу', 'Аки… барьер древних богов угас, и деревня осталась без защиты. Четыре стража Токио унесли осколки кристалла. Принеси их — и барьер снова засияет!', '⛩'), 1200); }
 }
 
