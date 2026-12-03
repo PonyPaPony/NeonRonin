@@ -37,3 +37,14 @@ def test_v6_save_loads_with_wb(page, V6):
 def test_lost_hp_capped_by_max(page):
     page.evaluate("fixWb(); wbDay().lost = 1e15; fixWb();")
     assert page.evaluate("wbDay().lost") == page.evaluate("wbMaxHp()")
+
+
+def test_console_wbreset(page):
+    page.evaluate("runCmd('unlock3'); fixWb(); S.wb.force = true; const D = wbDay(); D.killed = true; D.lost = wbMaxHp(); D.zt = [999, 999, 999, 999]; D.th = 10; D.ph = 15; S.wb.frM = 20; S.wb.tears = 5; wbEnter();")
+    assert page.evaluate("G.wb.boss") is None
+    page.evaluate("runCmd('wbreset');")
+    r = page.evaluate("[wbDay().killed, wbDay().lost, wbDay().zt.join(), wbDay().th, wbDay().ph, S.wb.frM, S.wb.tears, !!G.wb.boss, G.wb.boss && G.wb.boss.state, G.wb.boss && G.wb.boss.hp === G.wb.boss.maxHp]")
+    assert r == [False, 0, '0,0,0,0', 0, 0, 20, 5, True, 'sleep', True]
+    page.evaluate("S.wb.pool = { byakko: 1 }; S.wb.anc = ['ancBoss']; runCmd('wbreset all');")
+    r = page.evaluate("[S.wb.frM, S.wb.frA, S.wb.tears, Object.keys(S.wb.pool).length, S.wb.anc.length, G.enemies.filter(e => e.wbBoss && !e.dead).length]")
+    assert r == [0, 0, 0, 0, 0, 1]

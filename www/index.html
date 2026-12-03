@@ -8296,7 +8296,7 @@ function renderConsolePanel() {
     ['ЗАМЕР FPS', B(G.fz ? '⏱ Замер FPS идёт…' : '⏱ Замер FPS 30 с', 'fps', G.fz ? 'on' : '') + B('⏱ 60 с', 'fps 60') + B('👥 Толпа 40', 'crowd 40') + B('👥 Толпа 100', 'crowd 100') + ` Цифры урона: ${dmgNumOn() ? 'вкл' : 'выкл'} (Меню → Графика)`],
     ['МИР', B('🗺 Открыть все карты', 'открыть всё') + ' Район: ' + [0, 1, 2, 3, 4].map(z => B(z ? String(z) : 'база', 'tp ' + z)).join('') + B('☠ Убить всех', 'killall') + B('🏯 Процветание', 'процветание') + ' Скорость: ' + [1, 2, 4].map(s => B('×' + s, 'speed ' + s, G.speed === s ? 'on' : '')).join('') + B('👑 Боссы', 'boss')],
     ['БАШНЯ', B('+2 заряда', 'tower') + ' Этаж: ' + [10, 50, 90].map(f => B(String(f), 'twfloor ' + f)).join('') + ' Уровень: ' + [8, 15, 25].map(l => B(String(l), 'twlvl ' + l)).join('')],
-    ['МИРОВОЙ БОСС', B(`⚔ Суббота ${S.wb && S.wb.force ? '✓' : '✗'}`, 'wboss', S.wb && S.wb.force ? 'on' : '') + ' HP босса: ' + [1e9, 20e9, 200e9].map(v => B(fmt(v), 'wbhp ' + v)).join('')],
+    ['МИРОВОЙ БОСС', B(`⚔ Суббота ${S.wb && S.wb.force ? '✓' : '✗'}`, 'wboss', S.wb && S.wb.force ? 'on' : '') + ' HP босса: ' + [1e9, 20e9, 200e9].map(v => B(fmt(v), 'wbhp ' + v)).join('') + B('↺ Сброс дня', 'wbreset') + B('↺ Сброс всего', 'wbreset all')],
     ['ЭКОНОМИКА', B(`🪙 Мидас ${SET.midas ? '✓' : '✗'}`, 'мидас', SET.midas ? 'on' : '') + B('¥ ◆ ✧ 💧 ✦ +много', 'богатство')],
     ['РУНЫ', Object.keys(RUNES).map(id => `<span class="c-rg"><span class="c-rune" style="color:${RUNES[id].col}">${RUNES[id].icon} ${RUNES[id].name}</span>` + [0, 1, 2, 3, 4, 5].map(r => `<button class="c-rk" style="border-color:${RRANK[r].col}" title="${RRANK[r].n}" data-cmd="rune ${id} ${r}">${r + 1}</button>`).join('') + '</span>').join('') + '<br>' + B('+100 фрагментов каждого ранга', 'rfrag all 100') + B('🧩 Открыть вкладку рун', 'руны') + '<br><span style="margin-right:4px">Набор под сочетание:</span>' + RCOMBO.map(c => `<button class="c-rk" title="${c.d}" data-cmd="combo ${c.id}">${{ w: '⚔', a: '◈', j: '💍' }[c.it]} ${c.n}</button>`).join('')],
   ];
@@ -8548,6 +8548,10 @@ function runCmd(line) {
     }
     case 'clear': cLog.innerHTML = ''; break;
     case 'skin': { const sp = a1; if (!PET_SKINS[sp]) return clog('skin pony|panda|cat|kitsune|tanuki|imp', 'err'); S.pets.skins[sp] = 1; if (S.pets.owned[sp]) { S.pets.owned[sp].skin = !S.pets.owned[sp].skin; refreshPetFx(); refreshStats(); } clog(`👘 Скин «${PET_SKINS[sp].name}» получен${S.pets.owned[sp] ? (S.pets.owned[sp].skin ? ', надет' : ', снят') : ''}`, 'ok'); save(); break; }
+    case 'wbreset': { fixWb(); const all = (a1 || '').toLowerCase() === 'all'; S.wb.d = wbNewDay(kyivDay()); G.wbModsKey = null;
+      if (all) { S.wb.frM = S.wb.frA = S.wb.tears = 0; S.wb.pool = {}; S.wb.anc = []; }
+      if (wbIn() && G.wb) { for (const e of G.enemies) if ((e.wb || e.wbBoss) && !e.dead) e.dead = true; G.telegraphs.length = 0; WORLD.obstacles = WORLD.obstacles.filter(o => o.kind !== 'wbrock'); Object.assign(G.wb, { zi: -1, outT: 0, frzT: 0, thPending: 0, boss: null, st: { dmg: 0, ft: 0 } }); wbSpawnBoss(); }
+      save(); clog(`⚔ Мировой босс сброшен: прогресс дня (зоны, пороги, HP, победа)${all ? ' + фрагменты, слёзы, пул наград, древние чары' : ''}${wbIn() ? ' · босс снова на арене' : ''}`, 'ok'); break; }
     case 'wboss': fixWb(); S.wb.force = has ? !!n : !S.wb.force; if (!S.unlock3 && WB_UNLOCK_LOC > 1) clog(`Арена откроется с ${WB_UNLOCK_LOC}-й карты (unlock3)`, 'err'); clog(`⚔ «Суббота» для Мирового босса: ${S.wb.force ? 'включена' : 'выключена'}`, 'ok'); save(); break;
     case 'wbhp': { fixWb(); WB.HP = has && n > 0 ? n : 200e9; fixWb(); const b = G.wb && G.wb.boss; if (b) { b.maxHp = wbMaxHp(); b.hp = Math.max(1, b.maxHp - wbDay().lost); } clog(`⚔ HP Мирового босса на день: ${fmt(WB.HP)} (до перезагрузки)`, 'ok'); break; }
     case 'tower': fixTower(); S.tower.unlocked = true; S.tower.charges = TW.MAX_CH; clog('魔 Башня открыта, заряды: 2', 'ok'); break;
