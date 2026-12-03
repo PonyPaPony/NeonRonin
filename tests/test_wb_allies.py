@@ -132,3 +132,10 @@ def test_ally_kills_zone_mob(page):
 def test_guests_not_saved(page):
     run(page, PREP + "runCmd('guild 3');" + ENTER + "allySpawn(wbGuest(), hero.x, hero.y); save();")
     assert js(page, "JSON.parse(localStorage.getItem(CFG.SAVE_KEY)).guild.adv.length") == 0
+
+
+def test_figures_draw_and_sprite_cache(page):
+    run(page, "const c = document.createElement('canvas').getContext('2d'); for (const r of ADV_ROLE_IDS) for (const fem of [false, true]) for (const lk of [1, 2]) { if (ADV_LOOK[r]) ADV_LOOK[r] = lk; drawAdvFig(c, {role: r, fem, id: 3}, 1, {moving: true, anim: 0.3, swing: 0.5}); } ADV_LOOK.guard = ADV_LOOK.seeker = 1; ADV_SPR.clear();")
+    r = js(page, "(() => { const a = {role: 'hunter', fem: true, id: 2}; const c1 = advSprite(a), c2 = advSprite(a); return [c1 === c2, ADV_SPR.size, c1.width > 0]; })()")
+    assert r == [True, 1, True]
+    assert page.errors == []
