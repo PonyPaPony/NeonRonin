@@ -6625,7 +6625,7 @@ function wbRewardsHtml() {
     <button class="primary" style="margin-top:6px" data-act="wbswap" ${can ? '' : 'disabled'}>${wbArmed('wbswap') ? '⚠ Точно? Нажми ещё раз' : `✧ Обменять ${WB.POOL_COST} фрагментов на награду`}</button>`;
 }
 // ---------- Фаза 2: умения босса, пороги, ярость ----------
-Object.assign(WB, { TH: [0.8, 0.6, 0.4, 0.2], FRZ: 3, SAFE_X: 860, PULL_R0: 90, PULL_R1: 470, BOLT_R: 230, FAR_R: 400, LOW_T: 5, LOW_R: 300, SH_T: 15, SH_MAX: 5, SH_V: 0.01, SH_DMG: 0.05, ROCK_T: 15 });
+Object.assign(WB, { BOLT_T: 0.6, TH: [0.8, 0.6, 0.4, 0.2], FRZ: 3, SAFE_X: 860, PULL_R0: 90, PULL_R1: 470, BOLT_R: 230, FAR_R: 400, LOW_T: 5, LOW_R: 300, SH_T: 15, SH_MAX: 5, SH_V: 0.01, SH_DMG: 0.05, ROCK_T: 15 });
 const WB_ROT = ['pull', 'slam', 'pull', 'slam'], WB_ROT_RAGE = ['far', 'pull', 'lower', 'slam']; // в ярости (с 50%) к умениям добавляются 6.1 и 6.2
 const wbRage = e => e.hp < e.maxHp * 0.5;
 const wbHit = () => !hero.dead && hero.x >= CFG.BASE_X; // холл — безопасная зона: умения босса туда не достают
@@ -6667,14 +6667,22 @@ function wbPull(e) { // 4.1: 2 с заряд, красное кольцо с б�
   addTele({ type: 'ring', x: e.x, y: e.y, r0: WB.PULL_R0, r1: WB.PULL_R1, dur: 2, owner: e, follow: true, col: '255,70,90', onFire: () => {
     const pulled = heroInTele({ type: 'ring', x: e.x, y: e.y, r0: WB.PULL_R0, r1: WB.PULL_R1 }) && wbHit() && hero.iframe <= 0 && hero.dashT <= 0;
     if (pulled) { const a = Math.atan2(hero.y - e.y, hero.x - e.x); hero.x = e.x + Math.cos(a) * 130; hero.y = e.y + Math.sin(a) * 130; resolveRects(hero, hero.r); P('ring', hero.x, hero.y, 0, 0, 0.4, 90, '120,200,255'); }
-    wbBolt(e, pulled);
+    // сразу за притяжением — 4.2: короткий голубой круг-предупреждение, затем удар молнии
+    spawnText(e.x, e.y - 170, '⚡ Удар молнии!', '#8fe0ff', 18, true); SFX.warn();
+    addTele({ type: 'circle', x: e.x, y: e.y, r: WB.BOLT_R, dur: WB.BOLT_T, owner: e, follow: true, col: '120,210,255', onFire: () => wbBolt(e, pulled) });
   } });
+}
+function wbBoltFx(x1, y1, x2, y2, col, w) { // молния 4.2: крупнее и дольше обычной, без общего предела в 6 штук
+  const pts = [], n = 11, dx = x2 - x1, dy = y2 - y1, L = Math.hypot(dx, dy) || 1, nx = -dy / L, ny = dx / L;
+  for (let i = 0; i <= n; i++) { const t = i / n, off = (i === 0 || i === n) ? 0 : rand(-1, 1) * Math.min(26, L * 0.1); pts.push([x1 + dx * t + nx * off, y1 + dy * t + ny * off]); }
+  if (G.bolts.length < 16) G.bolts.push({ pts, col, w, life: 0.6, max: 0.6 });
 }
 function wbBolt(e, pulled) { // 4.2: молния по целям рядом; кто не был притянут (стоял на островке) — урон вчетверо ниже
   const d = dist(hero.x, hero.y, e.x, e.y);
-  for (let i = 0; i < 6; i++) { const a = i / 6 * TAU + rand(-0.3, 0.3), r = rand(60, WB.BOLT_R), x = e.x + Math.cos(a) * r, y = e.y + Math.sin(a) * r * 0.62; addBolt(x, y - 420, x, y, '120,210,255', 3); }
-  if (d < WB.BOLT_R && wbHit()) { addBolt(hero.x, hero.y - 420, hero.x, hero.y - 20, '160,230,255', 4); damageHero(e.dmg * 2.5 * wbDmgK(e) * (pulled ? 1 : 0.25), e, 'thunder'); }
-  P('ring', e.x, e.y, 0, 0, 0.5, WB.BOLT_R, '120,210,255'); addShake(8); SFX.boom(); // без вспышки экрана: умение повторяется часто
+  wbBoltFx(e.x, e.y - 520, e.x + e.face * 30, e.y - 120, '140,220,255', 6); // в поднятый меч
+  for (let i = 0; i < 7; i++) { const a = i / 7 * TAU + rand(-0.3, 0.3), r = rand(70, WB.BOLT_R), x = e.x + Math.cos(a) * r, y = e.y + Math.sin(a) * r * 0.62; wbBoltFx(x, y - 460, x, y, '120,210,255', 4); burst(x, y, 6, '120,210,255', 140, 0.4, 3, 'glow'); }
+  if (d < WB.BOLT_R && wbHit()) { wbBoltFx(hero.x, hero.y - 460, hero.x, hero.y - 20, '160,230,255', 5); damageHero(e.dmg * 2.5 * wbDmgK(e) * (pulled ? 1 : 0.25), e, 'thunder'); }
+  P('ring', e.x, e.y, 0, 0, 0.5, WB.BOLT_R, '120,210,255'); P('ring', e.x, e.y, 0, 0, 0.7, WB.BOLT_R * 1.3, '90,160,255'); addShake(10); SFX.boom(); // без вспышки экрана: умение повторяется часто
   e.cast = null; e.state = 'move'; e.cd = 2.6;
 }
 function wbSlam(e, dx, dy, d) { // 4.3: мощный удар перед собой — расталкивает и оставляет непроходимые камни на 15 с

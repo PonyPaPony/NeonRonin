@@ -33,9 +33,12 @@ def test_threshold_saved_once(page):
 def test_pull_and_bolt(page):
     run(page, PREP + "G.god = false; ST.reduce = 0; hero.hp = ST.maxHp = 1e12; B.dmg = 1000; hero.iframe = 0;")
     run(page, "hero.x = B.x + 300; hero.y = B.y; wbPull(B); const o = G.telegraphs[G.telegraphs.length - 1]; o.t = o.dur; updateTelegraphs(0.001);")
-    r = js(page, "[Math.round(dist(hero.x, hero.y, B.x, B.y)), Math.round(ST.maxHp - hero.hp)]")
-    assert r[0] == 130 and 2000 < r[1] < 3200                                         # притянута и получила полный удар
-    run(page, "hero.hp = ST.maxHp; hero.iframe = 0; hero.x = B.x + 40; hero.y = B.y; wbPull(B); const o2 = G.telegraphs[G.telegraphs.length - 1]; o2.t = o2.dur; updateTelegraphs(0.001);")
+    r = js(page, "[Math.round(dist(hero.x, hero.y, B.x, B.y)), Math.round(ST.maxHp - hero.hp), G.telegraphs.length, B.cast]")
+    assert r == [130, 0, 1, 'pull']                                                   # притянута; молния 4.2 — после круга-предупреждения
+    run(page, "const o = G.telegraphs[G.telegraphs.length - 1]; o.t = o.dur; updateTelegraphs(0.001);")
+    r = js(page, "[Math.round(ST.maxHp - hero.hp), G.bolts.length >= 8, B.cast]")
+    assert 2000 < r[0] < 3200 and r[1] and r[2] is None                              # полный удар, молнии видны
+    run(page, "hero.hp = ST.maxHp; hero.iframe = 0; hero.x = B.x + 40; hero.y = B.y; wbPull(B); for (let k = 0; k < 2; k++) { const o2 = G.telegraphs[G.telegraphs.length - 1]; o2.t = o2.dur; updateTelegraphs(0.001); }")
     r = js(page, "[Math.round(dist(hero.x, hero.y, B.x, B.y)), Math.round(ST.maxHp - hero.hp)]")
     assert r[0] < 100 and 500 < r[1] < 800                                           # на островке: не притянута, урон вчетверо ниже
 
