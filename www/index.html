@@ -88,6 +88,14 @@ button.big{padding:10px 16px;font-size:14px;border-radius:12px}
 #vl-card{padding:12px 14px;border-radius:14px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);font-size:13.5px;line-height:1.45}
 #vl-card h4{margin:0 0 2px;font-size:17px}#vl-card .who{color:#8fe8ff;margin-bottom:8px}
 #vl-card .st{padding:5px 8px;border-radius:8px;margin:3px 0;color:#aab2d6}#vl-card .st.cur{background:rgba(143,232,255,.12);color:#eaf8ff}#vl-card .st.got{color:#ffd76a}
+#vl-guild{margin-top:12px;font-size:13px}#vl-guild .gl-top{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;margin-bottom:10px;color:#c8d4ea}#vl-guild .gl-top b{color:#ffd76a}
+#vl-guild .gl-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:10px}
+#vl-guild .gl-c{padding:10px 12px;border-radius:14px;background:rgba(255,255,255,.04);border:2px solid var(--rc);line-height:1.4}#vl-guild .gl-c.rb{border-image:linear-gradient(90deg,#ff4a6a,#ffd76a,#5ee08a,#5aa8ff,#b07cff) 1}
+#vl-guild .gl-h{display:flex;gap:8px;align-items:center}#vl-guild .gl-ic{font-size:28px}#vl-guild .gl-h b{font-size:15px}#vl-guild .gl-h i{color:#9aa3c9;font-size:12px}
+#vl-guild .gl-q{color:var(--rc);font-weight:700;font-size:12px}#vl-guild .gl-xp{height:4px;border-radius:2px;background:rgba(255,255,255,.1);margin:4px 0}#vl-guild .gl-xp i{display:block;height:100%;background:#8fe8ff;border-radius:2px}
+#vl-guild .gl-l{font-size:12px;color:#c8d4ea;margin-top:3px}#vl-guild .gl-l u{text-decoration:none;color:#8fe8ff}#vl-guild .gl-st{font-size:11px;color:#9aa3c9;margin-top:4px}
+#vl-guild .gl-b{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}#vl-guild .gl-b button{font-size:12px;padding:5px 10px}#vl-guild .gl-b button.arm{background:rgba(255,120,120,.25);border-color:#ff8a8a}
+#vl-guild .gl-sec{margin:14px 0 6px}#vl-guild .gl-empty{padding:14px;border-radius:12px;background:rgba(255,255,255,.03);color:#9aa3c9}
 #vl-card .why{margin-top:8px;color:#ffb36b}#vl-card .vb{margin-top:10px;display:flex;flex-direction:column;gap:6px}
 @media (max-height:520px){#vl-map{grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:6px}#vl-map button{min-height:44px;padding:5px 8px;font-size:11.5px}#vl-map button .vi{font-size:16px}.vl-body{gap:10px;margin-top:6px}}
 .star-n{color:#ffd76a;font-weight:700;margin-left:4px}.starb{border-color:rgba(255,215,110,.55)!important}
@@ -417,6 +425,7 @@ body.in-tower .tab.active{background:linear-gradient(180deg,rgba(255,70,140,.5),
       <div><div class="ctitle">Участки</div><div id="vl-map"></div><div class="ctitle" style="margin-top:12px">Стройка</div><div id="vl-queue"></div></div>
       <div id="vl-card"></div>
     </div>
+    <div id="vl-guild" class="hidden"></div>
   </div>
 </div>
 
@@ -6689,7 +6698,7 @@ const wbOpen = () => wbUnlocked() && (wbSaturday() || !!(S.wb && S.wb.force));
 const wbMaxHp = () => WB.HP;
 function wbNextSat() { const p = kyivParts(); const wd = new Date(Date.UTC(p.y, p.m - 1, p.d)).getUTCDay(); return (6 - wd + 7) % 7 || 7; } // дней до следующей субботы
 // ---------- Сохранение: S.wb ----------
-function wbNewDay(day) { return { day, lost: 0, zt: [0, 0, 0, 0], th: 0, ph: 0, killed: false, dmg: 0, ft: 0, zw: [0, 0, 0, 0] }; } // dmg/ft — урон и время боя с боссом за день, zw — сколько реально шла каждая зона
+function wbNewDay(day) { return { day, lost: 0, zt: [0, 0, 0, 0], th: 0, ph: 0, killed: false, dmg: 0, ft: 0, zw: [0, 0, 0, 0], hire: false }; } // hire — новичок в Гильдию за этого босса уже пришёл // dmg/ft — урон и время боя с боссом за день, zw — сколько реально шла каждая зона
 function fixWb() {
   let W = S.wb; if (!W || typeof W !== 'object') W = S.wb = {};
   W.force = !!W.force; W.fromLoc = [1, 2, 3].includes(W.fromLoc) ? W.fromLoc : 1;
@@ -6698,7 +6707,7 @@ function fixWb() {
   W.anc = Array.isArray(W.anc) ? [...new Set(W.anc.filter(id => typeof id === 'string' && id.startsWith('anc')))] : []; // открытые древние чары (проверка по ENCH — в fixSlots, после объявления)
   const D = W.d;
   if (D && (typeof D !== 'object' || typeof D.day !== 'string')) W.d = null;
-  else if (D) { D.lost = clamp(+D.lost || 0, 0, wbMaxHp()); if (!Array.isArray(D.zt) || D.zt.length !== 4) D.zt = [0, 0, 0, 0]; D.zt = D.zt.map(v => clamp(+v || 0, 0, 3600)); D.th = clamp(D.th | 0, 0, 10); D.ph = (D.ph | 0) & 15; D.killed = !!D.killed; D.dmg = Math.max(0, +D.dmg || 0); D.ft = Math.max(0, +D.ft || 0); if (!Array.isArray(D.zw) || D.zw.length !== 4) D.zw = [0, 0, 0, 0]; D.zw = D.zw.map(v => Math.max(0, +v || 0)); }
+  else if (D) { D.lost = clamp(+D.lost || 0, 0, wbMaxHp()); if (!Array.isArray(D.zt) || D.zt.length !== 4) D.zt = [0, 0, 0, 0]; D.zt = D.zt.map(v => clamp(+v || 0, 0, 3600)); D.th = clamp(D.th | 0, 0, 10); D.ph = (D.ph | 0) & 15; D.killed = !!D.killed; D.hire = !!D.hire; D.dmg = Math.max(0, +D.dmg || 0); D.ft = Math.max(0, +D.ft || 0); if (!Array.isArray(D.zw) || D.zw.length !== 4) D.zw = [0, 0, 0, 0]; D.zw = D.zw.map(v => Math.max(0, +v || 0)); }
 }
 function wbDay() { const W = S.wb, key = kyivDay(); if (!W.d || W.d.day !== key) W.d = wbNewDay(key); return W.d; } // прогресс дня: новая суббота — всё заново
 // ---------- Вход и выход ----------
@@ -6838,6 +6847,7 @@ function wbThTick() { // каждые 10% отнятого за день здо�
 function wbBossKilled(e) {
   const g = G.wb, D = wbDay(), W = S.wb; D.killed = true; D.lost = e.maxHp;
   const th = 10 - D.th; D.th = 10; const anc = 1 + (Math.random() < WB.ANC_P2 ? 1 : 0);
+  wbHireOnKill(D);
   const tearX = ST.allyTear > 0 && Math.random() < ST.allyTear ? 1 : 0; // аура Искателя: шанс +1 «Слезы мастера»
   W.frM += th + WB.FR_KILL; W.frA += anc; W.tears += WB.TEARS_KILL + tearX;
   g.boss = null; G.telegraphs.length = 0; WORLD.obstacles = WORLD.obstacles.filter(o => o.kind !== 'wbrock');
@@ -6882,7 +6892,7 @@ function wbFreeze(i) { // заморозка арены на 3 с: героин�
   if (G.autoHunt) { G.autoAnchor = { x: WB.CX - 300, y: WB.CY }; G.autoTarget = null; }
   burst(hero.x, hero.y - 30, 24, '150,220,255', 220, 0.7, 3, 'glow'); addShake(6); SFX.boom(); // вместо вспышки — мягкое ледяное покрывало (drawWbFx)
   banner(`❄ Арена заморожена · ${Math.round(WB.TH[i - 1] * 100)}%`, 'Тэнрай сковал арену льдом и отбросил тебя к холлу · позови союзника — или через 3 секунды лёд растает сам');
-  wbCallOpen(i);
+  wbCallOpen(i); if (S.guild) S.guild.fame++; // слава Гильдии: +1 за пройденный порог
 }
 function wbBossUpdate(e, dt, dx, dy, d) {
   const g = G.wb; e.x = clamp(e.x, WB.AX0 + 80, WB.AX1 - 80); e.y = clamp(e.y, WB.AY0 + 90, WB.AY1 - 40); e.kx = e.ky = 0;
@@ -7181,12 +7191,13 @@ function wbTabHtml() {
     <small>Каждую субботу (00:00–23:59 по Киеву). Полоска здоровья босса общая на весь день: выходы и поражения её не сбрасывают. Своё снаряжение; руны, звёзды и деревня действуют.</small>
     <span class="tv-st">${open ? 'Босс на арене — сегодня суббота' : `Следующий приход: через ${n} ${n === 1 ? 'день' : n < 5 ? 'дня' : 'дней'} (суббота)`}</span>
     ${open && W.d && W.d.day === kyivDay() ? `<span class="tv-st">Сегодня: зон пройдено ${4 - wbZonesLeft()}/4 · отнято ${W.d.th * 10}%${W.d.killed ? ' · босс повержен ✓' : ''}</span>${W.d.ft > 0 || W.d.zw.some(v => v > 0) ? `<small style="display:block;color:#9aa3c9">Зоны шли: ${W.d.zw.map((v, i) => `${i + 1}) ${mmss(v)}`).join(' · ')} · бой с боссом ${mmss(W.d.ft)}, урон ${fmt(W.d.dmg)} (${fmt(wbDps(W.d.dmg, W.d.ft))}/с)</small>` : ''}` : ''}
-    <button class="primary big" style="margin-top:10px" data-act="wbenter" ${open ? '' : 'disabled'}>⚔ На арену</button>${wbRewardsHtml()}</div>`;
+    <button class="primary big" style="margin-top:10px" data-act="wbenter" ${open ? '' : 'disabled'}>⚔ На арену</button>${vStep('guild') >= 1 ? ` <button style="margin-top:10px" data-act="wbguild">⚔ Гильдия · ${S.guild.adv.length}/${guildSlots()}</button>` : ''}${wbRewardsHtml()}</div>`;
 }
 function wbTravelClick(b) {
   const act = b.dataset.act;
   if (act === 'wbenter') { closeTravel(); wbEnter(); return true; }
   if (act === 'wbexit') { closeTravel(); wbExit(false); return true; }
+  if (act === 'wbguild') { closeTravel(); openGuild(); return true; }
   if (act === 'wbswap') { const id = b.dataset.id, k = 'wbswap:' + id; if (wbArm(k)) { wbExchange(id); renderTravel(); } return true; }
   return false;
 }
@@ -7336,12 +7347,12 @@ function allySpawn(a, x, y) { // на арене не больше двух: н�
   return al;
 }
 function wbCallOpen(i) { // окно «Позвать на помощь» на пороге (пока арена заморожена)
-  const g = G.wb; g.call = { th: i, cards: wbCallCards() }; renderWbCall();
+  const g = G.wb; g.call = { th: i, cards: wbCallCards() }; g.call0 = i; renderWbCall();
 }
 function wbCallClose() { if (G.wb) G.wb.call = null; const el = $('#wb-call'); if (el) el.classList.add('hidden'); }
 function wbCallPick(k) { // выбранный союзник рассеивает заморозку — бой продолжается сразу
   const g = G.wb; if (!g || !g.call || !(g.frzT > 0)) return false; const a = g.call.cards[k]; if (!a) return false;
-  wbCallClose(); const al = allySpawn(a, hero.x + 70, hero.y + 20);
+  wbCallClose(); const al = allySpawn(a, hero.x + 70, hero.y + 20); setTimeout(() => wbHireRoll(g.call0 || 1, a), 900);
   g.frzT = 0; if (g.boss) g.boss.wbFrz = G.time; hero.iframe = Math.min(hero.iframe, 0.6);
   const f = a.fem ? 'а' : ''; banner(`${ADV_ROLES[a.role].icon} ${advFull(a)} рассеял${f} лёд!`, `${ADV_RAR[a.rar].name} ${ADV_ROLES[a.role].name.toLowerCase()} · ур. ${a.lvl}${a.guest ? ' · гость' : ' · из твоей Гильдии'} · бой продолжается`);
   SFX.up(); addShake(4); burst(al.x, al.y - 30, 30, '150,220,255', 260, 0.7, 3, 'glow'); return true;
@@ -7457,6 +7468,66 @@ function allySeekerOff(i) { // пассивка Искателя: шанс от�
   if (g.modOff[i]) return sk.a.name; if (g.modTried[i]) return null; g.modTried[i] = 1; // одна попытка на зону за заход
   if (Math.random() >= advPas(sk.a)) return null; g.modOff[i] = 1; return sk.a.name;
 }
+// ---------- Этап 4: найм, слава Гильдии, скамья, окно Гильдии ----------
+const ADV_SK_TXT = {
+  guard: L => `🚩 Баннер раз в 20 с на ${Math.round(6 + 6 * auraK(L))} с: урон по своим в круге −${Math.round((0.10 + 0.20 * auraK(L)) * 100)}%`,
+  support: L => `🌸 Раз в ${Math.round((8 - 4 * auraK(L)) * 10) / 10} с лечит самого раненого на ${Math.round((0.08 + 0.12 * auraK(L)) * 100)}% HP`,
+  fighter: L => `🔨 Могучий удар раз в 12 с: защита цели −${Math.round((0.10 + 0.20 * auraK(L)) * 100)}% на ${Math.round(4 + 4 * auraK(L))} с`,
+  hunter: L => '🏹 Каждый выстрел подряд по цели +1% урона ей (до 99); перезарядка — стаки теряют половину',
+  seeker: L => `🧭 Раз в ${Math.round(25 - 13 * auraK(L))} с повторяет умение роли, которой нет в бою (сила ${Math.round((0.4 + 0.4 * auraK(L)) * 100)}%)`,
+};
+const ADV_PAS_TXT = { guard: 'не уходит в холл от смертельного удара', support: 'критическое лечение ×2', fighter: 'мгновенный дополнительный удар', hunter: 'обойма', seeker: 'снимает модификатор зоны при входе' };
+const advPasLine = a => a.role === 'hunter' ? `обойма ${ADV_RAR[a.rar].clip} выстрелов` : `${Math.round(advPas(a) * 100)}% — ${ADV_PAS_TXT[a.role]}`;
+function guildRecruit(a, why) { // новичок: в Гильдию или на скамью
+  if (typeof why === 'function') why = why(a); const where = guildAdd(a); S.guild.st.hired++; save(); const R = ADV_ROLES[a.role], Q = ADV_RAR[a.rar];
+  setTimeout(() => vSayBox('Гильдия авантюристов', `${R.icon} <b style="color:${Q.col}">${advFull(a)}</b> — ${Q.name.toLowerCase()} ${R.name.toLowerCase()}, ур. ${a.lvl} — ${why} и хочет вступить в Гильдию!<br>${where === 'adv' ? '✓ Теперь в твоей Гильдии.' : `Мест нет — ждёт на скамье ${GUILD.BENCH_DAYS} дней: в окне Гильдии можно взять вместо кого-то.`}`, '⚔'), 400);
+  SFX.up(); return where;
+}
+function wbHireRoll(k, a) { // на пороге № k (80% → 1 … 20% → 4) — шанс 5% × k; не больше одного новичка за босса
+  const D = wbDay(); if (vStep('guild') < 1 || D.hire || !a) return false; if (Math.random() >= 0.05 * k) return false;
+  D.hire = true;
+  if (a.guest) { delete a.guest; a.id = S.guild.nid++; a.st = { f: 1, dmg: 0, heal: 0 }; a.born = Date.now(); guildRecruit(a, x => `бил${x.fem ? 'ась' : 'ся'} рядом с тобой`); }
+  else guildRecruit(advMake(), x => `услышал${x.fem ? 'а' : ''} о славе Гильдии`);
+  return true;
+}
+function wbHireOnKill(D) { // слава +3; на порогах не вышло — за победу шанс 100% − 5% × занятые места
+  if (!S.guild) return; S.guild.fame += 3; if (vStep('guild') < 1 || D.hire) return;
+  if (Math.random() < 1 - 0.05 * S.guild.adv.length) { D.hire = true; guildRecruit(advMake(), x => `видел${x.fem ? 'а' : ''} твою победу над Тэнраем`); }
+}
+function gArm(act) { const c = G.gConfirm, now = performance.now(); if (c && c.act === act && now - c.t >= 300 && now - c.t <= 3000) { G.gConfirm = null; return true; } if (!(c && c.act === act && now - c.t < 300)) { const rc = G.gConfirm = { act, t: now }; setTimeout(() => { if (G.gConfirm === rc) { G.gConfirm = null; renderVillage(); } }, 3050); } return false; }
+const gArmed = act => { const c = G.gConfirm; return c && c.act === act && performance.now() - c.t <= 3000; };
+function advCardHtml(a, bench) {
+  const R = ADV_ROLES[a.role], Q = ADV_RAR[a.rar], cap = advCap(a), full = a.lvl >= cap, B = (act, txt, cls = '') => `<button class="${cls}" data-act="${act}" data-id="${a.id}">${txt}</button>`;
+  let btn = '';
+  if (bench) { const free = S.guild.adv.length < guildSlots(); btn += free ? B('gin', '⬆ В Гильдию', 'primary') : B('grepl', G.gRepl === a.id ? '✕ Отмена замены' : '⇄ Взять вместо…', G.gRepl === a.id ? 'arm' : ''); }
+  else { if (G.gRepl != null) btn += B('gswap', '⇄ Заменить на новичка', 'primary'); if (a.role === 'seeker') btn += B('gtake', S.guild.seeker === a.id ? '🧭 С собой ✓' : '🧭 Взять с собой', S.guild.seeker === a.id ? 'primary' : ''); }
+  btn += B('grel', gArmed('grel:' + a.id) ? 'Точно отпустить?' : 'Отпустить', gArmed('grel:' + a.id) ? 'arm' : '');
+  const days = bench ? Math.max(0, Math.ceil((a.until - Date.now()) / 864e5)) : 0;
+  return `<div class="gl-c${Q.rainbow ? ' rb' : ''}" style="--rc:${Q.col}"><div class="gl-h"><span class="gl-ic">${R.icon}</span><div><b>${a.name}</b> <i>«${a.nick}»</i><div class="gl-q">${Q.name} · ${R.name} · ур. ${a.lvl}/${cap}${bench ? ` · на скамье ещё ${days} дн.` : ''}</div></div></div>
+    <div class="gl-xp"><i style="width:${full ? 100 : Math.round(a.xp / advXpNeed(a.lvl) * 100)}%"></i></div>
+    <div class="gl-l"><u>Аура:</u> ${auraTxt(a.role, a.lvl)}</div><div class="gl-l"><u>Умение:</u> ${ADV_SK_TXT[a.role](a.lvl)}</div><div class="gl-l"><u>Пассивка:</u> ${advPasLine(a)}</div>
+    <div class="gl-l"><u>Снаряжение:</u> ⚔ ${a.g[0]} · 🛡 ${a.g[1]} · 🧿 ${a.g[2]} <small style="color:#9aa3c9">(урон ${fmt(advDps(a))}/с)</small></div>
+    <div class="gl-st">Боёв: ${a.st.f} · урон ${fmt(a.st.dmg)}${a.st.heal ? ' · лечение ' + fmt(a.st.heal) : ''}</div><div class="gl-b">${btn}</div></div>`;
+}
+function renderGuild() {
+  const g = S.guild, st = guildFameStars(), nx = GUILD.FAME[st];
+  let h = `<div class="gl-top"><button data-act="gback">← Деревня</button><span>Слава: <b>${'★'.repeat(st)}${'☆'.repeat(GUILD.FAME.length - st)}</b> ${g.fame}${nx ? ' / ' + nx : ''}</span><span>Места: <b>${g.adv.length}/${guildSlots()}</b></span><span>Нанято всего: ${g.st.hired}</span></div>`;
+  h += `<small style="color:#9aa3c9;display:block;margin-bottom:8px">Авантюристы приходят на порогах Мирового босса (80/60/40/20%) и после победы над ним. Чем выше слава, тем чаще редкие. Позвать на помощь можно на каждом пороге.</small>`;
+  h += g.adv.length ? `<div class="gl-list">${g.adv.map(a => advCardHtml(a, false)).join('')}</div>` : `<div class="gl-empty">Пока никого. Позови гостей на помощь в бою с Мировым боссом — кто-то из них может захотеть остаться.</div>`;
+  if (g.bench.length) h += `<div class="ctitle gl-sec">Скамья · ждут места ${GUILD.BENCH_DAYS} дней</div><div class="gl-list">${g.bench.map(a => advCardHtml(a, true)).join('')}</div>`;
+  $('#vl-guild').innerHTML = h;
+}
+function guildClick(b) { // кнопки окна Гильдии; true — обработано (перерисовка внутри)
+  const act = b.dataset.act, id = +b.dataset.id; if (!act || act[0] !== 'g' || act === 'gopen') return false;
+  if (act === 'gback') { G.vGuild = false; G.gRepl = null; SFX.click(); }
+  else if (act === 'grel') { if (gArm('grel:' + id)) { const a = guildFind(id) || benchFind(id); guildRelease(id); if (G.gRepl === id) G.gRepl = null; save(); a && toast(`${ADV_ROLES[a.role].icon} ${advFull(a)} покинул${a.fem ? 'а' : ''} Гильдию — удачи в пути!`); SFX.click(); } }
+  else if (act === 'gin') { if (guildPromote(id)) { save(); SFX.up(); } else SFX.fail(); }
+  else if (act === 'grepl') { G.gRepl = G.gRepl === id ? null : id; SFX.click(); }
+  else if (act === 'gswap') { if (G.gRepl != null && guildPromote(G.gRepl, id)) { G.gRepl = null; save(); SFX.up(); } else SFX.fail(); }
+  else if (act === 'gtake') { S.guild.seeker = S.guild.seeker === id ? null : id; save(); SFX.click(); }
+  renderVillage(); return true;
+}
+function openGuild() { if (offMap()) { toast('⚔ Гильдия — в Деревне на базе'); return; } if (vStep('guild') < 1) { toast('⚔ Сначала построй Гильдию авантюристов в Деревне'); return; } G.vGuild = true; G.gRepl = null; if (G.villageOpen) renderVillage(); else openVillage(); }
 function drawAllyGround(ctx, v, t) { // круг баннера Стража (мягкий, без мерцаний)
   const b = G.allyBanner; if (!b || b.t <= G.time) return; const k = clamp((b.t - G.time) / 0.6, 0, 1) * clamp((G.time - b.t0) / 0.3, 0, 1);
   ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = `rgba(90,156,255,${0.07 * k})`; ctx.strokeStyle = `rgba(158,196,255,${0.55 * k})`; ctx.lineWidth = 2.5;
@@ -7806,10 +7877,13 @@ function openVillage() {
   if (offMap()) { toast('🏯 Деревня осталась снаружи башни'); return; }
   if (G.villageOpen) return; G.villageOpen = true; G.vSel = G.vSel || 'ratusha'; $('#village').classList.remove('hidden'); renderVillage(); SFX.click();
 }
-function closeVillage() { if (!G.villageOpen) return; G.villageOpen = false; $('#village').classList.add('hidden'); save(); }
+function closeVillage() { if (!G.villageOpen) return; G.villageOpen = false; G.vGuild = false; G.gRepl = null; $('#village').classList.add('hidden'); save(); }
 function toggleVillage() { G.villageOpen ? closeVillage() : openVillage(); }
 function renderVillage() {
   if (!G.villageOpen) return; const v = S.village;
+  const gv = !!G.vGuild && v.crystal && vStep('guild') >= 1; $('#vl-guild').classList.toggle('hidden', !gv); $('.vl-body').classList.toggle('hidden', gv);
+  $('.vl-title').textContent = gv ? 'Гильдия авантюристов' : 'Деревня Аки'; $('.vl-emblem').textContent = gv ? '⚔' : '村';
+  if (gv) { $('#vl-sub').textContent = `${VB.guild.who} · шаг ${vStep('guild')}/5`; $('#vl-res').innerHTML = `<span class="res g"><i>¥</i>${fmt(S.gold)}</span><span class="res s"><i>◆</i>${fmt(S.souls)}</span><span class="res j"><i>✧</i>${fmt(S.jade)}</span>`; renderGuild(); return; }
   $('#vl-res').innerHTML = `<span class="res g"><i>¥</i>${fmt(S.gold)}</span><span class="res s"><i>◆</i>${fmt(S.souls)}</span><span class="res j"><i>✧</i>${fmt(S.jade)}</span>`;
   if (!v.crystal) {
     const n = vShardN();
@@ -7830,12 +7904,15 @@ function renderVillage() {
     h += `<div class="vb"><button class="primary" data-act="vbuild" data-id="${id}" ${cb.ok ? '' : 'disabled'}>🔨 Строить шаг ${nx}${vPrice(c)}<span class="sub">${vBuilding(id) ? 'уже строится' : vDur(vTime(id, nx))}</span></button></div>`;
     if (!cb.ok) h += `<div class="why">${cb.why}</div>`;
   } else h += `<div class="why" style="color:#ffd76a">Полностью восстановлено ✨</div>`;
+  if (id === 'guild' && s >= 1) h += `<div class="vb"><button class="primary" data-act="gopen">⚔ Открыть Гильдию · авантюристов ${S.guild.adv.length}/${guildSlots()}${S.guild.bench.length ? ' · на скамье ' + S.guild.bench.length : ''}</button></div>`;
   $('#vl-card').innerHTML = h;
 }
 $('#village').addEventListener('click', ev => {
   const b = ev.target.closest('[data-act]'); if (!b || b.disabled) return; const act = b.dataset.act;
   if (act === 'close') { closeVillage(); return; }
   if (act === 'vsel') { G.vSel = b.dataset.id; SFX.click(); }
+  else if (act === 'gopen') { G.vGuild = true; G.gRepl = null; SFX.click(); }
+  else if (guildClick(b)) return;
   else if (act === 'vbuild') { if (vStartBuild(b.dataset.id)) { SFX.up(); toast(`🔨 Стройка началась: <b>${VB[b.dataset.id].name}</b>`); } else SFX.fail(); }
   renderVillage();
 });
