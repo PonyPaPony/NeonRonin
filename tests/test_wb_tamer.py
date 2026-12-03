@@ -104,3 +104,11 @@ def test_expedition_chance(page):
 def test_figures_draw(page):
     run(page, "const c = document.createElement('canvas').getContext('2d'); drawAdvFig(c, {role: 'tamer', fem: true, id: 1}, 1, {moving: true, anim: 0.2, swing: 0.5}); drawAdvFig(c, {role: 'wolf', id: 2}, 1, {moving: true, anim: 0.3});")
     assert page.errors == []
+
+
+def test_uzy_console_and_panel(page):
+    run(page, PREP + MK + PET + "window.T = mk('tamer', 50, 5); runCmd('uzy'); G.wb.callT = 0; wbCallTick(1);")
+    b = js(page, "bondInfo()")
+    assert b['pet'] == 'cat' and len(b['rows']) == 5 and all(r['name'] and r['k'] == 1 and r['src'] == 'Петовод' for r in b['rows'])
+    assert 'Узы 5/5' in js(page, "document.querySelector('#wb-call').textContent")
+    assert '40 ур.: «' in js(page, "document.querySelector('#c-log') ? document.querySelector('#c-log').textContent : cLog.textContent")

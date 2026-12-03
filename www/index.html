@@ -7389,7 +7389,7 @@ function renderWbCall() {
   const el = $('#wb-call'), g = G.wb; if (!el || !g || !wbCallOn()) return; const frz = g.frzT > 0, tot = Math.max(1, g.st.dmg);
   const cards = (g.pool || []).map((a, k) => { const R = ADV_ROLES[a.role], Q = ADV_RAR[a.rar];
     return `<button class="wc-card${Q.rainbow ? ' rb' : ''}" data-k="${k}" style="--rc:${Q.col}" title="${auraTxt(a.role, a.lvl)}"><span class="wc-ic">${R.icon}</span><span class="wc-tx"><b>${a.name}</b><span class="wc-q">${Q.name} · ${R.name} · ур. ${a.lvl}${a.guest ? ' · гость' : ' · ⚔'}</span></span></button>`; }).join('');
-  const on = G.allies.filter(al => !al.wolf).map(al => `<div class="wc-al${al.out > 0 ? ' out' : ''}">${ADV_ROLES[al.a.role].icon} ${al.a.name} · <b>${fmt(al.dmg || 0)}</b> (${Math.round((al.dmg || 0) / tot * 100)}%)${al.heal ? ` · 🌸 ${fmt(al.heal)}` : ''}${al.out > 0 ? ` · в холле ${Math.ceil(al.out)} с` : ''}</div>`).join('');
+  const on = G.allies.filter(al => !al.wolf).map(al => `<div class="wc-al${al.out > 0 ? ' out' : ''}">${ADV_ROLES[al.a.role].icon} ${al.a.name} · <b>${fmt(al.dmg || 0)}</b> (${Math.round((al.dmg || 0) / tot * 100)}%)${al.heal ? ` · 🌸 ${fmt(al.heal)}` : ''}${al.a.role === 'tamer' && !(al.out > 0) ? (() => { const b = bondInfo(), n = b.rows.filter(r => r.name && r.src === 'Петовод').length; return b.pet ? ` · 絆 Узы ${n}/${b.rows.length}` : ''; })() : ''}${al.out > 0 ? ` · в холле ${Math.ceil(al.out)} с` : ''}</div>`).join('');
   const h = `<div class="wc-t${frz ? ' frz' : ''}">${frz ? '❄ Позови — союзник растопит лёд' : `🤝 Позвать на помощь`}</div>${cards || '<div class="wc-none">Новый кандидат — на следующем пороге</div>'}${on ? `<div class="wc-sub">На арене · урон за заход</div>${on}` : ''}`;
   if (el._h !== h) { el.innerHTML = h; el._h = h; } el.classList.remove('hidden');
 }
@@ -7528,6 +7528,14 @@ function tamerCall(al) { // умение Петовода: не хватает �
 const tamerOnArena = () => (typeof wbIn === 'function' && wbIn() && G.allies) ? G.allies.find(o => o.a.role === 'tamer' && !(o.out > 0)) || null : null;
 function tamerBond() { // пассивка: «Узы» — точки древа по редкости (5 / +10 / +20 / +30 / все), сила 40% → 100% по уровню; только на арене
   const tm = tamerOnArena(); if (!tm) return {}; const n = [1, 2, 3, 4, 5, 5][tm.a.rar], k = 0.4 + 0.6 * auraK(tm.a.lvl), o = {}; for (let i = 0; i < n; i++) o[i] = k; return o;
+}
+function bondInfo() { // что сейчас даёт «Узы» (руны + Петовод на арене): точка древа, второй навык, сила, источник — для консоли и панели
+  const id = S.pets && S.pets.active, p = id && S.pets.owned[id]; if (!p) return { pet: null, rows: [] };
+  const bt = bondTiers(), tk = tamerBond(), rows = [];
+  for (let i = 0; i < 5; i++) { const rk = bt[i] != null ? BOND_K[bt[i]] : 0, tm = tk[i] || 0; if (!rk && !tm) continue; const c = p.picks[i]; let x = p.x2 && p.x2[i]; if (!(x === 0 || x === 1) && tm && (c === 0 || c === 1)) x = 1 - c;
+    const ok = (c === 0 || c === 1) && (x === 0 || x === 1) && x !== c && p.lvl >= PET_TIERS[i];
+    rows.push({ tier: PET_TIERS[i], k: Math.max(rk, tm), src: tm >= rk ? 'Петовод' : 'руна', name: ok ? PET_TREE[id][i][x].n : null, why: ok ? '' : p.lvl < PET_TIERS[i] ? `питомцу нужен ${PET_TIERS[i]}-й ур.` : !(c === 0 || c === 1) ? 'навык точки не выбран' : 'второй навык не выбран' }); }
+  return { pet: id, rows };
 }
 function tamerPetMul(fx) { // аура Петовода: числа навыков древа питомца сильнее (до +20%); счётные навыки и ульты не трогаем
   const A = G.allyAura && G.allyAura.tamer; if (!A || !tamerOnArena()) return; for (const k in fx) { const v = fx[k]; if (typeof v === 'number' && !BOND_COUNT[k] && !(Number.isInteger(v) && v >= 1)) fx[k] = v * (1 + A.pet); } /* целые — счётчики (удары, метки, стаки) */
@@ -8896,7 +8904,7 @@ function renderConsolePanel() {
     ['МИР', B('🗺 Открыть все карты', 'открыть всё') + ' Район: ' + [0, 1, 2, 3, 4].map(z => B(z ? String(z) : 'база', 'tp ' + z)).join('') + B('☠ Убить всех', 'killall') + B('🏯 Процветание', 'процветание') + ' Скорость: ' + [1, 2, 4].map(s => B('×' + s, 'speed ' + s, G.speed === s ? 'on' : '')).join('') + B('👑 Боссы', 'boss')],
     ['БАШНЯ', B('+2 заряда', 'tower') + ' Этаж: ' + [10, 50, 90].map(f => B(String(f), 'twfloor ' + f)).join('') + ' Уровень: ' + [8, 15, 25].map(l => B(String(l), 'twlvl ' + l)).join('')],
     ['МИРОВОЙ БОСС', B(`⚔ Суббота ${S.wb && S.wb.force ? '✓' : '✗'}`, 'wboss', S.wb && S.wb.force ? 'on' : '') + ' HP босса: ' + [1e9, 20e9, 200e9].map(v => B(fmt(v), 'wbhp ' + v)).join('') + B('↺ Сброс дня', 'wbreset') + B('↺ Сброс всего', 'wbreset all')],
-    ['ГИЛЬДИЯ', B(`⚔ Гильдия 5 мест`, 'guild 5') + ' Авантюрист: ' + ADV_ROLE_IDS.map(r => B(ADV_ROLES[r].icon + ' ' + ADV_ROLES[r].name, 'adv ' + r)).join('') + ' Легенда 50: ' + B('🔨', 'adv fighter 5 50') + B('🏹', 'adv hunter 5 50') + B('🐺', 'adv tamer 5 50') + B('★ Слава 150', 'fame 150')],
+    ['ГИЛЬДИЯ', B(`⚔ Гильдия 5 мест`, 'guild 5') + ' Авантюрист: ' + ADV_ROLE_IDS.map(r => B(ADV_ROLES[r].icon + ' ' + ADV_ROLES[r].name, 'adv ' + r)).join('') + ' Легенда 50: ' + B('🔨', 'adv fighter 5 50') + B('🏹', 'adv hunter 5 50') + B('🐺', 'adv tamer 5 50') + B('絆 Узы сейчас', 'uzy') + B('★ Слава 150', 'fame 150')],
     ['ЭКОНОМИКА', B(`🪙 Мидас ${SET.midas ? '✓' : '✗'}`, 'мидас', SET.midas ? 'on' : '') + B('¥ ◆ ✧ 💧 ✦ +много', 'богатство')],
     ['РУНЫ', Object.keys(RUNES).map(id => `<span class="c-rg"><span class="c-rune" style="color:${RUNES[id].col}">${RUNES[id].icon} ${RUNES[id].name}</span>` + [0, 1, 2, 3, 4, 5].map(r => `<button class="c-rk" style="border-color:${RRANK[r].col}" title="${RRANK[r].n}" data-cmd="rune ${id} ${r}">${r + 1}</button>`).join('') + '</span>').join('') + '<br>' + B('+100 фрагментов каждого ранга', 'rfrag all 100') + B('🧩 Открыть вкладку рун', 'руны') + '<br><span style="margin-right:4px">Набор под сочетание:</span>' + RCOMBO.map(c => `<button class="c-rk" title="${c.d}" data-cmd="combo ${c.id}">${{ w: '⚔', a: '◈', j: '💍' }[c.it]} ${c.n}</button>`).join('')],
   ];
@@ -9158,6 +9166,11 @@ function runCmd(line) {
       if (role && !ADV_ROLES[role]) return clog('adv guard|support|fighter|hunter|seeker|tamer [редкость 0–5] [уровень]', 'err'); fixGuild();
       const a = advMake({ role: role || null, rar: isNaN(rar) ? null : rar, lvl: isNaN(lvl) ? 1 : lvl }), where = guildAdd(a); save();
       clog(`${ADV_ROLES[a.role].icon} ${advFull(a)} — ${ADV_ROLES[a.role].name}, ${ADV_RAR[a.rar].name}, ур. ${a.lvl} → ${where === 'adv' ? 'в Гильдию' : 'на скамью'}`, 'ok'); break; }
+    case 'uzy': case 'узы': { const b = bondInfo(); if (!b.pet) return clog('Нет активного питомца', 'err'); const A = G.allyAura && G.allyAura.tamer && tamerOnArena(); /* что даёт «Узы» прямо сейчас */
+      clog(`絆 «Узы» · питомец ${PET_SP[b.pet] ? PET_SP[b.pet].name : b.pet}${A ? ` · аура Петовода: навыки +${Math.round(G.allyAura.tamer.pet * 100)}%` : ''}`, 'ok');
+      if (!b.rows.length) clog(tamerOnArena() ? 'Нет точек (проверь редкость Петовода)' : 'Нет: ни рун «Узы», ни Петовода на арене', 'err');
+      for (const r of b.rows) clog(`  ${r.tier} ур.: ${r.name ? `«${r.name}» ${Math.round(r.k * 100)}%` : '— ' + r.why} · ${r.src}`, r.name ? 'ok' : 'err');
+      clog('  PFX: ' + Object.entries(PFX).filter(([k, v]) => typeof v === 'number').map(([k, v]) => `${k}=${Math.round(v * 1000) / 1000}`).join(', ')); break; }
     case 'fame': fixGuild(); S.guild.fame = Math.max(0, has ? n | 0 : 150); clog(`⚔ Слава Гильдии: ${S.guild.fame} (${guildFameStars()}★)`, 'ok'); save(); break;
     case 'wboss': fixWb(); S.wb.force = has ? !!n : !S.wb.force; if (!S.unlock3 && WB_UNLOCK_LOC > 1) clog(`Арена откроется с ${WB_UNLOCK_LOC}-й карты (unlock3)`, 'err'); clog(`⚔ «Суббота» для Мирового босса: ${S.wb.force ? 'включена' : 'выключена'}`, 'ok'); save(); break;
     case 'wbhp': { fixWb(); WB.HP = has && n > 0 ? n : 200e9; fixWb(); const b = G.wb && G.wb.boss; if (b) { b.maxHp = wbMaxHp(); b.hp = Math.max(1, b.maxHp - wbDay().lost); } clog(`⚔ HP Мирового босса на день: ${fmt(WB.HP)} (до перезагрузки)`, 'ok'); break; }
