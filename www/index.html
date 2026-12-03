@@ -7572,7 +7572,7 @@ function advXp(a, xp, quiet) { // опыт с надписью о новом у�
   if (!a || a.guest) return 0; const up = advGainXp(a, xp);
   if (up && !quiet) toast(`${ADV_ROLES[a.role].icon} ${advFull(a)} — уровень ${a.lvl}${a.lvl >= advCap(a) ? ' (предел)' : ''}!`); return up;
 }
-const gearCost = (a, i) => { const n = a.g[i]; return { gold: Math.round(0.05 * V_GOLD[2] * villageGM() * Math.pow(1.6, n - 1)), finds: n + 1 >= 7 ? n - 5 : 0 }; }; // поздние уровни — ещё и редкие находки
+const gearCost = (a, i) => { const n = a.g[i]; return { gold: Math.round(0.15 * V_GOLD[2] * villageGM() * Math.pow(1.6, n - 1)), finds: n + 1 >= 7 ? n - 5 : 0 }; }; // поздние уровни — ещё и редкие находки
 function gearCan(a, i) { if (!a || a.g[i] >= GUILD.GEAR_MAX) return 'максимум'; const c = gearCost(a, i); if (S.gold < c.gold) return 'не хватает ¥'; if (S.guild.finds < c.finds) return 'нужны находки'; if (a.exp) return 'в экспедиции'; return ''; }
 function gearUp(id, i) { const a = guildFind(id); if (!a || towerIn() || gearCan(a, i)) return false; const c = gearCost(a, i); S.gold -= c.gold; S.guild.finds -= c.finds; a.g[i]++; save(); return true; }
 const GEAR_NM = ['⚔ Оружие', '🛡 Доспех', '🧿 Талисман'], GEAR_FX = ['урон +5,6%', 'здоровье +8%', 'сила умения +4%'];
@@ -7765,7 +7765,8 @@ function drawDpsMeter(ctx, sw, sh) {
   let k = 0; while (k < ev.length && now - ev[k].t > DPS_WIN) k++; if (k) ev.splice(0, k);
   const tot = {}; let sum = 0; for (const o of ev) { tot[o.s] = (tot[o.s] || 0) + o.d; sum += o.d; }
   const win = ev.length ? Math.min(DPS_WIN, Math.max(1, now - ev[0].t)) : DPS_WIN, rows = dpsRows(tot, sum);
-  const w = 210, h = 44 + Math.min(5, rows.length) * 18, x = sw - w - 14, y = Math.min(sh - h - 130, 222);
+  const pn = $('#wb-call'), off = wbIn() && pn && !pn.classList.contains('hidden') ? (pn.offsetWidth + 10) / (G.ui || 1) : 0; // панель «Позвать на помощь» справа — счётчик левее неё
+  const w = 210, h = 44 + Math.min(5, rows.length) * 18, x = sw - w - 14 - off, y = Math.min(sh - h - 130, 222);
   glass(ctx, x, y, w, h, 12); ctx.textAlign = 'left'; ctx.font = '700 12px "Segoe UI",sans-serif'; ctx.fillStyle = '#ffd0a0'; ctx.fillText('⚔ Урон в секунду', x + 12, y + 18);
   ctx.textAlign = 'right'; ctx.font = '800 15px "Segoe UI",sans-serif'; ctx.fillStyle = '#fff'; ctx.fillText(fmt(sum / win), x + w - 12, y + 19);
   if (!rows.length) { ctx.textAlign = 'left'; ctx.font = '600 11px "Segoe UI",sans-serif'; ctx.fillStyle = '#9aa3c9'; ctx.fillText('Пока нет урона за 10 с', x + 12, y + 36); return; }
