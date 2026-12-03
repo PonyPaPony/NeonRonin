@@ -5,7 +5,7 @@ SPY = """() => { window.__txt = []; window.__white = 0; const P = CanvasRenderin
     const fr = P.fill, rect = P.fillRect; const chk = function () { const s = String(this.fillStyle).toLowerCase(); if (window.__inV && (s === '#ffffff' || s === '#fff' || s === 'white') && this.globalAlpha > 0.3) window.__white++; };
     for (const n of ['drawVillagePlot', 'drawVillageGround', 'drawVillageLabels', 'vDecorExisting', 'drawVillageGoal', 'vDrawBossShard', 'drawShardLoot']) { const o = window[n]; window[n] = function (...a) { window.__inV = true; try { return o.apply(this, a); } finally { window.__inV = false; } }; }
     P.fill = function (...a) { chk.call(this); return fr.apply(this, a); }; P.fillRect = function (...a) { chk.call(this); return rect.apply(this, a); }; } }"""
-NEW = ['ratusha', 'tea', 'spring', 'shrine', 'house1', 'house2', 'house3', 'house4', 'palisade', 'tower1', 'tower2']
+NEW = ['ratusha', 'tea', 'spring', 'shrine', 'house1', 'house2', 'house3', 'house4', 'palisade', 'tower1', 'tower2', 'guild']
 
 
 def test_plots_inside_base_no_overlap(page):

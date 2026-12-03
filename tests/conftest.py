@@ -5,7 +5,7 @@ from playwright.sync_api import sync_playwright
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FIX = os.path.join(ROOT, 'tests', 'fixtures')
 IDS = ['ratusha', 'herald', 'forge', 'shop', 'nursery', 'tea', 'spring', 'shrine',
-       'house1', 'house2', 'house3', 'house4', 'palisade', 'tower1', 'tower2']
+       'house1', 'house2', 'house3', 'house4', 'palisade', 'tower1', 'tower2', 'guild']
 
 
 def _serve(path):

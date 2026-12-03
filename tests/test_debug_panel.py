@@ -32,7 +32,7 @@ def test_god_soul_stars_tree(page):
 
 def test_prosperity(page):
     run(page, UNL + "runCmd('процветание');")
-    assert js(page, "VILLAGE.every(b => S.village.steps[b.id] === V_MAX) && S.village.crystal && S.village.queue.length === 0") is True
+    assert js(page, "VILLAGE.every(b => S.village.steps[b.id] === vMax(b.id)) && S.village.crystal && S.village.queue.length === 0") is True
 
 
 def test_midas_keeps_resources(page):

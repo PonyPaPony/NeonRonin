@@ -1751,7 +1751,7 @@ function fixSlots() {
   if (!S.daily || typeof S.daily !== 'object' || typeof S.daily.day !== 'string') S.daily = null; else for (const k of ['board', 'nq', 'trials']) S.daily[k] = Math.max(0, S.daily[k] | 0);
   applyClassText(); fixPets(); refreshPetFx();
   if (!Array.isArray(S.quests.trials)) S.quests.trials = []; S.quests.trials = S.quests.trials.filter(q => q && Array.isArray(q.mods)); for (const q of S.quests.active) if (q.trial && !Array.isArray(q.mods)) q.mods = [];
-  fixTower(); fixVillage(); fixStars(); fixRunes(); fixWb();
+  fixTower(); fixVillage(); fixStars(); fixRunes(); fixWb(); fixGuild();
 }
 function loadSave() {
   try { const raw = localStorage.getItem(CFG.SAVE_KEY); if (raw) { const d = JSON.parse(raw); S = Object.assign(defaultSave(), d); } } catch (e) { S = defaultSave(); }
@@ -7170,6 +7170,92 @@ function wbTravelClick(b) {
   return false;
 }
 // =====================================================================
+//  БЛОК 11.19. ГИЛЬДИЯ АВАНТЮРИСТОВ (этап 1): авантюристы, редкость, слава, скамья, сохранение
+//  Проект — claude/wb-allies-design.md. Гильдия — постройка Деревни (5 шагов = 5 мест).
+// =====================================================================
+const GUILD = { BENCH_DAYS: 7, BENCH_MAX: 3, FAME: [10, 30, 60, 100, 150], XP0: 100, XP_K: 1.12, GEAR_MAX: 10 };
+const ADV_ROLES = {
+  guard:   { name: 'Страж',     icon: '🛡', col: '#5a9cff' },
+  support: { name: 'Поддержка', icon: '🌸', col: '#ff8ac8', fem: true }, // жрица-мико — всегда девушка
+  fighter: { name: 'Боец',      icon: '🔨', col: '#3c3a4c' },
+  hunter:  { name: 'Охотник',   icon: '🏹', col: '#4fd27a' },
+  seeker:  { name: 'Искатель',  icon: '🧭', col: '#f2f2f6' }, // только из особой экспедиции за влияние
+};
+const ADV_ROLE_IDS = Object.keys(ADV_ROLES);
+const ADV_RAR = [ // cap — предел уровня, pas — шанс особой пассивки, clip — обойма Охотника
+  { name: 'Новичок', col: '#e8e8f0', cap: 20, pas: 0.05, clip: 10, w: 50 },
+  { name: 'Обычный', col: '#5ee08a', cap: 25, pas: 0.08, clip: 15, w: 28 },
+  { name: 'Опытный', col: '#5aa8ff', cap: 30, pas: 0.12, clip: 22, w: 13 },
+  { name: 'Ветеран', col: '#b07cff', cap: 35, pas: 0.16, clip: 30, w: 6 },
+  { name: 'Мастер',  col: '#ffa040', cap: 40, pas: 0.20, clip: 40, w: 2.5 },
+  { name: 'Легенда', col: '#ff4a6a', cap: 50, pas: 0.25, clip: 50, w: 0.5, rainbow: true },
+];
+const ADV_NAMES_M = ['Харуто', 'Рэн', 'Сота', 'Юто', 'Хаято', 'Кайто', 'Рику', 'Такуми', 'Дайки', 'Сора', 'Кэнта', 'Мицуки', 'Акира', 'Синдзи', 'Тайга', 'Юма', 'Рё', 'Котаро', 'Хикару', 'Иссэй', 'Дзин', 'Кэйдзи', 'Масато', 'Нобу', 'Тору', 'Рюсэй', 'Ясуо'];
+const ADV_NAMES_F = ['Химари', 'Сакура', 'Юи', 'Мио', 'Аой', 'Рин', 'Хана', 'Мэй', 'Цумуги', 'Кохару', 'Юна', 'Сая', 'Нацуки', 'Ая', 'Хикари', 'Касуми', 'Момо', 'Тиё', 'Микото', 'Сидзука', 'Рэйна', 'Кая', 'Фуюми', 'Умэ', 'Харуна', 'Ёсино', 'Акико'];
+const ADV_NICKS = [['Тихий', 'Тихая'], ['Быстрая Стрела', 'Быстрая Стрела'], ['Северный Ветер', 'Северный Ветер'], ['Смелый', 'Смелая'], ['Весёлый', 'Весёлая'], ['Лунный', 'Лунная'], ['Неспящий', 'Неспящая'], ['Каменная Стена', 'Каменная Стена'],
+  ['Добрый', 'Добрая'], ['Зоркий', 'Зоркая'], ['Рассветный', 'Рассветная'], ['Звёздный', 'Звёздная'], ['Гром-Шаг', 'Гром-Шаг'], ['Ловкий', 'Ловкая'], ['Сакуровый', 'Сакуровая'], ['Неудержимый', 'Неудержимая'], ['Спокойный', 'Спокойная'], ['Искорка', 'Искорка'], ['Медовый', 'Медовая'], ['Горный', 'Горная']];
+const guildSlots = () => vStep('guild'); // шаг постройки = мест
+const advCap = a => ADV_RAR[a.rar].cap;
+const advXpNeed = lvl => Math.round(GUILD.XP0 * Math.pow(GUILD.XP_K, lvl));
+const advFull = a => `${a.name} «${a.nick}»`;
+function guildFameStars(f = S.guild ? S.guild.fame : 0) { let n = 0; for (const t of GUILD.FAME) if (f >= t) n++; return n; }
+function advRarWeights(stars = guildFameStars()) { // слава сдвигает шансы к редким: Легенда 0,5% → 3% на 5★
+  const k = stars / GUILD.FAME.length; return ADV_RAR.map((r, i) => i === 5 ? r.w * (1 + 5 * k) : i === 0 ? r.w * (1 - 0.4 * k) : r.w * (1 + k * i * 0.35));
+}
+function advRollRar(stars) { const w = advRarWeights(stars), sum = w.reduce((a, b) => a + b, 0); let x = Math.random() * sum; for (let i = 0; i < w.length; i++) { x -= w[i]; if (x < 0) return i; } return 0; }
+function advRollRole() { // мягко подталкиваем к ролям, которых в Гильдии ещё нет (не гарантия); Искатель при найме не выпадает
+  const have = new Set(S.guild.adv.map(a => a.role)), ids = ADV_ROLE_IDS.filter(r => r !== 'seeker'), w = ids.map(r => have.has(r) ? 1 : 2.5), sum = w.reduce((a, b) => a + b, 0);
+  let x = Math.random() * sum; for (let i = 0; i < ids.length; i++) { x -= w[i]; if (x < 0) return ids[i]; } return ids[0];
+}
+function advMake(o = {}) { // новый авантюрист: роль/редкость/уровень можно задать
+  const g = S.guild, role = ADV_ROLES[o.role] ? o.role : advRollRole(), rar = o.rar != null ? clamp(o.rar | 0, 0, 5) : advRollRar();
+  const fem = ADV_ROLES[role].fem ? true : o.fem != null ? !!o.fem : Math.random() < 0.5, used = new Set([...g.adv, ...g.bench].map(a => a.name));
+  const pool = (fem ? ADV_NAMES_F : ADV_NAMES_M).filter(n => !used.has(n)), nk = pick(ADV_NICKS);
+  return { id: g.nid++, role, rar, fem, name: pick(pool.length ? pool : fem ? ADV_NAMES_F : ADV_NAMES_M), nick: nk[fem ? 1 : 0], lvl: clamp(o.lvl | 0 || 1, 1, ADV_RAR[rar].cap), xp: 0, g: [1, 1, 1], born: Date.now(), st: { f: 0, dmg: 0, heal: 0 } };
+}
+function advGainXp(a, xp) { // опыт и уровни до предела редкости; возвращает число новых уровней
+  if (!a || !(xp > 0)) return 0; let up = 0; if (a.lvl >= advCap(a)) { a.xp = 0; return 0; }
+  a.xp += xp; while (a.lvl < advCap(a) && a.xp >= advXpNeed(a.lvl)) { a.xp -= advXpNeed(a.lvl); a.lvl++; up++; }
+  if (a.lvl >= advCap(a)) a.xp = 0; return up;
+}
+const guildFind = id => S.guild.adv.find(a => a.id === id) || null;
+const benchFind = id => S.guild.bench.find(a => a.id === id) || null;
+function guildAdd(a) { // в Гильдию, если есть место; иначе — на скамью на 7 дней (самый старый уходит, если скамья полна)
+  const g = S.guild; if (g.adv.length < guildSlots()) { g.adv.push(a); return 'adv'; }
+  a.until = Date.now() + GUILD.BENCH_DAYS * 864e5; g.bench.push(a); while (g.bench.length > GUILD.BENCH_MAX) g.bench.shift(); return 'bench';
+}
+function guildRelease(id) { const g = S.guild, n = g.adv.length + g.bench.length; g.adv = g.adv.filter(a => a.id !== id); g.bench = g.bench.filter(a => a.id !== id); if (g.seeker === id) g.seeker = null; return g.adv.length + g.bench.length < n; }
+function guildPromote(benchId, outId) { // со скамьи в Гильдию; если мест нет — вместо outId (тот уходит из Гильдии)
+  const g = S.guild, b = benchFind(benchId); if (!b) return false;
+  if (g.adv.length >= guildSlots()) { if (!guildFind(outId)) return false; guildRelease(outId); }
+  g.bench = g.bench.filter(a => a !== b); delete b.until; g.adv.push(b); return true;
+}
+function guildBenchTick(now = Date.now()) { const g = S.guild; if (!g) return; const n = g.bench.length; g.bench = g.bench.filter(a => a.until > now); if (g.bench.length !== n) save(); }
+function fixAdv(a, ids) {
+  if (!a || typeof a !== 'object' || !ADV_ROLES[a.role]) return null;
+  let id = a.id | 0; if (id <= 0 || ids.has(id)) return null; ids.add(id);
+  const rar = clamp(a.rar | 0, 0, 5), fem = ADV_ROLES[a.role].fem ? true : !!a.fem, nm = fem ? ADV_NAMES_F : ADV_NAMES_M;
+  const st = a.st && typeof a.st === 'object' ? a.st : {};
+  const r = { id, role: a.role, rar, fem, name: typeof a.name === 'string' && a.name ? a.name.slice(0, 24) : pick(nm), nick: typeof a.nick === 'string' && a.nick ? a.nick.slice(0, 24) : pick(ADV_NICKS)[fem ? 1 : 0],
+    lvl: clamp(a.lvl | 0, 1, ADV_RAR[rar].cap), xp: Math.max(0, +a.xp || 0), g: [0, 1, 2].map(i => clamp((Array.isArray(a.g) ? a.g[i] : 1) | 0, 1, GUILD.GEAR_MAX)), born: +a.born || Date.now(),
+    st: { f: Math.max(0, st.f | 0), dmg: Math.max(0, +st.dmg || 0), heal: Math.max(0, +st.heal || 0) } };
+  if (r.lvl >= ADV_RAR[rar].cap) r.xp = 0; if (a.until != null) r.until = +a.until || 0;
+  return r;
+}
+function fixGuild() {
+  let g = S.guild; if (!g || typeof g !== 'object') g = S.guild = {};
+  const ids = new Set();
+  g.adv = (Array.isArray(g.adv) ? g.adv : []).map(a => fixAdv(a, ids)).filter(Boolean); g.adv.forEach(a => delete a.until);
+  g.bench = (Array.isArray(g.bench) ? g.bench : []).map(a => fixAdv(a, ids)).filter(a => a && a.until > Date.now()); // срок на скамье вышел — ушёл
+  g.fame = Math.max(0, Math.floor(+g.fame || 0)); g.finds = Math.max(0, Math.floor(+g.finds || 0));
+  g.nid = Math.max(g.nid | 0, 1, ...[...ids].map(i => i + 1));
+  g.seeker = g.adv.some(a => a.id === g.seeker && a.role === 'seeker') ? g.seeker : null; // кого Аки берёт с собой с начала боя
+  const st = g.st && typeof g.st === 'object' ? g.st : {}; g.st = { fights: Math.max(0, st.fights | 0), hired: Math.max(0, st.hired | 0) };
+  const sl = guildSlots(); // мест меньше, чем авантюристов (консоль/импорт) — лишние на скамью
+  while (g.adv.length > sl) { const a = g.adv.pop(); a.until = Date.now() + GUILD.BENCH_DAYS * 864e5; g.bench.unshift(a); }
+  while (g.bench.length > GUILD.BENCH_MAX) g.bench.shift();
+}
+// =====================================================================
 //  БЛОК 11.13. ТРЕНИРОВОЧНОЕ ЧУЧЕЛО И ДПС-МЕТР
 //  Чучело стоит на базе (кроме башни): не атакует и не умирает, его здоровье и защита —
 //  как у обычного врага самого дальнего района текущей локации. Замер — 15 секунд.
@@ -7283,9 +7369,10 @@ const VILLAGE = [
   { id: 'palisade', name: 'Частокол',          icon: '🪵', who: '',                       kind: 'new',      costW: 1.0, timeW: 1.0 },
   { id: 'tower1',   name: 'Сторожевая вышка',  icon: '🗼', who: 'Дозорный Рё',            kind: 'new',      costW: 0.8, timeW: 1.2 },
   { id: 'tower2',   name: 'Сторожевая вышка',  icon: '🗼', who: 'Дозорная Аой',           kind: 'new',      costW: 0.8, timeW: 1.2 },
+  { id: 'guild',    name: 'Гильдия авантюристов', icon: '⚔', who: 'Мастер гильдии Рэйко', kind: 'new',      costW: 1.2, timeW: 1.2, max: 5 }, // 5 шагов = 5 мест (блок 11.19)
 ];
 const VB = Object.fromEntries(VILLAGE.map(b => [b.id, b]));
-const V_MAX = 3, V_LOC3 = 0.016; // в горах враги толстые: йен в минуту на единицу goldM ≈ в 40 раз меньше (замер авто-охотой)
+const V_MAX = 3, vMax = id => (VB[id] && VB[id].max) || V_MAX, V_LOC3 = 0.016; // в горах враги толстые: йен в минуту на единицу goldM ≈ в 40 раз меньше (замер авто-охотой)
 const baseW = () => (LOCS[S.loc] && LOCS[S.loc].baseW) || CFG.BASE_X;
 const vStep = id => (S.village && S.village.steps && S.village.steps[id]) | 0;
 const villageGM = () => Math.max(1, (S.village && S.village.peakGM) || 1);
@@ -7302,7 +7389,7 @@ function fixVillage() {
   const sh = Array.isArray(v.shards) ? v.shards : []; v.shards = [0, 1, 2, 3].map(i => !!sh[i]);
   v.crystal = !!v.crystal; v.intro = !!v.intro;
   const st = (v.steps && typeof v.steps === 'object') ? v.steps : {}; v.steps = {};
-  for (const b of VILLAGE) v.steps[b.id] = clamp(st[b.id] | 0, 0, V_MAX);
+  for (const b of VILLAGE) v.steps[b.id] = clamp(st[b.id] | 0, 0, vMax(b.id));
   v.peakGM = isFinite(+v.peakGM) && +v.peakGM > 0 ? +v.peakGM : 1;
   v.giftDay = typeof v.giftDay === 'string' ? v.giftDay : null;
   v.said = (v.said && typeof v.said === 'object') ? v.said : {};
@@ -7359,10 +7446,10 @@ function drawShardLoot(ctx, l, y, t) {
   drawShardGem(ctx, l.x, yy, 0.9);
 }
 // ---- Стройка: цены, ворота, таймеры, очередь ----
-const V_GOLD = [2750, 27500, 132000], V_TIME = [5 * 60e3, 60 * 60e3, 4 * 3600e3];
+const V_GOLD = [2750, 27500, 132000, 300000, 600000], V_TIME = [5 * 60e3, 60 * 60e3, 4 * 3600e3, 8 * 3600e3, 12 * 3600e3], V_SJ = [[1500, 200], [3000, 400], [5000, 700]]; // шаги 4–5 — только у Гильдии
 function vCost(id, step) {
   const b = VB[id], k = b.costW, c = { gold: Math.round(k * V_GOLD[step - 1] * villageGM()), souls: 0, jade: 0 };
-  if (step === 3) { c.souls = Math.round(1500 * k); c.jade = Math.round(200 * k); }
+  if (step >= 3) { const sj = V_SJ[step - 3]; c.souls = Math.round(sj[0] * k); c.jade = Math.round(sj[1] * k); }
   return c;
 }
 const vTime = (id, step) => V_TIME[step - 1] * VB[id].timeW * (vStep('ratusha') >= 3 ? 0.8 : 1);
@@ -7372,9 +7459,10 @@ function vCanBuild(id) {
   const no = why => ({ ok: false, why });
   if (!v.crystal) return no('Нужен кристалл защиты');
   const next = vStep(id) + 1;
-  if (next > V_MAX) return no('Уже на максимуме');
+  if (next > vMax(id)) return no('Уже на максимуме');
   if (vBuilding(id)) return no('Уже строится');
   if (id === 'ratusha') { if (next === 2 && !S.unlock2) return no('Откроется после Храмового квартала'); if (next === 3 && !S.unlock3) return no('Откроется после Горного пика'); }
+  else if (id === 'guild') { if (!wbUnlocked()) return no('Откроется вместе с Мировым боссом'); if (vStep('ratusha') < 3) return no('Сначала Ратуша: шаг 3'); }
   else if (vStep('ratusha') < next) return no(`Сначала Ратуша: шаг ${next}`);
   if (v.queue.length >= vSlots()) return no('Нет свободной бригады');
   const c = vCost(id, next);
@@ -7388,6 +7476,7 @@ function vStartBuild(id) {
   S.village.queue.push({ id, step, endTs: Date.now() + vTime(id, step) }); save(); return true;
 }
 function vTick() {
+  if (S.guild && S.guild.bench.length) guildBenchTick();
   const v = S.village; if (!v || !v.queue.length) return; const now = Date.now(); let done = false;
   for (const q of v.queue) { const full = vTime(q.id, q.step); if (q.endTs - now > full) q.endTs = now + full; } // часы перевели назад
   v.queue.sort((a, b) => a.endTs - b.endTs);
@@ -7439,6 +7528,7 @@ const VPLOTS = { // x — центр, y — линия земли, постро�
   house1: { x: 150, y: 470, w: 150, h: 120 }, house2: { x: 850, y: 470, w: 150, h: 120 },
   house3: { x: 150, y: 2580, w: 150, h: 120 }, house4: { x: 850, y: 2580, w: 150, h: 120 },
   tower1: { x: 900, y: 1600, w: 90, h: 180 }, tower2: { x: 900, y: 1990, w: 90, h: 180 }, // вышки — у стены, позиция = место следующей (vTowerSync)
+  guild: { x: 500, y: 2930, w: 220, h: 165 }, // Гильдия — внизу средней улицы, между сакурами
   palisade: { x: 965, y: 1800, w: 60, h: 140 }, // частокол — вдоль выхода из базы, участок = ворота
 };
 // ---- Частокол вдоль выхода из базы: настоящая стена, одни ворота на средней улице; вышки вдоль стены по числу шагов ----
@@ -7473,6 +7563,8 @@ const V_TXT = {
 };
 for (const id of ['house1', 'house2', 'house3', 'house4']) V_TXT[id] = ['йены и опыт +3%', 'йены и опыт +6%', 'йены и опыт +9%'];
 for (const id of ['tower1', 'tower2']) V_TXT[id] = ['здоровье +3%', 'здоровье +6%', 'здоровье +9%'];
+V_TXT.guild = ['1 место · авантюристы помогают в бою с Мировым боссом', '2 места в Гильдии', '3 места в Гильдии', '4 места в Гильдии', '5 мест в Гильдии'];
+const vLevelMax = () => VILLAGE.reduce((a, b) => a + vMax(b.id), 0);
 const vPrice = c => `<span class="pr g">¥${fmt(c.gold)}</span>${c.souls ? `<span class="pr s">◆${fmt(c.souls)}</span>` : ''}${c.jade ? `<span class="pr j">✧${fmt(c.jade)}</span>` : ''}`;
 const vDur = ms => { const m = Math.round(ms / 60000); return m >= 60 ? `${Math.floor(m / 60)} ч${m % 60 ? ' ' + (m % 60) + ' мин' : ''}` : `${m} мин`; };
 const vLeft = ms => { const s = Math.max(0, Math.ceil(ms / 1000)), h = Math.floor(s / 3600); return (h ? h + ':' + String(Math.floor(s % 3600 / 60)).padStart(2, '0') : Math.floor(s / 60)) + ':' + String(s % 60).padStart(2, '0'); };
@@ -7492,14 +7584,14 @@ function renderVillage() {
     $('#vl-queue').innerHTML = ''; $('#vl-card').innerHTML = `<h4>⛩ Кристалл защиты</h4><div class="who">Жрица барьера Сэцу</div>«Принеси осколки, Аки. Барьер снова укроет нашу деревню».`; return;
   }
   const lvl = VILLAGE.reduce((a, b) => a + vStep(b.id), 0);
-  $('#vl-sub').innerHTML = `Уровень деревни <b>${lvl}</b>/45 · бригад: <b>${v.queue.length}/${vSlots()}</b>`;
-  $('#vl-map').innerHTML = VILLAGE.map(b => { const s = vStep(b.id), bl = vBuilding(b.id); return `<button data-act="vsel" data-id="${b.id}" class="${G.vSel === b.id ? 'sel' : ''} ${s >= V_MAX ? 'done' : ''} ${bl ? 'bld' : ''}"><span class="vi">${b.icon}</span>${b.name}<span class="vs">${bl ? 'строится' : `шаг ${s}/${V_MAX}`}</span></button>`; }).join('');
+  $('#vl-sub').innerHTML = `Уровень деревни <b>${lvl}</b>/${vLevelMax()} · бригад: <b>${v.queue.length}/${vSlots()}</b>`;
+  $('#vl-map').innerHTML = VILLAGE.map(b => { const s = vStep(b.id), bl = vBuilding(b.id); return `<button data-act="vsel" data-id="${b.id}" class="${G.vSel === b.id ? 'sel' : ''} ${s >= vMax(b.id) ? 'done' : ''} ${bl ? 'bld' : ''}"><span class="vi">${b.icon}</span>${b.name}<span class="vs">${bl ? 'строится' : `шаг ${s}/${vMax(b.id)}`}</span></button>`; }).join('');
   const now = Date.now();
   $('#vl-queue').innerHTML = v.queue.length ? v.queue.map(q => `<div class="vq"><span>${VB[q.id].icon} ${VB[q.id].name} · шаг ${q.step}</span><b>${vLeft(q.endTs - now)}</b></div>`).join('') : '<div class="note">Бригады свободны — выбери участок и начни стройку.</div>';
   const id = G.vSel, b = VB[id], s = vStep(id), nx = s + 1, cb = vCanBuild(id);
   let h = `<h4>${b.icon} ${b.name}</h4><div class="who">${b.who || 'Защищает деревню'}</div>`;
   h += V_TXT[id].map((t, i) => `<div class="st ${i < s ? 'got' : i === s ? 'cur' : ''}">${i < s ? '✓' : i + 1}. ${t}</div>`).join('');
-  if (nx <= V_MAX) {
+  if (nx <= vMax(id)) {
     const c = vCost(id, nx);
     h += `<div class="vb"><button class="primary" data-act="vbuild" data-id="${id}" ${cb.ok ? '' : 'disabled'}>🔨 Строить шаг ${nx}${vPrice(c)}<span class="sub">${vBuilding(id) ? 'уже строится' : vDur(vTime(id, nx))}</span></button></div>`;
     if (!cb.ok) h += `<div class="why">${cb.why}</div>`;
@@ -7555,6 +7647,19 @@ const VDRAW = {
     c.fillStyle = P.trim; c.fillRect(-16, -h * 0.5, 32, 22); c.fillStyle = '#1a1424'; c.font = '700 16px "Yu Gothic","Meiryo",sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('村', 0, -h * 0.5 + 11);
     if (s >= 2) { vLantern(c, -w * 0.38, -h * 0.5, P); vLantern(c, w * 0.38, -h * 0.5, P); }
     if (s >= 3) { vFlag(c, -w * 0.46, -14, 70, P.cloth, P); vFlag(c, w * 0.46 - 16, -14, 70, P.edge, P); c.fillStyle = '#ffd76a'; c.beginPath(); c.arc(0, -h * 1.0 + 6, 5, 0, TAU); c.fill(); }
+  },
+  guild(c, s, P, w, h) { // 1 — зал, 2 — фонари и вывеска, 3 — второй этаж, 4 — флажки пяти ролей, 5 — золотой знак на крыше
+    c.fillStyle = P.stone; c.fillRect(-w * 0.47, -12, w * 0.94, 12);
+    vWalls(c, -w * 0.38, w * 0.38, -h * 0.5, -12, P, 3); vRoof(c, -w * 0.44, w * 0.44, -h * 0.5, h * 0.18, P, 16);
+    c.fillStyle = P.wood; c.fillRect(-15, -46, 30, 34); c.fillStyle = 'rgba(0,0,0,0.3)'; c.fillRect(-1, -46, 2, 34); // двери
+    if (s >= 3) { vWalls(c, -w * 0.25, w * 0.25, -h * 0.82, -h * 0.62, P, 2); vRoof(c, -w * 0.3, w * 0.3, -h * 0.82, h * 0.14, P, 12); }
+    const sy = -h * 0.5 - (s >= 3 ? h * 0.06 : 0) + 4; // вывеска: два скрещённых меча
+    if (s >= 2) { c.fillStyle = P.wall2; c.fillRect(-24, sy - 2, 48, 26); c.strokeStyle = P.edge; c.lineWidth = 1.5; c.strokeRect(-24, sy - 2, 48, 26);
+      c.strokeStyle = '#e8eef8'; c.lineWidth = 2.5; c.beginPath(); c.moveTo(-12, sy + 20); c.lineTo(12, sy + 2); c.moveTo(12, sy + 20); c.lineTo(-12, sy + 2); c.stroke();
+      c.strokeStyle = P.trim; c.lineWidth = 3; c.beginPath(); c.moveTo(-8, sy + 13); c.lineTo(-4, sy + 17); c.moveTo(8, sy + 13); c.lineTo(4, sy + 17); c.stroke();
+      vLantern(c, -w * 0.33, -h * 0.47, P); vLantern(c, w * 0.33, -h * 0.47, P); }
+    if (s >= 4) ['guard', 'support', 'fighter', 'hunter', 'seeker'].forEach((r, i) => vFlag(c, -w * 0.46 + i * w * 0.225, -12, 44 + (i % 2) * 10, ADV_ROLES[r].col, P));
+    if (s >= 5) { const ty = -h * 0.82 - h * 0.14 - 6; c.fillStyle = '#ffd76a'; c.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 4 : 9; c.lineTo(Math.cos(a) * r, ty + Math.sin(a) * r); } c.closePath(); c.fill(); }
   },
   shrine(c, s, P, w, h) {
     c.fillStyle = P.stone; c.fillRect(-w * 0.4, -12, w * 0.8, 12);
@@ -7661,7 +7766,7 @@ function vDecorExisting(ctx, t) { // фонарики у кузницы, лав�
 function drawVillageGround(ctx, v, t) { // под объектами: купол барьера и круг Ратуши
   if (offMap() || v.x0 > baseW() + 200) return; const SV = S.village;
   if (SV.crystal) {
-    G.vDomeT = Math.min(2.5, (G.vDomeT ?? 2.5) + 1 / 60); const rise = 1 - Math.pow(1 - G.vDomeT / 2.5, 3), ry = (700 + vLevel() / 45 * 1050) * rise, pu = 0.85 + 0.15 * Math.sin(t * 1.2);
+    G.vDomeT = Math.min(2.5, (G.vDomeT ?? 2.5) + 1 / 60); const rise = 1 - Math.pow(1 - G.vDomeT / 2.5, 3), ry = (700 + Math.min(1, vLevel() / 45) * 1050) * rise, pu = 0.85 + 0.15 * Math.sin(t * 1.2);
     ctx.save(); ctx.beginPath(); ctx.rect(0, 0, baseW(), CFG.WORLD_H); ctx.clip();
     ctx.globalCompositeOperation = 'lighter'; ctx.strokeStyle = `rgba(140,220,255,${0.22 * pu})`; ctx.lineWidth = 10; ctx.beginPath(); ctx.ellipse(500, 1700, 560, Math.max(1, ry), 0, 0, TAU); ctx.stroke();
     ctx.strokeStyle = `rgba(190,240,255,${0.35 * pu})`; ctx.lineWidth = 2; ctx.stroke(); ctx.fillStyle = 'rgba(120,200,255,0.035)'; ctx.fill(); ctx.restore();
@@ -7676,9 +7781,9 @@ function drawVillageLabels(ctx, v, t) {
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = '700 13px "Segoe UI",sans-serif';
   for (const id in VPLOTS) {
     const p = VPLOTS[id]; if (p.y < v.y0 - 60 || p.y - p.h > v.y1 + 60) continue; const q = S.village.queue.find(x => x.id === id);
-    const txt = `${VB[id].name} · ${q ? 'строится ' + vLeft(q.endTs - now) : `шаг ${vStep(id)}/${V_MAX}`}`, ly = p.y - p.h - 18, tw = ctx.measureText(txt).width + 16, lx = clamp(p.x, tw / 2 + 4, baseW() - tw / 2 - 4);
+    const txt = `${VB[id].name} · ${q ? 'строится ' + vLeft(q.endTs - now) : `шаг ${vStep(id)}/${vMax(id)}`}`, ly = p.y - p.h - 18, tw = ctx.measureText(txt).width + 16, lx = clamp(p.x, tw / 2 + 4, baseW() - tw / 2 - 4);
     ctx.fillStyle = 'rgba(10,12,26,0.7)'; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(lx - tw / 2, ly - 10, tw, 20, 10) : ctx.rect(lx - tw / 2, ly - 10, tw, 20); ctx.fill();
-    ctx.fillStyle = q ? '#ffd27a' : vStep(id) >= V_MAX ? '#ffd76a' : '#cfe9ff'; ctx.fillText(txt, lx, ly);
+    ctx.fillStyle = q ? '#ffd27a' : vStep(id) >= vMax(id) ? '#ffd76a' : '#cfe9ff'; ctx.fillText(txt, lx, ly);
   }
 }
 function vPushPlots(L, v) { G.vResDrawn = 0; if (offMap() || v.x0 > baseW() + 200) return; const vis = (y, h) => y + 40 > v.y0 && y - h - 80 < v.y1;
@@ -8293,7 +8398,7 @@ function godJewel() { for (const k of JKEYS) { S[k].lvl = JMAX; S[k].slot4 = tru
 function godSoul() { for (const so of SOUL) S.soul[so.id] = SOUL_MAX; refreshStats(); if (G.soulOpen) renderSoul(); }
 function godStars(n) { if (!starsOpen()) return false; const z = S.stars; for (let i = 0; i < n; i++) z.b[SOUL[starsTotal() % SOUL.length].id]++; z.peak = Math.max(z.peak, starsTotal()); refreshStats(); return true; }
 function godTree() { if (!S.tree) S.tree = {}; for (const n of TREE) S.tree[n.id] = n.max; refreshStats(); if (G.treeOpen) renderTree(); }
-function godVillage() { const v = S.village; v.shards = [true, true, true, true]; v.crystal = true; v.intro = true; for (const b of VILLAGE) v.steps[b.id] = V_MAX; v.queue = []; fixVillage(); refreshStats(); }
+function godVillage() { const v = S.village; v.shards = [true, true, true, true]; v.crystal = true; v.intro = true; for (const b of VILLAGE) v.steps[b.id] = vMax(b.id); v.queue = []; fixVillage(); refreshStats(); }
 function midasTick() { // Мидас: ресурсы не кончаются, пока включён (только на этом устройстве)
   if (!SET.midas || typeof S !== 'object' || !S) return; const B = 1e15;
   if (!(S.gold >= B)) S.gold = B; if (!(S.souls >= B)) S.souls = B; if (!(S.jade >= B)) S.jade = B; if (!(S.xp >= B)) S.xp = B; if (!(S.dew >= 1e6)) S.dew = 1e6;
@@ -8310,6 +8415,7 @@ function renderConsolePanel() {
     ['МИР', B('🗺 Открыть все карты', 'открыть всё') + ' Район: ' + [0, 1, 2, 3, 4].map(z => B(z ? String(z) : 'база', 'tp ' + z)).join('') + B('☠ Убить всех', 'killall') + B('🏯 Процветание', 'процветание') + ' Скорость: ' + [1, 2, 4].map(s => B('×' + s, 'speed ' + s, G.speed === s ? 'on' : '')).join('') + B('👑 Боссы', 'boss')],
     ['БАШНЯ', B('+2 заряда', 'tower') + ' Этаж: ' + [10, 50, 90].map(f => B(String(f), 'twfloor ' + f)).join('') + ' Уровень: ' + [8, 15, 25].map(l => B(String(l), 'twlvl ' + l)).join('')],
     ['МИРОВОЙ БОСС', B(`⚔ Суббота ${S.wb && S.wb.force ? '✓' : '✗'}`, 'wboss', S.wb && S.wb.force ? 'on' : '') + ' HP босса: ' + [1e9, 20e9, 200e9].map(v => B(fmt(v), 'wbhp ' + v)).join('') + B('↺ Сброс дня', 'wbreset') + B('↺ Сброс всего', 'wbreset all')],
+    ['ГИЛЬДИЯ', B(`⚔ Гильдия 5 мест`, 'guild 5') + ' Авантюрист: ' + ADV_ROLE_IDS.map(r => B(ADV_ROLES[r].icon + ' ' + ADV_ROLES[r].name, 'adv ' + r)).join('') + ' Легенда 50: ' + B('🔨', 'adv fighter 5 50') + B('🏹', 'adv hunter 5 50') + B('★ Слава 150', 'fame 150')],
     ['ЭКОНОМИКА', B(`🪙 Мидас ${SET.midas ? '✓' : '✗'}`, 'мидас', SET.midas ? 'on' : '') + B('¥ ◆ ✧ 💧 ✦ +много', 'богатство')],
     ['РУНЫ', Object.keys(RUNES).map(id => `<span class="c-rg"><span class="c-rune" style="color:${RUNES[id].col}">${RUNES[id].icon} ${RUNES[id].name}</span>` + [0, 1, 2, 3, 4, 5].map(r => `<button class="c-rk" style="border-color:${RRANK[r].col}" title="${RRANK[r].n}" data-cmd="rune ${id} ${r}">${r + 1}</button>`).join('') + '</span>').join('') + '<br>' + B('+100 фрагментов каждого ранга', 'rfrag all 100') + B('🧩 Открыть вкладку рун', 'руны') + '<br><span style="margin-right:4px">Набор под сочетание:</span>' + RCOMBO.map(c => `<button class="c-rk" title="${c.d}" data-cmd="combo ${c.id}">${{ w: '⚔', a: '◈', j: '💍' }[c.it]} ${c.n}</button>`).join('')],
   ];
@@ -8565,6 +8671,12 @@ function runCmd(line) {
       if (all) { S.wb.frM = S.wb.frA = S.wb.tears = 0; S.wb.pool = {}; S.wb.anc = []; }
       if (wbIn() && G.wb) { for (const e of G.enemies) if ((e.wb || e.wbBoss) && !e.dead) e.dead = true; G.telegraphs.length = 0; WORLD.obstacles = WORLD.obstacles.filter(o => o.kind !== 'wbrock'); Object.assign(G.wb, { zi: -1, outT: 0, frzT: 0, thPending: 0, boss: null, st: { dmg: 0, ft: 0 } }); wbSpawnBoss(); }
       save(); clog(`⚔ Мировой босс сброшен: прогресс дня (зоны, пороги, HP, победа)${all ? ' + фрагменты, слёзы, пул наград, древние чары' : ''}${wbIn() ? ' · босс снова на арене' : ''}`, 'ok'); break; }
+    case 'guild': { if (!S.village.crystal) godVillage(); S.village.steps.guild = clamp(has ? n | 0 : 5, 0, 5); S.village.queue = S.village.queue.filter(q => q.id !== 'guild'); fixGuild(); clog(`⚔ Гильдия: шаг ${guildSlots()} · мест ${guildSlots()}`, 'ok'); save(); break; }
+    case 'adv': { const w = line.split(/\s+/), role = w[1] || '', rar = w[2] != null ? +w[2] : null, lvl = w[3] != null ? +w[3] : 1; /* adv [роль] [редкость 0–5] [уровень] */
+      if (role && !ADV_ROLES[role]) return clog('adv guard|support|fighter|hunter|seeker [редкость 0–5] [уровень]', 'err'); fixGuild();
+      const a = advMake({ role: role || null, rar: isNaN(rar) ? null : rar, lvl: isNaN(lvl) ? 1 : lvl }), where = guildAdd(a); save();
+      clog(`${ADV_ROLES[a.role].icon} ${advFull(a)} — ${ADV_ROLES[a.role].name}, ${ADV_RAR[a.rar].name}, ур. ${a.lvl} → ${where === 'adv' ? 'в Гильдию' : 'на скамью'}`, 'ok'); break; }
+    case 'fame': fixGuild(); S.guild.fame = Math.max(0, has ? n | 0 : 150); clog(`⚔ Слава Гильдии: ${S.guild.fame} (${guildFameStars()}★)`, 'ok'); save(); break;
     case 'wboss': fixWb(); S.wb.force = has ? !!n : !S.wb.force; if (!S.unlock3 && WB_UNLOCK_LOC > 1) clog(`Арена откроется с ${WB_UNLOCK_LOC}-й карты (unlock3)`, 'err'); clog(`⚔ «Суббота» для Мирового босса: ${S.wb.force ? 'включена' : 'выключена'}`, 'ok'); save(); break;
     case 'wbhp': { fixWb(); WB.HP = has && n > 0 ? n : 200e9; fixWb(); const b = G.wb && G.wb.boss; if (b) { b.maxHp = wbMaxHp(); b.hp = Math.max(1, b.maxHp - wbDay().lost); } clog(`⚔ HP Мирового босса на день: ${fmt(WB.HP)} (до перезагрузки)`, 'ok'); break; }
     case 'tower': fixTower(); S.tower.unlocked = true; S.tower.charges = TW.MAX_CH; clog('魔 Башня открыта, заряды: 2', 'ok'); break;
