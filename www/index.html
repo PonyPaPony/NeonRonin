@@ -883,7 +883,7 @@ const PET_ULT_CD = { roar: 45, pounce: 45, unstop: 60, sack: 45, foxpath: 60, fr
 
 // ---------- Состояние ----------
 const PET_TREE_V = { pony: 2, cat: 2, kitsune: 2, tanuki: 2, panda: 2, imp: 2 }; // версия дерева навыков: выросла — у старых сейвов бесплатный сброс выбора (уровни сохраняются)
-function defaultPets() { return { owned: {}, active: null, slots: 1, eggs: [], nq: { offers: [], active: null, done: 0 }, pity: 0, intro: false }; }
+function defaultPets() { return { owned: {}, active: null, slots: 1, eggs: [], nq: { offers: [], active: null, done: 0 }, pity: 0, intro: false, skins: {} }; }
 function fixPets() {
   if (!S.pets || typeof S.pets !== 'object') S.pets = defaultPets();
   const P0 = S.pets, d = defaultPets(); for (const k in d) if (P0[k] === undefined) P0[k] = d[k];
@@ -895,6 +895,8 @@ function fixPets() {
   if (!P0.nq || !Array.isArray(P0.nq.offers)) P0.nq = { offers: [], active: null, done: 0 };
   P0.nq.offers = P0.nq.offers.filter(q => q && PET_SP[q.egg]); if (P0.nq.active && !PET_SP[P0.nq.active.egg]) P0.nq.active = null;
   P0.pity = Math.max(0, P0.pity | 0);
+  if (!P0.skins || typeof P0.skins !== 'object') P0.skins = {}; for (const k of Object.keys(P0.skins)) if (!PET_SKINS[k]) delete P0.skins[k]; else P0.skins[k] = 1; // полученные скины
+  for (const id of Object.keys(P0.owned)) P0.owned[id].skin = !!(P0.owned[id].skin && P0.skins[id]); // надет
   if (!P0.treeV || typeof P0.treeV !== 'object') P0.treeV = {}; const reset = [];
   for (const id of Object.keys(P0.owned)) if ((P0.treeV[id] || 1) < (PET_TREE_V[id] || 1)) { const p = P0.owned[id]; if (p.picks.some(v => v === 0 || v === 1)) reset.push(id); p.picks = []; p.x2 = []; }
   for (const id in PET_TREE_V) P0.treeV[id] = PET_TREE_V[id];
@@ -907,10 +909,11 @@ function petFx() {
   const fx = {}, id = S.pets && S.pets.active, p = id && S.pets.owned[id]; if (!p) return fx;
   PET_TREE[id].forEach((tier, i) => { const c = p.picks[i]; if ((c === 0 || c === 1) && p.lvl >= PET_TIERS[i]) { const o = tier[c].fx; for (const k in o) { if (k === 'ult') fx.ult = o.ult; else fx[k] = (fx[k] || 0) + o[k]; } } });
   if (typeof bondFx === 'function') bondFx(fx, id, p); // руна «Узы»: второй навык уровня
+  if (p.skin && S.pets.skins && S.pets.skins[id] && PET_SKINS[id]) { const u2 = petSkinUlt2(id, p); if (u2) fx.ult2 = u2; if (PET_SKINS[id].marks) fx.rmarkUp = (fx.rmarkUp || 0) + PET_SKINS[id].marks; } // скин: вторая ульта, у Зебры +6 меток
   return fx;
 }
 var PFX = {};
-function refreshPetFx() { PFX = petFx(); const a = S.pets && S.pets.active; if (S.loc === LOC_TOWER) PFX = TOWER_PETS[a] ? (a === 'chochin' ? PFX : { ult: PFX.ult }) : {}; } // в башне пони — без пассивных бонусов, Тётин — со всеми (он родом из Башни)
+function refreshPetFx() { PFX = petFx(); const a = S.pets && S.pets.active; if (S.loc === LOC_TOWER) PFX = TOWER_PETS[a] ? (a === 'chochin' ? PFX : { ult: PFX.ult }) : {}; /* в Башне вторая ульта скина не действует */ } // в башне пони — без пассивных бонусов, Тётин — со всеми (он родом из Башни)
 // бонусы питомца к характеристикам (вызывается из computeStats)
 function applyPetStats(st) {
   const f = PFX || {};
@@ -991,7 +994,7 @@ function updatePet(dt) {
   if (f.fury) { const since = G.time - (G.heroHitT ?? -99); if (since < 1.5) G.furyTime = (G.furyTime || 0) + dt; else if (since > 1.5 + (f.furyKeep || 0)) G.furyTime = 0; } // бесёнок «Азарт»: непрерывный бой
   if (f.taunt && !h.dead) { p.tauntT = (p.tauntT || 0) - dt; if (p.tauntT <= 0) { const ts = G.enemies.filter(e => !e.dead && !e.boss && !e.mini && !e.dummy && !e.lantern && !e.captive && dist(e.x, e.y, p.x, p.y) < 260); if (ts.length) { p.tauntT = 15; p.happyT = 1; for (const e of ts) { e.calmT = G.time + 3; e.face = p.x >= e.x ? 1 : -1; } P('ring', p.x, p.y - 10, 0, 0, 0.6, 260, '125,255,176'); spawnText(p.x, p.y - 48, '🐼 ♥', '#7dffb0', 15, true); } else p.tauntT = 0.5; } } // панда «Тёплые объятия»: враги рядом отвлекаются на неё
   if (f.cleanse && !h.dead) { p.cleanseT -= dt; if (p.cleanseT <= 0) { p.cleanseT = 25; const ids = Object.keys(CURSES).filter(k => curseN(k) > 0); if (ids.length) { const id = pick2(ids); S.curses[id]--; refreshStats(); spawnText(h.x, h.y - 96, `🐼 снято: ${CURSES[id].name}`, '#7dffb0', 13); } } }
-  updatePetUlt(dt, p, f);
+  updatePetUlt(dt, p, f); updatePetUlt2(dt, p, f);
 }
 const pick2 = a => a[Math.floor(Math.random() * a.length)];
 const CHOCHIN_R = 180, CHOCHIN_PICK = 110;
@@ -1031,7 +1034,7 @@ function updatePetUlt(dt, p, f) {
     p.ultOn -= dt; p.tickT -= dt;
     if (u === 'firestorm' && p.tickT <= 0) { p.tickT = 0.5; petHitArea(hero.x, hero.y, 170, 0.4, '#ffb070'); for (let i = 0; i < 6; i++) { const a = rand(TAU); P('fire', hero.x + Math.cos(a) * 150, hero.y + Math.sin(a) * 60, -Math.sin(a) * 120, Math.cos(a) * 50 - 40, 0.5, 8, '255,140,60'); } }
     if (u === 'grove' && p.tickT <= 0) { p.tickT = 1; heal(ST.maxHp * 0.04); burst(hero.x, hero.y - 20, 6, '125,255,150', 120, 0.6, 3, 'glow'); }
-    if (p.ultOn <= 0) { G.goldRush = 0; G.petStance = 0; }
+    if (p.ultOn <= 0) { if (u === 'goldrush') G.goldRush = 0; if (u === 'stance') G.petStance = 0; } // только своё: вторая ульта скина не обрывает первую
     return;
   }
   if (u === 'hellfire') { if (G.oniSuperT > 0) { p.tickT -= dt; if (p.tickT <= 0) { p.tickT = 0.5; petHitArea(p.x, p.y, 180, 0.6, '#ff7a3a'); burst(p.x, p.y - 16, 10, '255,90,50', 220, 0.4, 4, 'glow'); } } return; }
@@ -1040,7 +1043,7 @@ function updatePetUlt(dt, p, f) {
   p.ultT -= dt; if (p.ultT > 0) return;
   const inFight = G.enemies.some(e => !e.dead && dist(e.x, e.y, hero.x, hero.y) < 500);
   if (!inFight && u !== 'cauldron') { p.ultT = 1; return; }
-  p.ultT = runePetCd(u); p.happyT = 1;
+  p.ultT = runePetCd(u) * (p.ult2 ? PET_SKIN_ULT2_CD : 1); p.happyT = 1;
   const nm = PET_TREE[p.sp][5].find(o => o.fx.ult === u).n; spawnText(p.x, p.y - 48, `${PET_SP[p.sp].icon} ${nm}!`, PET_SP[p.sp].col2, 15, true);
   if (u === 'goldrush') { p.ultOn = 8; G.goldRush = 8; }
   else if (u === 'firestorm') { p.ultOn = 6; p.tickT = 0; }
@@ -1103,6 +1106,7 @@ function drawPetBody(ctx, sp, form, t, st) {
   const legs = (col, x0 = -5, x1 = 5) => { ctx.fillStyle = col; for (const [lx, off] of [[x0 - 1, 0], [x0 + 2.5, Math.PI], [x1 - 2, Math.PI], [x1 + 1.5, 0]]) { const s = mv ? Math.sin(ph + off) * 1.5 : 0; ctx.beginPath(); ctx.ellipse(lx + s, -1.2, 1.7, 1.6, 0, 0, TAU); ctx.fill(); } };
   const aura = (col, r) => { ctx.save(); ctx.globalCompositeOperation = 'lighter'; const g = ctx.createRadialGradient(0, -12, 0, 0, -12, r); g.addColorStop(0, hexA(col, 0.35)); g.addColorStop(1, hexA(col, 0)); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, -12, r, 0, TAU); ctx.fill(); ctx.restore(); };
   const sw = Math.sin(t * 3) * 0.15;
+  if (st.skin !== false && petSkinOn(sp)) { if (sp === 'pony') { drawSkinZebra(ctx, form, t, st, legs, aura); return; } if (sp === 'panda') { drawPandaSam(ctx, 1, form, t, st); return; } } // скины питомцев
   if (sp === 'cat') {
     if (form >= 2) aura(c2, 26);
     const tails = form >= 2 ? 2 : 1;
@@ -1146,41 +1150,7 @@ function drawPetBody(ctx, sp, form, t, st) {
     petBlush(ctx, 1, -14); petBlush(ctx, 9.6, -14);
     if (form >= 1) { ctx.fillStyle = '#5fd88a'; ctx.beginPath(); ctx.ellipse(4, -24.6, 4.5, 1.8, -0.3, 0, TAU); ctx.fill(); ctx.strokeStyle = '#2a8a4a'; ctx.lineWidth = 0.5; ctx.beginPath(); ctx.moveTo(0, -23.4); ctx.lineTo(8, -25.8); ctx.stroke(); }
     if (form >= 2) { ctx.fillStyle = '#e8c070'; ctx.beginPath(); ctx.ellipse(4.5, -23.5, 9, 2.4, 0, 0, TAU); ctx.fill(); ctx.beginPath(); ctx.ellipse(4.5, -25, 4, 2.8, 0, Math.PI, 0); ctx.fill(); ctx.fillStyle = '#c8a050'; ctx.beginPath(); ctx.ellipse(-6, -8, 2.4, 3.2, 0, 0, TAU); ctx.fill(); glowDot(ctx, -6, -9, 5, c2, 0.6); }
-  } else if (sp === 'panda') { // Панда-самурай «Бамбуковый ронин» (выбор Сони 03.12): кимоно с поясом, зелёная хатимаки, бамбуковый меч; страж — накидка-мино; нефритовая — светящийся меч и листики
-    const K = '#1a1a22', jade = form >= 2, sw4 = Math.sin(t * 4);
-    const head = () => { // голова панды (как сейчас), уши, глаза
-      ctx.fillStyle = c; ctx.beginPath(); ctx.arc(4.5, -17, 7.4, 0, TAU); ctx.fill();
-      for (const ex of [-0.5, 9.5]) { ctx.fillStyle = K; ctx.beginPath(); ctx.arc(ex, -22.8, 2.8, 0, TAU); ctx.fill(); }
-      ctx.fillStyle = K; ctx.beginPath(); ctx.ellipse(2, -17.4, 2.6, 3.2, -0.5, 0, TAU); ctx.ellipse(7.8, -17.4, 2.6, 3.2, 0.5, 0, TAU); ctx.fill();
-      petEyes(ctx, 2.2, -17.6, 1.5, hap, slp, bl, '#fff'); petEyes(ctx, 7.6, -17.6, 1.5, hap, slp, bl, '#fff');
-      ctx.fillStyle = K; ctx.beginPath(); ctx.ellipse(5, -13.6, 1.4, 0.9, 0, 0, TAU); ctx.fill();
-      ctx.strokeStyle = K; ctx.lineWidth = 0.5; ctx.beginPath(); ctx.moveTo(5, -12.8); ctx.quadraticCurveTo(4.2, -11.8, 3.5, -12.3); ctx.moveTo(5, -12.8); ctx.quadraticCurveTo(5.8, -11.8, 6.5, -12.3); ctx.stroke(); // добрая улыбка
-      petBlush(ctx, 0.6, -14); petBlush(ctx, 9.8, -14);
-    };
-    const band = (col, mark, edge) => { // хатимаки: повязка по лбу + узел и хвостики сзади
-      ctx.save(); ctx.beginPath(); ctx.arc(4.5, -17, 7.45, 0, TAU); ctx.clip(); ctx.fillStyle = col; ctx.fillRect(-4, -22.2, 18, 2.5); if (edge) { ctx.fillStyle = edge; ctx.fillRect(-4, -22.4, 18, 0.45); ctx.fillRect(-4, -19.9, 18, 0.45); } ctx.restore();
-      if (mark) { ctx.fillStyle = mark; ctx.beginPath(); ctx.arc(4.8, -21, 0.95, 0, TAU); ctx.fill(); }
-      ctx.fillStyle = col; ctx.beginPath(); ctx.arc(-2.6, -20.6, 1.3, 0, TAU); ctx.fill();
-      ctx.strokeStyle = col; ctx.lineWidth = 1.3; ctx.lineCap = 'round';
-      ctx.beginPath(); ctx.moveTo(-3.2, -20.4); ctx.quadraticCurveTo(-7, -21 + sw4 * 1.2, -9.5, -18.5 + sw4 * 1.6); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(-3.2, -20); ctx.quadraticCurveTo(-6.5, -18.4 + sw4, -8.4, -15.6 + sw4 * 1.4); ctx.stroke();
-    };
-    const arms = () => { ctx.fillStyle = K; ctx.beginPath(); ctx.ellipse(5.5, -6.5, 2.6, 3.8, -0.3, 0, TAU); ctx.ellipse(-4.5, -6.8, 2.6, 3.6, 0.3, 0, TAU); ctx.fill(); };
-    const body = () => { ctx.fillStyle = c; ctx.beginPath(); ctx.ellipse(0, -8, 8.6, 7.2, 0, 0, TAU); ctx.fill(); ctx.fillStyle = K; ctx.beginPath(); ctx.ellipse(-1, -12.6, 7.4, 2.2, 0, Math.PI, TAU); ctx.fill(); };
-    if (form >= 2) aura(c2, 26);
-    const kim = jade ? '#d8f5e6' : '#e9dcc2', obi = jade ? '#2a8a5e' : '#5a8a3a';
-    if (form >= 1) { ctx.fillStyle = jade ? '#8fcf9a' : '#c9a85a'; ctx.beginPath(); ctx.moveTo(-6, -13); ctx.quadraticCurveTo(-11, -6, -10.5, -1); ctx.lineTo(-3, -2); ctx.closePath(); ctx.fill(); ctx.strokeStyle = jade ? '#5aa86a' : '#9a7a3a'; ctx.lineWidth = 0.5; for (let k = 0; k < 5; k++) { ctx.beginPath(); ctx.moveTo(-6.5 - k * 0.6, -11 + k * 2); ctx.lineTo(-9.5 - k * 0.2, -9 + k * 2); ctx.stroke(); } } // накидка-мино из соломы
-    ctx.save(); ctx.lineCap = 'round'; ctx.strokeStyle = jade ? '#7fe0a8' : '#a8c86a'; ctx.lineWidth = 1.8; ctx.beginPath(); ctx.moveTo(-6.4, -19.6); ctx.lineTo(7.5, -1.5); ctx.stroke(); // бамбуковый меч
-    ctx.strokeStyle = jade ? '#2a8a5e' : '#6a8a3a'; ctx.lineWidth = 0.6; for (const k of [0.25, 0.5, 0.75]) { const x = -6.4 + 13.9 * k, y = -19.6 + 18.1 * k; ctx.beginPath(); ctx.moveTo(x - 1, y + 0.6); ctx.lineTo(x + 1, y - 0.6); ctx.stroke(); } // коленца
-    if (jade) { ctx.globalCompositeOperation = 'lighter'; ctx.strokeStyle = hexA(c2, 0.35 + 0.15 * Math.sin(t * 2)); ctx.lineWidth = 2.8; ctx.beginPath(); ctx.moveTo(-6.4, -19.6); ctx.lineTo(7.5, -1.5); ctx.stroke(); }
-    ctx.restore();
-    legs(K); body();
-    ctx.fillStyle = kim; ctx.beginPath(); ctx.moveTo(-8, -9.4); ctx.quadraticCurveTo(-8.8, -2.4, -5.6, -1.4); ctx.lineTo(7.6, -1.4); ctx.quadraticCurveTo(9.2, -5, 8.2, -10.4); ctx.lineTo(5, -12.6); ctx.lineTo(3.4, -8.4); ctx.lineTo(1.6, -12.8); ctx.closePath(); ctx.fill(); // кимоно с запахом
-    ctx.strokeStyle = 'rgba(80,60,40,0.35)'; ctx.lineWidth = 0.5; ctx.beginPath(); ctx.moveTo(1.6, -12.8); ctx.lineTo(3.4, -8.4); ctx.lineTo(5, -12.6); ctx.stroke();
-    ctx.fillStyle = obi; ctx.fillRect(-7.8, -6.6, 16.6, 2.4); ctx.fillStyle = jade ? '#ffd76a' : '#e6b84a'; ctx.fillRect(2.4, -6.4, 1.6, 2); // пояс-оби
-    arms();
-    head(); band(jade ? '#2fb87a' : '#4aa86a', null);
-    if (jade) for (let k = 0; k < 3; k++) { const a = t * 1.2 + k * 2.1, x = Math.cos(a) * 12, y = -12 + Math.sin(a) * 5; ctx.fillStyle = hexA(c2, 0.8); ctx.beginPath(); ctx.ellipse(x, y, 1.8, 0.8, a, 0, TAU); ctx.fill(); } // нефритовые листики
+  } else if (sp === 'panda') { drawPandaSam(ctx, 3, form, t, st); // «Бамбуковый ронин»
   } else if (sp === 'imp') {
     const fl = -6 + Math.sin(t * 4) * 1.6; ctx.translate(0, fl);
     if (form >= 1) aura(c, 24 + form * 4);
@@ -1243,6 +1213,141 @@ function drawPetBody(ctx, sp, form, t, st) {
     petBlush(ctx, 11.2, -16.8);
   }
   if (slp) { ctx.fillStyle = 'rgba(220,230,255,0.85)'; ctx.font = '700 6px sans-serif'; const z = (t * 0.8) % 1; ctx.fillText('z', 10 + z * 4, -24 - z * 8); ctx.font = '700 4.5px sans-serif'; ctx.fillText('z', 14 + z * 3, -30 - z * 6); }
+}
+// Панда-самурай (03.12): вариант 3 «Бамбуковый ронин» — обычный облик панды (выбор Сони), вариант 1 «Хаори-страж» — скин; вариант 2 «Лакированный доспех» — запасной эскиз
+function drawPandaSam(ctx, v, form, t, st) {
+  const c = '#f4f4f4', c2 = '#7dffb0', K = '#1a1a22', hap = st.happy, slp = st.sleep, bl = st.blink, mv = st.moving, ph = st.hop;
+  const legs = (col, x0 = -5, x1 = 5) => { ctx.fillStyle = col; for (const [lx, off] of [[x0 - 1, 0], [x0 + 2.5, Math.PI], [x1 - 2, Math.PI], [x1 + 1.5, 0]]) { const s = mv ? Math.sin(ph + off) * 1.5 : 0; ctx.beginPath(); ctx.ellipse(lx + s, -1.2, 1.7, 1.6, 0, 0, TAU); ctx.fill(); } };
+  const aura = (col, r) => { ctx.save(); ctx.globalCompositeOperation = 'lighter'; const g = ctx.createRadialGradient(0, -12, 0, 0, -12, r); g.addColorStop(0, hexA(col, 0.35)); g.addColorStop(1, hexA(col, 0)); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, -12, r, 0, TAU); ctx.fill(); ctx.restore(); };
+  const jade = form >= 2, sw = Math.sin(t * 4);
+  const head = () => { // голова панды (как сейчас), уши, глаза
+    ctx.fillStyle = c; ctx.beginPath(); ctx.arc(4.5, -17, 7.4, 0, TAU); ctx.fill();
+    for (const ex of [-0.5, 9.5]) { ctx.fillStyle = K; ctx.beginPath(); ctx.arc(ex, -22.8, 2.8, 0, TAU); ctx.fill(); }
+    ctx.fillStyle = K; ctx.beginPath(); ctx.ellipse(2, -17.4, 2.6, 3.2, -0.5, 0, TAU); ctx.ellipse(7.8, -17.4, 2.6, 3.2, 0.5, 0, TAU); ctx.fill();
+    petEyes(ctx, 2.2, -17.6, 1.5, hap, slp, bl, '#fff'); petEyes(ctx, 7.6, -17.6, 1.5, hap, slp, bl, '#fff');
+    ctx.fillStyle = K; ctx.beginPath(); ctx.ellipse(5, -13.6, 1.4, 0.9, 0, 0, TAU); ctx.fill();
+    ctx.strokeStyle = K; ctx.lineWidth = 0.5; ctx.beginPath(); ctx.moveTo(5, -12.8); ctx.quadraticCurveTo(4.2, -11.8, 3.5, -12.3); ctx.moveTo(5, -12.8); ctx.quadraticCurveTo(5.8, -11.8, 6.5, -12.3); ctx.stroke(); // добрая улыбка
+    petBlush(ctx, 0.6, -14); petBlush(ctx, 9.8, -14);
+  };
+  const band = (col, mark, edge) => { // хатимаки: повязка по лбу + узел и хвостики сзади
+    ctx.save(); ctx.beginPath(); ctx.arc(4.5, -17, 7.45, 0, TAU); ctx.clip(); ctx.fillStyle = col; ctx.fillRect(-4, -22.2, 18, 2.5); if (edge) { ctx.fillStyle = edge; ctx.fillRect(-4, -22.4, 18, 0.45); ctx.fillRect(-4, -19.9, 18, 0.45); } ctx.restore();
+    if (mark) { ctx.fillStyle = mark; ctx.beginPath(); ctx.arc(4.8, -21, 0.95, 0, TAU); ctx.fill(); }
+    ctx.fillStyle = col; ctx.beginPath(); ctx.arc(-2.6, -20.6, 1.3, 0, TAU); ctx.fill();
+    ctx.strokeStyle = col; ctx.lineWidth = 1.3; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(-3.2, -20.4); ctx.quadraticCurveTo(-7, -21 + sw * 1.2, -9.5, -18.5 + sw * 1.6); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-3.2, -20); ctx.quadraticCurveTo(-6.5, -18.4 + sw, -8.4, -15.6 + sw * 1.4); ctx.stroke();
+  };
+  const bokken = (blade, glow) => { // деревянный меч за спиной: рукоять над левым плечом
+    ctx.save(); ctx.lineCap = 'round';
+    ctx.strokeStyle = blade; ctx.lineWidth = 1.7; ctx.beginPath(); ctx.moveTo(-5.6, -17.4); ctx.lineTo(7.5, -1.5); ctx.stroke();
+    ctx.strokeStyle = '#3a2416'; ctx.lineWidth = 1.9; ctx.beginPath(); ctx.moveTo(-8.4, -21.6); ctx.lineTo(-6, -18); ctx.stroke(); // оплётка рукояти
+    ctx.fillStyle = '#2a2a30'; ctx.beginPath(); ctx.ellipse(-5.8, -17.7, 1.6, 0.8, 0.95, 0, TAU); ctx.fill(); // цуба
+    if (glow) { ctx.globalCompositeOperation = 'lighter'; ctx.strokeStyle = hexA(glow, 0.35 + 0.15 * Math.sin(t * 2)); ctx.lineWidth = 2.6; ctx.beginPath(); ctx.moveTo(-5.2, -17); ctx.lineTo(7.5, -1.5); ctx.stroke(); }
+    ctx.restore();
+  };
+  const arms = () => { ctx.fillStyle = K; ctx.beginPath(); ctx.ellipse(5.5, -6.5, 2.6, 3.8, -0.3, 0, TAU); ctx.ellipse(-4.5, -6.8, 2.6, 3.6, 0.3, 0, TAU); ctx.fill(); };
+  const body = () => { ctx.fillStyle = c; ctx.beginPath(); ctx.ellipse(0, -8, 8.6, 7.2, 0, 0, TAU); ctx.fill(); ctx.fillStyle = K; ctx.beginPath(); ctx.ellipse(-1, -12.6, 7.4, 2.2, 0, Math.PI, TAU); ctx.fill(); };
+
+  if (form >= 2) aura(c2, 26);
+  if (v === 1) { // ── Вариант 1 «Хаори-страж»: синее хаори с узором по подолу, красная повязка
+    const hao = jade ? '#2f7a5c' : '#2f3f78', trim = jade ? '#ffd76a' : '#e8ecff';
+    bokken(jade ? '#9be8c0' : '#c9935a', jade ? c2 : null);
+    legs(K); body();
+    ctx.fillStyle = hao; ctx.beginPath(); ctx.moveTo(-8.4, -9); ctx.quadraticCurveTo(-8.6, -2, -6, -1.4); ctx.lineTo(1.5, -1.4); ctx.lineTo(3, -12.6); ctx.quadraticCurveTo(-4, -14, -8.4, -9); ctx.fill(); // левая пола
+    ctx.beginPath(); ctx.moveTo(7, -12.4); ctx.lineTo(8.6, -1.6); ctx.quadraticCurveTo(9.2, -6, 8.4, -10); ctx.closePath(); ctx.fill(); // правая пола
+    ctx.fillStyle = trim; for (let x = -6.5; x < 1.5; x += 2) { ctx.beginPath(); ctx.moveTo(x, -1.5); ctx.lineTo(x + 1, -3.2); ctx.lineTo(x + 2, -1.5); ctx.fill(); } // треугольнички по подолу
+    ctx.strokeStyle = trim; ctx.lineWidth = 0.7; ctx.beginPath(); ctx.moveTo(3, -12.6); ctx.lineTo(1.5, -1.6); ctx.moveTo(7, -12.4); ctx.lineTo(8.6, -1.8); ctx.stroke();
+    if (form >= 1) { ctx.fillStyle = jade ? '#ffd76a' : '#c8402c'; ctx.beginPath(); ctx.ellipse(1.8, -6.2, 0.9, 0.9, 0, 0, TAU); ctx.fill(); ctx.strokeStyle = ctx.fillStyle; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.moveTo(3, -6.4); ctx.lineTo(7.4, -6.6); ctx.stroke(); } // шнур-химо
+    arms();
+    if (form >= 1) for (const [x, y, r] of [[-5.2, -12, 0.25], [6.6, -11.6, -0.25]]) { ctx.save(); ctx.translate(x, y); ctx.rotate(r); ctx.fillStyle = jade ? '#2f7a5c' : '#8a2a24'; ctx.fillRect(-2.6, 0, 5.2, 4); ctx.strokeStyle = jade ? '#ffd76a' : '#e6b84a'; ctx.lineWidth = 0.5; ctx.strokeRect(-2.6, 0, 5.2, 4); ctx.beginPath(); ctx.moveTo(-2.6, 2); ctx.lineTo(2.6, 2); ctx.stroke(); ctx.restore(); } // маленькие наплечники
+    head(); band(jade ? '#2fb87a' : '#d6402e', jade ? '#ffd76a' : null);
+  } else if (v === 2) { // ── Вариант 2 «Лакированный доспех»: нагрудник-до из лакированных пластинок, белая повязка с листиком бамбука
+    const lac = jade ? '#2a8a5e' : '#b8322a', lace = jade ? '#ffd76a' : '#e6b84a';
+    bokken(jade ? '#9be8c0' : '#c9935a', jade ? c2 : null);
+    legs(K); body();
+    ctx.fillStyle = form >= 1 ? lac : '#3a3a48'; ctx.fillRect(-7.4, -4.6, 16, 2.2); // пояс (форма 0) или нижняя пластина
+    if (form >= 1) { // до — нагрудник из 3 пластинок
+      ctx.fillStyle = lac; ctx.beginPath(); ctx.moveTo(-5.5, -11.6); ctx.quadraticCurveTo(1.5, -13.4, 8.4, -11.4); ctx.lineTo(8.2, -3.2); ctx.quadraticCurveTo(1.5, -1.8, -5.4, -3.4); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = lace; ctx.lineWidth = 0.6; for (const yy of [-9, -6.4]) { ctx.beginPath(); ctx.moveTo(-5.4, yy); ctx.quadraticCurveTo(1.5, yy - 1, 8.3, yy); ctx.stroke(); }
+      ctx.fillStyle = 'rgba(255,255,255,0.25)'; ctx.beginPath(); ctx.ellipse(4, -10, 2.4, 0.8, -0.1, 0, TAU); ctx.fill(); // блик лака
+      ctx.fillStyle = lace; ctx.beginPath(); ctx.ellipse(1.5, -7.6, 1.1, 1.1, 0, 0, TAU); ctx.fill(); // мон
+      ctx.fillStyle = lac; ctx.beginPath(); ctx.moveTo(-6, -3); ctx.lineTo(-1, -3); ctx.lineTo(-1.4, 0.2); ctx.lineTo(-6.4, 0); ctx.closePath(); ctx.moveTo(1.6, -3); ctx.lineTo(7.2, -3); ctx.lineTo(7.6, 0); ctx.lineTo(2, 0.2); ctx.closePath(); ctx.fill(); // кусадзури
+    } else { ctx.fillStyle = '#e6b84a'; ctx.beginPath(); ctx.arc(1, -3.5, 0.9, 0, TAU); ctx.fill(); }
+    arms();
+    if (jade) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.strokeStyle = hexA(c2, 0.4 + 0.15 * Math.sin(t * 2)); ctx.lineWidth = 0.7; ctx.beginPath(); ctx.moveTo(-5.4, -9); ctx.quadraticCurveTo(1.5, -10, 8.3, -9); ctx.stroke(); ctx.restore(); }
+    head(); band('#f0dcae', null, jade ? '#2a8a5e' : '#b8322a');
+    ctx.fillStyle = jade ? '#2fb87a' : '#4aa86a'; ctx.beginPath(); ctx.ellipse(4.8, -20.9, 1.6, 0.7, -0.5, 0, TAU); ctx.fill(); // листик бамбука на повязке
+  } else { // ── Вариант 3 «Бамбуковый ронин»: светлое кимоно с поясом, зелёная повязка, бамбуковый меч; страж — накидка-мино
+    const kim = jade ? '#d8f5e6' : '#e9dcc2', obi = jade ? '#2a8a5e' : '#5a8a3a';
+    if (form >= 1) { ctx.fillStyle = jade ? '#8fcf9a' : '#c9a85a'; ctx.beginPath(); ctx.moveTo(-6, -13); ctx.quadraticCurveTo(-11, -6, -10.5, -1); ctx.lineTo(-3, -2); ctx.closePath(); ctx.fill(); ctx.strokeStyle = jade ? '#5aa86a' : '#9a7a3a'; ctx.lineWidth = 0.5; for (let k = 0; k < 5; k++) { ctx.beginPath(); ctx.moveTo(-6.5 - k * 0.6, -11 + k * 2); ctx.lineTo(-9.5 - k * 0.2, -9 + k * 2); ctx.stroke(); } } // накидка-мино из соломы
+    ctx.save(); ctx.lineCap = 'round'; ctx.strokeStyle = jade ? '#7fe0a8' : '#a8c86a'; ctx.lineWidth = 1.8; ctx.beginPath(); ctx.moveTo(-6.4, -19.6); ctx.lineTo(7.5, -1.5); ctx.stroke(); // бамбуковый меч
+    ctx.strokeStyle = jade ? '#2a8a5e' : '#6a8a3a'; ctx.lineWidth = 0.6; for (const k of [0.25, 0.5, 0.75]) { const x = -6.4 + 13.9 * k, y = -19.6 + 18.1 * k; ctx.beginPath(); ctx.moveTo(x - 1, y + 0.6); ctx.lineTo(x + 1, y - 0.6); ctx.stroke(); } // коленца
+    if (jade) { ctx.globalCompositeOperation = 'lighter'; ctx.strokeStyle = hexA(c2, 0.35 + 0.15 * Math.sin(t * 2)); ctx.lineWidth = 2.8; ctx.beginPath(); ctx.moveTo(-6.4, -19.6); ctx.lineTo(7.5, -1.5); ctx.stroke(); }
+    ctx.restore();
+    legs(K); body();
+    ctx.fillStyle = kim; ctx.beginPath(); ctx.moveTo(-8, -9.4); ctx.quadraticCurveTo(-8.8, -2.4, -5.6, -1.4); ctx.lineTo(7.6, -1.4); ctx.quadraticCurveTo(9.2, -5, 8.2, -10.4); ctx.lineTo(5, -12.6); ctx.lineTo(3.4, -8.4); ctx.lineTo(1.6, -12.8); ctx.closePath(); ctx.fill(); // кимоно с запахом
+    ctx.strokeStyle = 'rgba(80,60,40,0.35)'; ctx.lineWidth = 0.5; ctx.beginPath(); ctx.moveTo(1.6, -12.8); ctx.lineTo(3.4, -8.4); ctx.lineTo(5, -12.6); ctx.stroke();
+    ctx.fillStyle = obi; ctx.fillRect(-7.8, -6.6, 16.6, 2.4); ctx.fillStyle = jade ? '#ffd76a' : '#e6b84a'; ctx.fillRect(2.4, -6.4, 1.6, 2); // пояс-оби
+    arms();
+    head(); band(jade ? '#2fb87a' : '#4aa86a', null);
+    if (jade) for (let k = 0; k < 3; k++) { const a = t * 1.2 + k * 2.1, x = Math.cos(a) * 12, y = -12 + Math.sin(a) * 5; ctx.fillStyle = hexA(c2, 0.8); ctx.beginPath(); ctx.ellipse(x, y, 1.8, 0.8, a, 0, TAU); ctx.fill(); } // нефритовые листики
+  }
+}
+// ---------- Скины питомцев (03.12, `claude/pet-skins-design.md`): облик + вторая ульта (★50 другой ветки, откат ×1,5) ----------
+const PET_SKINS = { // ready — рисунок готов, скин есть в пуле Мирового босса
+  pony:    { id: 'zebra',  name: 'Зебра', icon: '🦓', desc: 'чёрно-белые полоски · метки реакций ✧ на боссах +6', marks: 6, ready: true },
+  panda:   { id: 'haori',  name: 'Хаори-страж', icon: '🐼', desc: 'синее хаори, красная хатимаки, деревянный меч', ready: true },
+  cat:     { id: 'maneki', name: 'Кот-манэки', icon: '🐱', desc: 'белый кот удачи с колокольчиком' },
+  kitsune: { id: 'snow',   name: 'Снежная кицунэ', icon: '🦊', desc: 'бело-голубая, ледяные огоньки' },
+  tanuki:  { id: 'kettle', name: 'Тануки-чайник', icon: '🦝', desc: 'тануки из сказки о волшебном чайнике' },
+  imp:     { id: 'sakura', name: 'Сакуровый бесёнок', icon: '😈', desc: 'розовый, крылышки-лепестки сакуры' },
+};
+const PET_SKIN_ULT2_CD = 1.5;
+const petSkinHas = sp => !!(S.pets && S.pets.skins && S.pets.skins[sp]);
+const petSkinOn = sp => petSkinHas(sp) && !!(S.pets.owned[sp] && S.pets.owned[sp].skin);
+const petSafe = () => typeof hero === 'undefined' || hero.x < CFG.BASE_X; // база или холл Башни/арены
+function petSkinUlt2(sp, p) { // вторая ульта скина: ★50 противоположной ветки
+  if (!PET_SKINS[sp] || !p || p.lvl < PET_TIERS[5] || !(p.picks[5] === 0 || p.picks[5] === 1)) return null;
+  return PET_TREE[sp][5][1 - p.picks[5]].fx.ult;
+}
+function petSkinToggle(sp) {
+  const p = S.pets.owned[sp]; if (!p || !petSkinHas(sp)) return false;
+  if (!petSafe()) { toast('👘 Скин меняют только в безопасной зоне'); SFX.fail(); return false; }
+  p.skin = !p.skin; refreshPetFx(); refreshStats(); if (G.pet && G.pet.s2) G.pet.s2 = null; save(); SFX.up();
+  toast(`${PET_SKINS[sp].icon} ${p.skin ? 'Надет скин' : 'Снят скин'} «${PET_SKINS[sp].name}»`); return true;
+}
+function updatePetUlt2(dt, p, f) { // вторая ульта: свой таймер в отдельном слоте (координаты и вид — у питомца)
+  if (!f.ult2) { p.s2 = null; return; }
+  if (!p.s2 || p.s2.u !== f.ult2) { p.s2 = Object.create(p); p.s2.u = f.ult2; p.s2.ult2 = true; p.s2.ultT = 10; p.s2.ultOn = 0; p.s2.tickT = 0; }
+  const q = p.s2; q.happyT = 0; updatePetUlt(dt, q, { ult: f.ult2 }); if (q.happyT) p.happyT = q.happyT;
+}
+function petSkinHtml(id, p) {
+  const K = PET_SKINS[id]; if (!K) return '';
+  if (!petSkinHas(id)) return `<div class="note" style="margin-top:6px">👘 Скин «${K.name}» — награда Мирового босса (70 мистических фрагментов). Даёт новый облик и <b>вторую ульту</b>: ★50 другой ветки работает вместе с твоей (откат ×1,5).</div>`;
+  const u2 = petSkinUlt2(id, p), n2 = u2 ? PET_TREE[id][5].find(o => o.fx.ult === u2).n : null;
+  return `<div class="card" style="margin-top:6px;--rc:#ffd76a"><div class="ctitle">👘 Скин «${K.name}» ${p.skin ? '· надет' : ''}</div><div class="desc">${K.desc}. Вторая ульта: ${n2 ? `<b>${n2}</b> (откат ×1,5)` : 'откроется на 50 ур., когда выбрана ★ одной из веток'}.</div>
+    <button class="${p.skin ? '' : 'primary'}" data-act="pskin" data-id="${id}" ${petSafe() ? '' : 'disabled'}>${p.skin ? 'Снять скин' : 'Надеть скин'}</button>${petSafe() ? '' : '<small style="color:#ffb36b"> · только в безопасной зоне</small>'}</div>`;
+}
+function drawSkinZebra(ctx, form, t, st, legs, aura) { // Зебра: полосатая пони, грива-ирокез, радужный отблеск в глазах
+  const c = '#f6f6f8', K = '#1c1c24', c2 = '#b48cff', mv = st.moving, ph = st.hop, sw = Math.sin(t * 3) * 0.15;
+  if (form >= 1) aura(c2, 26 + form * 3);
+  ctx.strokeStyle = K; ctx.lineWidth = 1.6; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(-7, -9); ctx.quadraticCurveTo(-11, -8 + sw * 8, -11.5, -3); ctx.stroke(); // хвост
+  ctx.fillStyle = K; ctx.beginPath(); ctx.ellipse(-11.6, -2.4, 1.6, 2.4, 0.2 + sw, 0, TAU); ctx.fill(); // кисточка
+  for (const [lx, off] of [[-5, 0], [-2, Math.PI], [3, Math.PI], [6, 0]]) { const s = mv ? Math.sin(ph + off) * 2 : 0; ctx.fillStyle = c; ctx.fillRect(lx - 1.2 + s * 0.4, -6, 2.4, 6 - Math.abs(s) * 0.5); ctx.fillStyle = K; ctx.fillRect(lx - 1.2 + s * 0.4, -4.2, 2.4, 0.9); ctx.fillRect(lx - 1.3 + s * 0.4, -1.4, 2.6, 1.4); }
+  ctx.save(); ctx.beginPath(); ctx.ellipse(0, -9, 8, 5.2, 0, 0, TAU); ctx.fillStyle = c; ctx.fill(); ctx.clip(); // туловище в полоску
+  ctx.strokeStyle = K; ctx.lineWidth = 1.2; for (const x of [-6, -3, 0, 3, 6]) { ctx.beginPath(); ctx.moveTo(x - 1, -15); ctx.quadraticCurveTo(x + 1.6, -9, x - 0.6, -3); ctx.stroke(); }
+  ctx.restore();
+  if (form >= 1) { ctx.fillStyle = 'rgba(255,255,255,0.85)'; ctx.beginPath(); ctx.ellipse(-2, -14, 5, 2.4, -0.7 + Math.sin(t * 8) * 0.2, 0, TAU); ctx.fill(); ctx.strokeStyle = 'rgba(28,28,36,0.5)'; ctx.lineWidth = 0.6; ctx.beginPath(); ctx.moveTo(-5, -13); ctx.lineTo(0.5, -15.5); ctx.stroke(); }
+  ctx.save(); ctx.beginPath(); ctx.moveTo(4, -12); ctx.quadraticCurveTo(5, -18, 7, -19); ctx.lineTo(9, -15); ctx.closePath(); ctx.ellipse(8.5, -19, 5.4, 4.6, 0.2, 0, TAU); ctx.moveTo(15.6, -17); ctx.ellipse(12.4, -17, 3.2, 2.6, 0.3, 0, TAU); ctx.fillStyle = c; ctx.fill(); ctx.clip(); // шея и голова в полоску
+  ctx.strokeStyle = K; ctx.lineWidth = 0.9; for (const k of [0, 1, 2]) { ctx.beginPath(); ctx.moveTo(3.5 + k * 1.8, -12.5 - k * 0.4); ctx.lineTo(6 + k * 1.6, -15.8 - k * 0.6); ctx.stroke(); } ctx.beginPath(); ctx.moveTo(7, -23); ctx.quadraticCurveTo(8.6, -21, 7.4, -19.8); ctx.moveTo(10, -23); ctx.quadraticCurveTo(11.2, -21.4, 10.4, -20.4); ctx.stroke();
+  ctx.fillStyle = '#3a3a46'; ctx.beginPath(); ctx.ellipse(13.4, -16.8, 2.4, 2, 0.3, 0, TAU); ctx.fill(); // тёмная мордочка
+  ctx.restore();
+  ctx.fillStyle = c; ctx.beginPath(); ctx.moveTo(6, -22.5); ctx.lineTo(6.6, -26.5); ctx.lineTo(8.6, -23); ctx.fill(); ctx.fillStyle = K; ctx.beginPath(); ctx.moveTo(6.6, -23.2); ctx.lineTo(6.8, -25.2); ctx.lineTo(7.8, -23.4); ctx.fill(); // ухо
+  for (let k = 0; k < 5; k++) { ctx.fillStyle = k % 2 ? c : K; ctx.beginPath(); ctx.ellipse(5.4 - k * 1.2, -22.6 + k * 2.1, 1.4, 1.9, -0.6, 0, TAU); ctx.fill(); } // грива-ирокез
+  if (form >= 2) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = '#fff6c8'; ctx.beginPath(); ctx.moveTo(9.4, -23); ctx.lineTo(11.6, -31); ctx.lineTo(11.4, -22.6); ctx.closePath(); ctx.fill(); glowDot(ctx, 11.4, -30, 6, '#d8c8ff', 0.9); ctx.restore(); }
+  petEyes(ctx, 9.6, -19.6, 1.9, st.happy, st.sleep, st.blink, '#5a3a9a');
+  if (!st.sleep && !st.blink && !st.happy) { const hue = (t * 70) % 360; ctx.fillStyle = `hsl(${hue},95%,75%)`; ctx.beginPath(); ctx.arc(10.2, -20.2, 0.5, 0, TAU); ctx.fill(); } // радужная искорка
+  petBlush(ctx, 11.2, -16.8);
 }
 function drawPet(ctx, t) {
   const p = G.pet; if (!p) return; const pd = activePet(); if (!pd) return;
@@ -1343,7 +1448,7 @@ function renderPets() {
     <div class="ctitle">Уровень ${p.lvl}/${PET_MAX_LVL}${p.lvl < PET_MAX_LVL ? ` · опыт ${fmt(p.xp)}/${fmt(need)}` : ''}</div><div class="heat"><i style="width:${p.lvl < PET_MAX_LVL ? p.xp / need * 100 : 100}%"></i></div>
     <div class="desc">Специальность: <b>${S0.role}</b>. Опыт питомец получает за собранный лут и победы рядом с героиней.</div>
     <div class="mrow">${P0.active === id ? '<button disabled>✓ Сопровождает героиню</button>' : `<button class="primary" data-act="pact" data-id="${id}">Взять с собой</button>`}
-      <button data-act="ptreat" data-id="${id}" ${S.gold >= treatPrice() && p.lvl < PET_MAX_LVL ? '' : 'disabled'}>🍡 Лакомство +20% уровня<span class="pr g">¥${fmt(treatPrice())}</span></button></div>`;
+      <button data-act="ptreat" data-id="${id}" ${S.gold >= treatPrice() && p.lvl < PET_MAX_LVL ? '' : 'disabled'}>🍡 Лакомство +20% уровня<span class="pr g">¥${fmt(treatPrice())}</span></button></div>${petSkinHtml(id, p)}`;
   const bt = bondTiers(), rows = PET_TREE[id].map((tier, i) => {
     const req = PET_TIERS[i], c = p.picks[i], open = p.lvl >= req, ult = i === 5;
     const x2 = (p.x2 || [])[i], bk = bt[i], has = c === 0 || c === 1;
@@ -1369,6 +1474,7 @@ $('#pets').addEventListener('click', ev => {
   if (act === 'close') { closePets(); return; }
   if (act === 'ptab') G.petsTab = b.dataset.tab;
   else if (act === 'psel') G.petSel = b.dataset.id;
+  else if (act === 'pskin') { petSkinToggle(b.dataset.id); renderPets(); return; }
   else if (act === 'pact') { P0.active = b.dataset.id; spawnPetEntity(); refreshPetFx(); refreshStats(); toast(`${PET_SP[P0.active].icon} ${PET_SP[P0.active].short} теперь с тобой`); }
   else if (act === 'ptreat') { const c = treatPrice(); if (S.gold < c) return; S.gold -= c; const p = P0.owned[b.dataset.id]; petGainXp(petNeed(p.lvl) * 0.2, b.dataset.id); SFX.coin(); }
   else if (act === 'ppick') { const p = P0.owned[b.dataset.id], i = +b.dataset.i, k = +b.dataset.k; if (p.lvl < PET_TIERS[i] || (p.picks[i] === 0 || p.picks[i] === 1)) return; p.picks[i] = k; refreshPetFx(); refreshStats(); SFX.up(); toast(`${PET_SP[b.dataset.id].icon} Навык: ${PET_TREE[b.dataset.id][i][k].n}`); }
@@ -6612,8 +6718,10 @@ function wbBossWake(e) { if (e.state !== 'sleep') return; e.state = 'move'; e.en
 function wbSaveHp() { const g = G.wb, e = g && g.boss; if (!e) return; const D = wbDay(); D.lost = clamp(e.maxHp - Math.max(0, e.hp), 0, e.maxHp); }
 // ---------- Награды ----------
 Object.assign(WB, { FR_KILL: 5, POOL_COST: 70, TEARS_KILL: 4, ANC_P2: 0.3, REPEAT_BACK: 0.5 });
-const WB_POOL = { byakko: { icon: '🐯', name: 'Тигрёнок Бякко', desc: 'особый питомец Мирового босса', give: () => giveEgg('byakko') } }; // скины питомцев добавятся в пул отдельным этапом
-const wbPoolLeft = () => Object.keys(WB_POOL).filter(id => !S.wb.pool[id]);
+const WB_POOL = { byakko: { icon: '🐯', name: 'Тигрёнок Бякко', desc: 'особый питомец Мирового босса', give: () => giveEgg('byakko') } };
+for (const sp in PET_SKINS) if (PET_SKINS[sp].ready) WB_POOL['skin_' + sp] = { icon: PET_SKINS[sp].icon, name: 'Скин: ' + PET_SKINS[sp].name, desc: `${PET_SP[sp].short} · ${PET_SKINS[sp].desc} · вторая ульта`, give: () => { S.pets.skins[sp] = 1; } }; // скины: облик + вторая ульта
+const wbPoolGot = id => !!S.wb.pool[id] || (id.startsWith('skin_') && petSkinHas(id.slice(5)));
+const wbPoolLeft = () => Object.keys(WB_POOL).filter(id => !wbPoolGot(id));
 function wbReward(kind, i) {
   const W = S.wb;
   if (kind === 'zone') { W.tears++; setTimeout(() => toast('💧 <b>Слеза мастера</b> +1 — в кузнице: следующий переброс чары будет максимальным'), 900); }
@@ -6632,10 +6740,10 @@ function wbBossKilled(e) {
   banner('ТЭНРАЙ ПОВЕРЖЕН', 'Мировой босс этой субботы побеждён!'); save();
   setTimeout(() => vSayBox('Награды Мирового босса', `✧ Мистические фрагменты: +${th + WB.FR_KILL} (всего ${W.frM}/${WB.POOL_COST})<br>🜂 Древние фрагменты: +${anc} (всего ${W.frA}/10)<br>💧 Слёзы мастера: +${WB.TEARS_KILL} (всего ${W.tears})<br><small>Обмен фрагментов — во вкладке портала «Мировой босс», древние чары и слёзы — в кузнице</small>`, '⚔'), 1600);
 }
-function wbExchange() { // 70 мистических → случайная награда пула без повторов; пул собран — повтор возвращает часть
+function wbExchange(id) { // 70 мистических → награда пула на выбор (решение 03.12), без повторов
   const W = S.wb; if (W.frM < WB.POOL_COST) return false;
-  const left = wbPoolLeft(); if (!left.length) return false; // пока пул из одной награды: собран — фрагменты копятся до новых наград
-  const id = pick(left); W.frM -= WB.POOL_COST; W.pool[id] = 1; WB_POOL[id].give(); save();
+  const left = wbPoolLeft(); if (!left.length) return false; // пул собран — фрагменты копятся до новых наград
+  if (!id) id = left[0]; if (!left.includes(id)) return false; W.frM -= WB.POOL_COST; W.pool[id] = 1; WB_POOL[id].give(); save();
   banner(`${WB_POOL[id].icon} ${WB_POOL[id].name}!`, WB_POOL[id].desc); SFX.up(); return true;
 }
 function wbArm(act) { const c = G.wbConfirm, now = performance.now(); if (c && c.act === act && now - c.t >= 300 && now - c.t <= 3000) { G.wbConfirm = null; return true; } if (!(c && c.act === act && now - c.t < 300)) { const rc = G.wbConfirm = { act, t: now }; setTimeout(() => { if (G.wbConfirm === rc) { G.wbConfirm = null; if (G.travelOpen) renderTravel(); } }, 3050); } renderTravel(); return false; }
@@ -6643,8 +6751,8 @@ const wbArmed = act => { const c = G.wbConfirm; return c && c.act === act && per
 function wbRewardsHtml() {
   const W = S.wb, left = wbPoolLeft(), can = W.frM >= WB.POOL_COST && left.length;
   return `<div class="ctitle" style="margin-top:8px">Награды</div><span class="tv-st">✧ Мистические фрагменты: <b style="color:#c9b0ff">${W.frM}/${WB.POOL_COST}</b> · 🜂 Древние: <b style="color:#ffd76a">${W.frA}/10</b> · 💧 Слёзы мастера: <b style="color:#8fe8ff">${W.tears}</b></span>
-    <small style="display:block;color:#9aa3c9">Пул наград: ${Object.keys(WB_POOL).map(id => `${WB_POOL[id].icon} ${WB_POOL[id].name}${W.pool[id] ? ' ✓' : ''}`).join(' · ')}${left.length ? '' : ' — собран; фрагменты копятся до новых наград (скины питомцев)'}</small>
-    <button class="primary" style="margin-top:6px" data-act="wbswap" ${can ? '' : 'disabled'}>${wbArmed('wbswap') ? '⚠ Точно? Нажми ещё раз' : `✧ Обменять ${WB.POOL_COST} фрагментов на награду`}</button>`;
+    <small style="display:block;color:#9aa3c9">Награда за ${WB.POOL_COST} фрагментов — на выбор${left.length ? '' : ' · всё собрано, фрагменты копятся до новых наград'}:</small>
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:6px;margin-top:4px">${Object.keys(WB_POOL).map(id => { const R = WB_POOL[id], got = wbPoolGot(id); return `<div style="padding:6px 8px;border-radius:10px;border:1px solid rgba(201,176,255,${got ? '.2' : '.45'});background:rgba(201,176,255,.06)"><b>${R.icon} ${R.name}</b><small style="display:block;color:#9aa3c9">${R.desc}</small>${got ? '<small style="color:#9dffd0">✓ получено</small>' : `<button class="primary" style="margin-top:4px" data-act="wbswap" data-id="${id}" ${can ? '' : 'disabled'}>${wbArmed('wbswap:' + id) ? '⚠ Точно? Ещё раз' : `✧ Взять (${WB.POOL_COST})`}</button>`}</div>`; }).join('')}</div>`;
 }
 // ---------- Фаза 2: умения босса, пороги, ярость ----------
 Object.assign(WB, { BOLT_T: 0.6, TH: [0.8, 0.6, 0.4, 0.2], FRZ: 3, SAFE_X: 860, PULL_R0: 90, PULL_R1: 470, BOLT_R: 230, FAR_R: 400, LOW_T: 5, LOW_R: 300, SH_T: 15, SH_MAX: 5, SH_V: 0.01, SH_DMG: 0.05, ROCK_T: 15 });
@@ -6954,7 +7062,7 @@ function wbTravelClick(b) {
   const act = b.dataset.act;
   if (act === 'wbenter') { closeTravel(); wbEnter(); return true; }
   if (act === 'wbexit') { closeTravel(); wbExit(false); return true; }
-  if (act === 'wbswap') { if (wbArm('wbswap')) { wbExchange(); renderTravel(); } return true; }
+  if (act === 'wbswap') { const id = b.dataset.id, k = 'wbswap:' + id; if (wbArm(k)) { wbExchange(id); renderTravel(); } return true; }
   return false;
 }
 // =====================================================================
@@ -8348,6 +8456,7 @@ function runCmd(line) {
       updateResetBtn(); break;
     }
     case 'clear': cLog.innerHTML = ''; break;
+    case 'skin': { const sp = a1; if (!PET_SKINS[sp]) return clog('skin pony|panda|cat|kitsune|tanuki|imp', 'err'); S.pets.skins[sp] = 1; if (S.pets.owned[sp]) { S.pets.owned[sp].skin = !S.pets.owned[sp].skin; refreshPetFx(); refreshStats(); } clog(`👘 Скин «${PET_SKINS[sp].name}» получен${S.pets.owned[sp] ? (S.pets.owned[sp].skin ? ', надет' : ', снят') : ''}`, 'ok'); save(); break; }
     case 'wboss': fixWb(); S.wb.force = has ? !!n : !S.wb.force; if (!S.unlock3 && WB_UNLOCK_LOC > 1) clog(`Арена откроется с ${WB_UNLOCK_LOC}-й карты (unlock3)`, 'err'); clog(`⚔ «Суббота» для Мирового босса: ${S.wb.force ? 'включена' : 'выключена'}`, 'ok'); save(); break;
     case 'wbhp': { fixWb(); WB.HP = has && n > 0 ? n : 200e9; fixWb(); const b = G.wb && G.wb.boss; if (b) { b.maxHp = wbMaxHp(); b.hp = Math.max(1, b.maxHp - wbDay().lost); } clog(`⚔ HP Мирового босса на день: ${fmt(WB.HP)} (до перезагрузки)`, 'ok'); break; }
     case 'tower': fixTower(); S.tower.unlocked = true; S.tower.charges = TW.MAX_CH; clog('魔 Башня открыта, заряды: 2', 'ok'); break;

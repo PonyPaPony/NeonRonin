@@ -19,7 +19,7 @@ def test_exchange_gives_egg_and_special_slot(page):
     run(page, "S.pets.eggs.forEach(e => e.k = 9999); tryHatch();")
     assert js(page, "[!!S.pets.owned.byakko, freeSlots()]") == [True, 0]          # не занимает обычный слот
     run(page, "S.wb.frM = 80;")
-    assert js(page, "wbExchange()") is False                                         # пул собран — фрагменты копятся
+    assert js(page, "wbExchange('byakko')") is False                                 # без повторов
     run(page, "openPets(); renderPets();")
     assert js(page, "document.querySelectorAll('#pt-left .pslot[data-id=\"byakko\"]').length") == 1
 
