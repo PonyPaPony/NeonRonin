@@ -2072,7 +2072,7 @@ function dealDamage(e, base, o = {}) {
   const gc = !o.noCrit && !o.small && !o.noProc && G.shadeCrit > G.time; if (gc) G.shadeCrit = 0; // Тень в доспехе: после уклонения — гарантированный крит
   const catK = catCrit(o.src);
   if (!o.noCrit && (o.crit || gc || catK >= 1 || Math.random() < (elc ? ST.critChance - (ST.ru.spiritCrit || 0) : ST.critChance) + (o.critBonus || 0) + catK)) { crit = true; const lc = chochinLC(e, o.src) + ponyCD(o.src); if (PFX.critAfter && !String(o.src || '').startsWith('pet')) G.catPounceT = G.time + 3; if (PFX.critAspd && !String(o.src || '').startsWith('pet')) G.ponyHasteT = G.time + 2; dmg *= lc + (elc ? ST.critDmg - (ST.sharpCd || 0) + (ST.surgeCd || 0) : ST.critDmg + (isEl ? (ST.surgeCd || 0) : 0)); if (ST.ru.shatterX && !o.el && PHYS_SRC[o.src || 'katana'] && e.st && ((e.st.ice && e.st.ice.n > 0) || (e.st.frz && e.st.frz.t > 0))) { dmg *= (ST.critDmg + ST.ru.shatterX) / ST.critDmg; e.st.ice = null; if (e.st.frz) e.st.frz.t = 0; } /* Ледяной раскол */ if (ST.ru.dodgeBuff && !o.small && !o.noProc) G.dodgeBuffT = G.time + 2; }
-  if (e.def) dmg *= 1 - e.def * (o.part && o.el ? 0.5 : 1) * (1 - ST.pen) * ((e.st && e.st.smoke && e.st.smoke.t > 0) ? 0.85 : 1) * (1 - runeCrack(e));
+  if (e.def) dmg *= 1 - e.def * (o.part && o.el ? 0.5 : 1) * (1 - ST.pen) * ((e.st && e.st.smoke && e.st.smoke.t > 0) ? 0.85 : 1) * (1 - runeCrack(e)) * (1 - allyBreak(e));
   if (ST.ru.crack && !(o.part && o.el) && !String(o.src || '').startsWith('pet')) runeCrackAdd(e); // Пробой: каждое попадание — стак «Раскола»
   if (o.el && e.elem === o.el) dmg *= 0.5; // враг своей стихии
   if (isEl) dmg *= elMul(e); // метки реакций и «Всплеск»
@@ -2173,7 +2173,7 @@ function damageHero(amount, src, elem) {
   if (elem && ST.res && ST.res[elem]) amount *= 1 - ST.res[elem];
   const shellOn = (G.shellN | 0) >= 5 && ST.shellRefl > 0; if (G.shellN > 0 && ST.shellR > 0) amount *= 1 - ST.shellR * G.shellN; // Панцирь
   let blocked = false; if (ST.block > 0 && Math.random() < ST.block) { amount *= 0.4; blocked = true; spawnText(hero.x, hero.y - 84, 'Блок', '#ffd76a', 13); P('ring', hero.x, hero.y - 28, 0, 0, 0.25, 30, '255,215,110'); }
-  const raw = amount; amount *= (1 - ST.reduce) * (1 - (ST.vReduce || 0)) * (1 - (ST.ancRed || 0)); hero.lastHurt = 0; hero.iframe = 0.12;
+  const raw = amount; amount *= (1 - ST.reduce) * (1 - (ST.vReduce || 0)) * (1 - (ST.ancRed || 0)) * (1 - allyBannerRed(hero)); hero.lastHurt = 0; hero.iframe = 0.12;
   if (hero.shield > 0) { const a = Math.min(hero.shield, amount); hero.shield -= a; amount -= a; P('ring', hero.x, hero.y - 28, 0, 0, 0.25, 36, '90,220,255'); }
   if (blocked && ST.ru.fortSh) hero.shield = Math.max(hero.shield, Math.min(runeShCap(), hero.shield + ST.maxHp * ST.ru.fortSh)); // Крепость: блок → щит
   if (amount > 0) { const hp0 = hero.hp; hero.hp -= amount; if (ST.ru.breath && hero.hp > 0) runeBreath(hp0); hero.hurtFlash = 0.18; spawnText(hero.x + rand(-8, 8), hero.y - 72, '-' + fmt(amount), elem ? ELEM[elem].col : '#ff5a6e', 15); SFX.hurt(); if (elem && hero.hp > 0) applyElemEffect(elem, amount * (1 - (ST.res && ST.res[elem] || 0))); }
@@ -6715,7 +6715,7 @@ function wbExit(timeUp) {
 function wbOnArrive() { // вызывается из travelTo после постройки мира арены
   document.body.classList.add('in-wb');
   G.wb = { zi: -1, outT: 0, endAt: 0, saveT: 0, spawnT: 0, eliteT: 0, boss: null, st: { dmg: 0, ft: 0 } }; // st — статистика захода
-  wbSpawnBoss(); G.allies = []; G.allyAura = null;
+  wbSpawnBoss(); G.allies = []; G.allyAura = null; G.allyBanner = null;
   const sk = S.guild && S.guild.seeker != null ? guildFind(S.guild.seeker) : null; if (sk) setTimeout(() => { if (G.wb && !allyOnArena(sk.id)) { allySpawn(sk, hero.x + 70, hero.y + 30); toast(`🧭 С тобой ${advFull(sk)} — зоны пройдутся быстрее`); } }, 50); // Искатель — с начала боя
   const D = wbDay(); setTimeout(() => banner('⚔ Арена Мирового босса', D.killed ? 'Босс этой субботы повержен — возвращайся через неделю' : wbZonesLeft() ? `Пройди 4 зоны вокруг босса — снимутся слои его защиты · осталось: ${wbZonesLeft()}` : 'Защита босса снята — бей!'), 60);
 }
@@ -6725,13 +6725,13 @@ function wbStatTick(dt) { // время боя: босс проснулся, г�
   if (e && !e.dead && e.state !== 'sleep' && !hero.dead && hero.x >= CFG.BASE_X && !(g.frzT > 0)) { g.st.ft += dt; D.ft += dt; }
 }
 const wbDps = (d, t) => t > 1 ? d / t : 0;
-function wbOnLeave() { wbSaveHp(); document.body.classList.remove('in-wb'); wbCallClose(); G.wb = null; G.allies = []; G.allyAura = null; refreshStats(); }
+function wbOnLeave() { wbSaveHp(); document.body.classList.remove('in-wb'); wbCallClose(); G.wb = null; G.allies = []; G.allyAura = null; G.allyBanner = null; refreshStats(); }
 function wbUpdate(dt) {
   const g = G.wb; if (!g) return;
   if (!g.endAt && !wbOpen()) { g.endAt = performance.now() + 5000; banner('⚔ Суббота закончилась!', 'Через 5 секунд героиня вернётся домой'); SFX.warn(); }
   if (g.endAt && performance.now() >= g.endAt) { wbExit(true); return; }
   wbZoneTick(dt); if (!G.wb) return;
-  if (g.thPending) { const i = g.thPending; g.thPending = 0; wbFreeze(i); }
+  if (g.thPending) { const i = g.thPending; g.thPending = 0; if (g.boss && !g.boss.dead) wbFreeze(i); } // босса могли добить в тот же кадр
   if (g.frzT > 0) { g.frzT -= dt; if (g.frzT <= 0) { g.frzT = 0; wbCallClose(); const e = g.boss; banner('Лёд растаял', e && wbRage(e) ? 'Тэнрай в ярости!' : 'Бой продолжается'); } }
   wbRocksTick(); wbThTick(); wbStatTick(dt); allyTick(dt);
   if (wbModOn('noshield')) hero.shield = 0;
@@ -6757,7 +6757,8 @@ function wbMods() { // 4 модификатора недели: из пула п
   for (let i = ids.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [ids[i], ids[j]] = [ids[j], ids[i]]; }
   G.wbModsKey = day; G.wbModsArr = ids.slice(0, 4); return G.wbModsArr;
 }
-const wbModOn = id => wbIn() && !!G.wb && G.wb.zi >= 0 && wbMods()[G.wb.zi] === id;
+const wbModAt = i => G.wb && G.wb.modOff && G.wb.modOff[i] ? null : wbMods()[i]; // Искатель может снять модификатор активной зоны
+const wbModOn = id => wbIn() && !!G.wb && G.wb.zi >= 0 && wbModAt(G.wb.zi) === id;
 function wbZoneLeash(h, c) { // авто-охота в активной зоне арены не уводит героиню за круг (таймер зоны идёт только внутри)
   const g = G.wb; if (!g || g.zi < 0) return c; const Z = WB_ZONES[g.zi], dx = h.x - Z.x, dy = h.y - Z.y, d = Math.hypot(dx, dy) || 1, ox = dx / d, oy = dy / d;
   if (d > WB.ZR - 15) { if (!c) return { x: -ox, y: -oy, mag: 1 }; const out = c.x * ox + c.y * oy; if (out > -0.3) { let x = c.x - ox * (out + 0.6), y = c.y - oy * (out + 0.6); const l = Math.hypot(x, y) || 1; return { x: x / l, y: y / l, mag: 1 }; } return c; }
@@ -6786,19 +6787,19 @@ function wbZoneTick(dt) {
     return;
   }
   if (hero.dead) return;
-  for (let i = 0; i < 4; i++) if (!wbZoneDone(i) && wbInZone(i)) { g.zi = i; g.outT = 0; g.spawnT = 0.5; g.eliteT = 30; const m = WB_MODS[wbMods()[i]]; banner(`Зона ${i + 1} · ${m.icon} ${m.name}`, `Продержись ${mmss(wbZoneNeed() - D.zt[i])} · ${m.desc} · выйдешь больше чем на ${WB.OUT_T} с — таймер откатится на половину`); SFX.warn(); break; }
+  for (let i = 0; i < 4; i++) if (!wbZoneDone(i) && wbInZone(i)) { g.zi = i; g.outT = 0; g.spawnT = 0.5; g.eliteT = 30; const m = WB_MODS[wbMods()[i]], off = allySeekerOff(i); banner(`Зона ${i + 1} · ${m.icon} ${m.name}${off ? ' — снят!' : ''}`, `Продержись ${mmss(wbZoneNeed() - D.zt[i])} · ${off ? `🧭 ${off} отключил(а) модификатор зоны` : m.desc} · выйдешь больше чем на ${WB.OUT_T} с — таймер откатится на половину`); SFX.warn(); break; }
 }
 function makeWbMob(type, x, y, elite) {
   const D = wbDay(), g = G.wb, e = makeEnemyRaw(type, x, y, 1, elite), up = 1 + WB.MOB_UP * Math.floor(D.zt[Math.max(0, g.zi)] / 60); // каждую минуту сильнее
   e.wb = true; e.loc = LOC_WB; e.dloc = 3; e.elem = pick(MOB_ELEMS3[type] || ['fire']); e.engaged = true;
-  e.hp *= up; e.maxHp *= up; e.dmg *= up; e.gold *= 0.5; e.speed *= 1.1 * (wbMods()[g.zi] === 'fast' ? 1.3 : 1);
+  e.hp *= up; e.maxHp *= up; e.dmg *= up; e.gold *= 0.5; e.speed *= 1.1 * (wbModAt(g.zi) === 'fast' ? 1.3 : 1);
   return e;
 }
 function wbSpawns(dt) {
   const g = G.wb; if (!g || g.zi < 0 || hero.dead || g.outT > 0) return;
   const D = wbDay(), Z = ZONESWB[1], need = Math.min(WB.MOB_CAP, WB.MOB0 + WB.MOB_STEP * Math.floor(D.zt[g.zi] / 30)); // каждые 30 с больше, но не больше предела на экране
   let alive = 0; for (const e of G.enemies) if (e.wb && !e.dead) alive++;
-  if (wbMods()[g.zi] === 'elite') { g.eliteT -= dt; if (g.eliteT <= 0 && alive < WB.MOB_CAP + 2) { g.eliteT = 30; const p = wbSpawnPoint(); const e = makeWbMob(pick(Z.mobs), p.x, p.y, true); e.bigS = 1.2; G.enemies.push(e); burst(p.x, p.y - 20, 14, '255,210,63', 120, 0.7, 4, 'glow'); spawnText(p.x, p.y - 70, '★ Элита', '#ffd23f', 15, true); } }
+  if (wbModAt(g.zi) === 'elite') { g.eliteT -= dt; if (g.eliteT <= 0 && alive < WB.MOB_CAP + 2) { g.eliteT = 30; const p = wbSpawnPoint(); const e = makeWbMob(pick(Z.mobs), p.x, p.y, true); e.bigS = 1.2; G.enemies.push(e); burst(p.x, p.y - 20, 14, '255,210,63', 120, 0.7, 4, 'glow'); spawnText(p.x, p.y - 70, '★ Элита', '#ffd23f', 15, true); } }
   g.spawnT -= dt; if (g.spawnT > 0 || alive >= need) return; g.spawnT = 0.3;
   const p = wbSpawnPoint(); G.enemies.push(makeWbMob(pick(Z.mobs), p.x, p.y, Math.random() < Z.elite * 0.5)); burst(p.x, p.y - 20, 8, '30,50,80', 90, 0.7, 12, 'smoke');
 }
@@ -7028,7 +7029,7 @@ function drawWbGround(ctx, v, t) {
     ctx.fillStyle = 'rgba(40,90,150,0.25)'; ctx.fillRect(0, WB.CY - 46, WB.AX0, 92); ctx.strokeStyle = 'rgba(255,215,106,0.3)'; ctx.lineWidth = 2; ctx.strokeRect(-4, WB.CY - 40, WB.AX0 + 4, 80);
   }
   if (v.x1 > WB.AX0) ctx.drawImage(G.wbFloorCv, WB.AX0, WB.AY0, WB.AX1 - WB.AX0, WB.AY1 - WB.AY0);
-  if (G.wb && v.x1 > WB.AX0) { drawWbZones(ctx, v, t); drawWbRocks(ctx, v, t); drawWbFx(ctx, v, t); }
+  if (G.wb && v.x1 > WB.AX0) { drawWbZones(ctx, v, t); drawWbRocks(ctx, v, t); drawWbFx(ctx, v, t); drawAllyGround(ctx, v, t); }
   ctx.fillStyle = '#070b14'; ctx.fillRect(v.x0, v.y0, v.x1 - v.x0, Math.max(0, WB.AY0 - v.y0)); ctx.fillRect(v.x0, WB.AY1, v.x1 - v.x0, Math.max(0, v.y1 - WB.AY1)); if (v.x1 > WB.AX1) ctx.fillRect(WB.AX1, v.y0, v.x1 - WB.AX1, v.y1 - v.y0);
   ctx.strokeStyle = 'rgba(90,208,255,0.45)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(0, WB.AY0); ctx.lineTo(WB.AX1, WB.AY0); ctx.moveTo(0, WB.AY1); ctx.lineTo(WB.AX1, WB.AY1); ctx.lineTo(WB.AX1, WB.AY0); ctx.stroke();
   ctx.save(); ctx.globalCompositeOperation = 'lighter';
@@ -7103,7 +7104,7 @@ function drawWbHUD(ctx, sw, sh, t) {
   ctx.fillText('⚔ Арена Мирового босса', sw / 2, 28); ctx.shadowBlur = 0;
   ctx.font = '700 13px "Segoe UI",sans-serif'; ctx.fillStyle = '#bfe6ff';
   if (D.killed) ctx.fillText('Босс этой субботы повержен ✓', sw / 2, 48);
-  else if (g.zi >= 0) { const m = WB_MODS[wbMods()[g.zi]]; ctx.fillStyle = g.outT > 0 ? '#ffb08a' : '#bfe6ff'; ctx.fillText(g.outT > 0 ? `Вернись в зону ${g.zi + 1}: ${Math.ceil(WB.OUT_T - g.outT)} с — иначе таймер откатится на половину` : `Зона ${g.zi + 1} · ${m.icon} ${m.name} · ⏳ ${mmss(D.zt[g.zi])} / ${mmss(wbZoneNeed())}`, sw / 2, 48); }
+  else if (g.zi >= 0) { const m = WB_MODS[wbMods()[g.zi]]; ctx.fillStyle = g.outT > 0 ? '#ffb08a' : '#bfe6ff'; ctx.fillText(g.outT > 0 ? `Вернись в зону ${g.zi + 1}: ${Math.ceil(WB.OUT_T - g.outT)} с — иначе таймер откатится на половину` : `Зона ${g.zi + 1} · ${m.icon} ${m.name}${wbModAt(g.zi) ? '' : ' (снят 🧭)'} · ⏳ ${mmss(D.zt[g.zi])} / ${mmss(wbZoneNeed())}`, sw / 2, 48); }
   else ctx.fillText(wbZonesLeft() ? `Слоёв защиты: ${wbZonesLeft()} — встань в подсвеченную зону` : 'Защита снята — бей босса!', sw / 2, 48);
   if (b && !b.dead) { // полоска здоровья дня с порогами
     const w = Math.min(600, sw - 420), x = sw / 2 - w / 2, y = 62; glass(ctx, x - 12, y - 6, w + 24, 48, 12);
@@ -7311,7 +7312,12 @@ function applyAllyStats(st) { // ауры союзников на Аки (тол
   if (A.fighter) { st.critChance += A.fighter.cc; st.critDmg += A.fighter.cd; }
   st.allyHunt = A.hunter ? A.hunter.boss : 0; st.allyZone = A.seeker ? A.seeker.zone : 0; st.allyTear = A.seeker ? A.seeker.tear : 0;
 }
-const allyHuntMul = (e, src) => ST.allyHunt > 0 && (e.boss || e.elite || e.mini) && !String(src || '').startsWith('pet') ? 1 + ST.allyHunt : 1; // аура Охотника: урон героини по боссу и элите
+function allyHuntMul(e, src) { // аура Охотника (урон по боссу и элите) и «Метка Охотника» Искателя — только урон героини
+  if (!G.allyAura && !e.aMark || String(src || '').startsWith('pet')) return 1; let k = 1;
+  if (ST.allyHunt > 0 && (e.boss || e.elite || e.mini)) k *= 1 + ST.allyHunt; if (e.aMark && e.aMark.t > G.time) k *= 1 + e.aMark.v; return k;
+}
+const allyBreak = e => e.aBrk && e.aBrk.t > G.time ? e.aBrk.v : 0; // «Могучий удар» Бойца: защита цели ниже на X%
+function allyBannerRed(o) { const b = G.allyBanner; return b && b.t > G.time && wbIn() && dist(o.x, o.y, b.x, b.y) < b.r ? b.red : 0; } // баннер Стража
 function allyMaxHp(al) { const A = G.allyAura; return wbBossDmgBase() * advHpK(al.a) * (1 + (A && A.guard ? A.guard.hp : 0)); }
 const allyOnArena = id => G.allies.some(al => al.a.id === id);
 function wbGuest() { // случайный гость: редкость по славе Гильдии, уровень 40–75% предела, снаряжение 1–4
@@ -7324,7 +7330,7 @@ function wbCallCards() { // 2–3 карточки: свои авантюрис�
 }
 function allySpawn(a, x, y) { // на арене не больше двух: новый сверх двух заменяет давнего (Искатель уходит последним)
   if (G.allies.length >= ALLY.MAX) { let i = G.allies.findIndex(al => al.a.role !== 'seeker'); if (i < 0) i = 0; const old = G.allies.splice(i, 1)[0]; burst(old.x, old.y - 20, 10, '180,220,255', 120, 0.5, 4, 'glow'); spawnText(old.x, old.y - 80, `${old.a.name} уходит в холл`, '#cfe9ff', 13); }
-  const al = { a, x: clamp(x, WB.AX0 + 40, WB.AX1 - 40), y: clamp(y, WB.AY0 + 50, WB.AY1 - 30), r: 16, hp: 1, maxHp: 1, cd: 0.5, face: 1, out: 0, anim: 0, moving: false, tg: null, shotT: 0, slot: G.allies.length ? 1 - G.allies[0].slot : 0, hurtT: 0 };
+  const al = { a, x: clamp(x, WB.AX0 + 40, WB.AX1 - 40), y: clamp(y, WB.AY0 + 50, WB.AY1 - 30), r: 16, hp: 1, maxHp: 1, cd: 0.5, face: 1, out: 0, anim: 0, moving: false, tg: null, shotT: 0, slot: G.allies.length ? 1 - G.allies[0].slot : 0, hurtT: 0, sk: 3, rep: 0, clip: ADV_RAR[a.rar].clip, rel: 0, stk: null, icT: 0, ic: '' };
   G.allies.push(al); if (!a.guest) a.st.f++; allyAuraRefresh(); al.hp = al.maxHp;
   burst(al.x, al.y - 20, 18, hexRGB(ADV_ROLES[a.role].col === '#3c3a4c' ? '#9a98b8' : ADV_ROLES[a.role].col), 160, 0.6, 3, 'glow'); P('ring', al.x, al.y, 0, 0, 0.4, 60, '180,230,255');
   return al;
@@ -7348,19 +7354,20 @@ function renderWbCall() {
 }
 $('#wb-call').addEventListener('click', ev => { const b = ev.target.closest('[data-k]'); if (b && !wbCallPick(+b.dataset.k)) SFX.fail(); });
 function allyHurt(al, amount, src) { // урон союзнику: аура Стража снижает; смертельный — уходит в холл на 20 с и возвращается
-  if (al.out > 0) return; const A = G.allyAura; amount *= 1 - (A && A.guard ? A.guard.red : 0);
+  if (al.out > 0) return; const A = G.allyAura; amount *= (1 - (A && A.guard ? A.guard.red : 0)) * (1 - allyBannerRed(al));
   al.hp -= amount; al.hurtT = 0.2; if (dmgNumOn() && G.texts.length < 60) spawnText(al.x + rand(-6, 6), al.y - 70, '-' + fmt(amount), '#ffa0b0', 12);
+  if (al.hp <= 0 && al.a.role === 'guard' && Math.random() < advPas(al.a)) { al.hp = al.maxHp * 0.5; spawnText(al.x, al.y - 92, '🛡 Не сдаётся!', '#9ec4ff', 15, true); P('ring', al.x, al.y - 20, 0, 0, 0.4, 50, '158,196,255'); return; } // пассивка Стража
   if (al.hp <= 0) { al.hp = 0; al.out = ALLY.HALL_T; al.tg = null; burst(al.x, al.y - 24, 16, '180,220,255', 160, 0.6, 4, 'glow'); spawnText(al.x, al.y - 90, `${al.a.name} отступает в холл · вернётся через ${ALLY.HALL_T} с`, '#cfe9ff', 13, true); allyAuraRefresh(); }
 }
 function inTeleAt(x, y, r, o) { const dx = x - o.x, dy = y - o.y, d = Math.hypot(dx, dy);
   if (o.type === 'circle') return d < o.r + r * 0.5; if (o.type === 'ring') return d > o.r0 - r * 0.5 && d < o.r1 + r * 0.5;
   if (o.type === 'rect') { const c = Math.cos(o.ang), s = Math.sin(o.ang), lx = dx * c + dy * s, ly = -dx * s + dy * c; return lx > -r && lx < o.len + r * 0.5 && Math.abs(ly) < o.w / 2 + r * 0.5; } return false; }
 function allyAoe(o, amount, e) { for (const al of G.allies) if (!(al.out > 0) && al.x >= CFG.BASE_X && inTeleAt(al.x, al.y, al.r, o)) allyHurt(al, amount, e); }
-function allyDealDamage(e, base, al) { // свой удар союзника: защита цели, щит/пороги босса; без бонусов Аки
+function allyDealDamage(e, base, al) { // свой удар союзника: защита цели (с «Могучим ударом»), щит/пороги босса; без бонусов Аки
   if (e.dead || e.dummy || e.lantern || e.captive) return 0; const A = G.allyAura;
   let dmg = base * rand(0.9, 1.1), crit = Math.random() < ALLY.CRIT + (A && A.fighter ? A.fighter.cc : 0);
   if (crit) dmg *= 1 + ALLY.CRIT_D + (A && A.fighter ? A.fighter.cd : 0);
-  if (e.def) dmg *= 1 - e.def; if ((e.boss || e.elite || e.mini) && A && A.hunter) dmg *= 1 + A.hunter.boss;
+  if (e.def) dmg *= 1 - e.def * (1 - allyBreak(e)); if ((e.boss || e.elite || e.mini) && A && A.hunter) dmg *= 1 + A.hunter.boss; if (e.aMark && e.aMark.t > G.time) dmg *= 1 + e.aMark.v;
   if (e.wbBoss) dmg = wbBossDmg(e, dmg); if (!(dmg > 0)) return 0;
   dpsHit(e, 'ally', dmg, crit); e.hp -= dmg; if (!al.a.guest) al.a.st.dmg += dmg;
   if (!e.boss && !(e.flashCd > 0)) { e.flash = 0.07; e.flashCd = 0.35; }
@@ -7383,14 +7390,80 @@ function allyTick(dt) {
     if (al.out > 0) { al.out -= dt; if (al.out <= 0) { al.out = 0; al.x = hero.x - 80 * (al.slot ? -1 : 1); al.y = hero.y + 30; resolveRects(al, al.r); allyAuraRefresh(); al.hp = al.maxHp; spawnText(al.x, al.y - 80, `${al.a.name} вернул${al.a.fem ? 'ась' : 'ся'}!`, '#9dffd0', 14, true); burst(al.x, al.y - 20, 14, '160,255,210', 140, 0.5, 3, 'glow'); } continue; }
     if (A && A.support && al.hp < al.maxHp) al.hp = Math.min(al.maxHp, al.hp + al.maxHp * A.support.regen * (1 + A.support.heal) * dt);
     if (g.frzT > 0) { al.moving = false; continue; } // заморозка: стоят
+    al.icT = Math.max(0, al.icT - dt); al.sk -= dt; if (al.sk <= 0) al.sk = allySkillTick(al);
     if (b && b.state === 'lower' && dist(al.x, al.y, b.x, b.y) < WB.LOW_R + 90) { const a = Math.atan2(al.y - b.y, al.x - b.x); allyMove(al, b.x + Math.cos(a) * (WB.LOW_R + 140), b.y + Math.sin(a) * (WB.LOW_R + 140), dt, 10); continue; } // 6.2: отбегают
     const tg = al.tg = allyTarget(al), R = ALLY.RANGE[al.a.role];
     if (!tg) { const ox = (al.slot ? 1 : -1) * 75, oy = 40; allyMove(al, hero.x + ox, hero.y + oy, dt, 40); continue; }
     const d = dist(al.x, al.y, tg.x, tg.y), reach = R + (tg.r || 20);
-    if (d > reach) allyMove(al, tg.x, tg.y, dt, reach - 10);
-    else { al.moving = false; al.face = tg.x >= al.x ? 1 : -1; if (R > 150 && d < R * 0.5) allyMove(al, al.x - (tg.x - al.x), al.y - (tg.y - al.y), dt, 0); }
-    al.cd -= dt; if (al.cd <= 0 && d <= reach + 10) { const cd = ALLY.CD[al.a.role]; al.cd = cd; allyDealDamage(tg, advDps(al.a) * cd, al); al.shotT = 0.14; al.shotX = tg.x; al.shotY = tg.y - (tg.boss ? 70 : 26); }
+    if (R < 150) { const side = al.slot ? 1 : -1, px = tg.x + side * (reach - 15), py = tg.y + 14; if (dist(al.x, al.y, px, py) > 18) allyMove(al, px, py, dt, 6); else al.moving = false; al.face = tg.x >= al.x ? 1 : -1; } // ближний бой — сбоку от цели, не внутри неё
+    else if (d > reach) allyMove(al, tg.x, tg.y, dt, reach - 10);
+    else { al.moving = false; al.face = tg.x >= al.x ? 1 : -1; if (d < R * 0.5) allyMove(al, al.x - (tg.x - al.x), al.y - (tg.y - al.y), dt, 0); }
+    if (al.rel > 0) { al.rel -= dt; if (al.rel <= 0) { al.rel = 0; al.clip = ADV_RAR[al.a.rar].clip; } continue; } // Охотник перезаряжается
+    al.cd -= dt; if (al.cd <= 0 && d <= reach + 10) allyAttack(al, tg);
   }
+}
+const advPas = a => ADV_RAR[a.rar].pas; // шанс особой пассивки — только от редкости
+const advTal = a => 1 + 0.04 * (a.g[2] - 1); // талисман: сила умения +4% за уровень
+const ALLY_SK = { // откаты умений; X растёт с уровнем (k = 0…1) и талисманом
+  guard: k => 20, support: k => 8 - 4 * k, fighter: k => 12, seeker: k => 25 - 13 * k,
+};
+function allyAttack(al, tg) {
+  const role = al.a.role, cd = ALLY.CD[role]; al.cd = cd; let base = advDps(al.a) * cd;
+  if (role === 'hunter') { // +1% урона цели за каждый выстрел подряд (до 99); перезарядка — стаки теряют половину; смена цели — сброс
+    if (!al.stk || al.stk.tg !== tg) al.stk = { tg, n: 0 }; base *= 1 + 0.01 * al.stk.n; al.stk.n = Math.min(99, al.stk.n + 1);
+    if (--al.clip <= 0) { al.rel = 2; al.stk.n = Math.ceil(al.stk.n / 2); }
+  }
+  if (role === 'fighter' && al.mighty) { const v = al.mighty; al.mighty = 0; allyBreakApply(tg, v, al); base *= 1.5; }
+  allyDealDamage(tg, base, al); al.shotT = 0.14; al.shotX = tg.x; al.shotY = tg.y - (tg.boss ? 70 : 26);
+  if (role === 'fighter' && !tg.dead && Math.random() < advPas(al.a)) { allyDealDamage(tg, advDps(al.a) * cd, al); textRoom() && spawnText(tg.x + 18, tg.y - (tg.boss ? 150 : 80), '🔨 Ещё удар!', '#c8c4e8', 12); } // пассивка Бойца
+}
+function allyBreakApply(tg, v, al) { // «Могучий удар»: защита цели −X% на X с (помогает всем)
+  if (!tg || tg.dead) return; const k = auraK(al.a.lvl); tg.aBrk = { v: Math.max(allyBreak(tg), v), t: G.time + 4 + 4 * k };
+  textRoom() && spawnText(tg.x, tg.y - (tg.boss ? 170 : 90), `🔨 Могучий удар · защита −${Math.round(v * 100)}%`, '#d8d0ff', 15, true); P('ring', tg.x, tg.y, 0, 0, 0.45, tg.boss ? 150 : 60, '200,190,255'); addShake(4);
+}
+function allyBannerPlace(al, pow) { // баннер Стража: снижение урона всем союзникам (и Аки) в круге
+  const k = auraK(al.a.lvl), red = Math.min(0.4, (0.10 + 0.20 * k) * advTal(al.a) * pow), dur = (6 + 6 * k) * (pow < 1 ? 0.75 : 1), b = G.allyBanner;
+  if (b && b.t > G.time && b.red > red) return false;
+  G.allyBanner = { x: al.x, y: al.y, r: 260, red, t: G.time + dur, t0: G.time, dur }; spawnText(al.x, al.y - 96, `🚩 Баннер · урон по своим −${Math.round(red * 100)}%`, '#9ec4ff', 14, true); return true;
+}
+function allyHealCast(al, pow) { // лечит самого раненого (Аки или союзника); крит. лечение — пассивка Поддержки
+  const k = auraK(al.a.lvl), pct = (0.08 + 0.12 * k) * advTal(al.a) * pow; let best = null, bf = 0.98;
+  if (!hero.dead && hero.hp / ST.maxHp < bf) { best = hero; bf = hero.hp / ST.maxHp; }
+  for (const o of G.allies) if (!(o.out > 0) && o.hp / o.maxHp < bf) { best = o; bf = o.hp / o.maxHp; }
+  if (!best) return false; const crit = al.a.role === 'support' && Math.random() < advPas(al.a), mul = crit ? 2 : 1;
+  let v; if (best === hero) { v = ST.maxHp * pct * mul; const h0 = hero.hp; heal(v); v = hero.hp - h0; } else { v = best.maxHp * pct * mul; const h0 = best.hp; best.hp = Math.min(best.maxHp, best.hp + v); v = best.hp - h0; }
+  if (!al.a.guest) al.a.st.heal += v; spawnText(best.x, best.y - 96, `${crit ? '🌸 Крит. лечение ' : '🌸 '}+${fmt(v)}`, '#ffb0d8', crit ? 16 : 13, crit);
+  burst(best.x, best.y - 30, crit ? 16 : 9, '255,170,210', 120, 0.6, 3, 'glow'); al.shotT = 0.14; al.shotX = best.x; al.shotY = best.y - 30; return true;
+}
+function allyMarkApply(al, pow) { // повтор умения Охотника Искателем: «Метка Охотника» — цель получает больше урона от команды на 6 с
+  const tg = al.tg; if (!tg || tg.dead) return false; tg.aMark = { v: 0.15 * pow, t: G.time + 6 };
+  textRoom() && spawnText(tg.x, tg.y - (tg.boss ? 170 : 90), `🏹 Метка Охотника · урон +${Math.round(15 * pow)}%`, '#9dffb0', 14, true); return true;
+}
+function allySkillTick(al) { // возвращает время до следующей попытки
+  const role = al.a.role, k = auraK(al.a.lvl);
+  if (role === 'guard') { allyBannerPlace(al, 1); return ALLY_SK.guard(k); }
+  if (role === 'support') return allyHealCast(al, 1) ? ALLY_SK.support(k) : 0.5;
+  if (role === 'fighter') { al.mighty = (0.10 + 0.20 * k) * advTal(al.a); return ALLY_SK.fighter(k); }
+  if (role === 'seeker') { // повторяет умение роли, которой нет в бою, по очереди; сила 40→80%
+    const have = new Set(allyLive().map(o => o.a.role)), miss = ['guard', 'support', 'fighter', 'hunter'].filter(r => !have.has(r)); if (!miss.length) return 3;
+    const r = miss[al.rep++ % miss.length], pow = (0.4 + 0.4 * k) * advTal(al.a);
+    const ok = r === 'guard' ? allyBannerPlace(al, pow) : r === 'support' ? allyHealCast(al, pow) : r === 'fighter' ? (al.tg ? (allyBreakApply(al.tg, (0.10 + 0.20 * k) * pow, al), true) : false) : allyMarkApply(al, pow);
+    if (!ok) return 1; al.ic = ADV_ROLES[r].icon; al.icT = 2.5; return ALLY_SK.seeker(k);
+  }
+  return 99;
+}
+function allySeekerOff(i) { // пассивка Искателя: шанс отключить негативный модификатор зоны при входе в неё
+  const g = G.wb, sk = allyLive().find(o => o.a.role === 'seeker'); if (!g || !sk) return null; g.modOff = g.modOff || {}; g.modTried = g.modTried || {};
+  if (g.modOff[i]) return sk.a.name; if (g.modTried[i]) return null; g.modTried[i] = 1; // одна попытка на зону за заход
+  if (Math.random() >= advPas(sk.a)) return null; g.modOff[i] = 1; return sk.a.name;
+}
+function drawAllyGround(ctx, v, t) { // круг баннера Стража (мягкий, без мерцаний)
+  const b = G.allyBanner; if (!b || b.t <= G.time) return; const k = clamp((b.t - G.time) / 0.6, 0, 1) * clamp((G.time - b.t0) / 0.3, 0, 1);
+  ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = `rgba(90,156,255,${0.07 * k})`; ctx.strokeStyle = `rgba(158,196,255,${0.55 * k})`; ctx.lineWidth = 2.5;
+  ctx.beginPath(); ctx.ellipse(b.x, b.y, b.r, b.r * 0.62, 0, 0, TAU); ctx.fill(); ctx.stroke(); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = k;
+  ctx.strokeStyle = '#c8a46a'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.lineTo(b.x, b.y - 90); ctx.stroke();
+  const w = Math.sin(t * 3) * 3; ctx.fillStyle = '#5a9cff'; ctx.beginPath(); ctx.moveTo(b.x, b.y - 90); ctx.lineTo(b.x + 34, b.y - 84 + w); ctx.lineTo(b.x + 30, b.y - 64 + w); ctx.lineTo(b.x, b.y - 60); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#e8f0ff'; ctx.font = '700 14px "Segoe UI",sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('🛡', b.x + 15, b.y - 75 + w); ctx.restore();
 }
 function drawAlly(ctx, al, t) { // простой рисунок-заглушка (этап 6 — рисунки 5 ролей): тень, фигурка цвета роли, оружие роли, имя и полоска здоровья
   if (al.out > 0) return; const R = ADV_ROLES[al.a.role], Q = ADV_RAR[al.a.rar], x = al.x, y = al.y, f = al.face, bob = al.moving ? Math.sin(al.anim * 12) * 2 : Math.sin(al.anim * 2) * 1;
@@ -7410,7 +7483,8 @@ function drawAlly(ctx, al, t) { // простой рисунок-заглушк�
   else { ctx.fillStyle = '#ffd27a'; ctx.globalAlpha = 0.8; ctx.beginPath(); ctx.arc(hx, hy + 2, 5, 0, TAU); ctx.fill(); ctx.globalAlpha = 1; ctx.strokeStyle = '#8a6a4a'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(hx, hy - 4); ctx.lineTo(hx, hy - 10); ctx.stroke(); }
   if (al.hurtT > 0) { ctx.globalAlpha = al.hurtT * 2; ctx.fillStyle = 'rgba(255,90,120,0.5)'; ctx.beginPath(); ctx.arc(x, y - 26 + bob, 20, 0, TAU); ctx.fill(); ctx.globalAlpha = 1; } // мягкий оттенок попадания, без белого
   if (al.shotT > 0 && ALLY.RANGE[al.a.role] > 150 && al.shotX != null) { ctx.strokeStyle = `rgba(${al.a.role === 'support' ? '255,170,210' : al.a.role === 'seeker' ? '255,220,140' : '160,255,190'},${al.shotT / 0.14 * 0.8})`; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(al.shotX, al.shotY); ctx.stroke(); }
-  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = '700 11px "Segoe UI",sans-serif'; const nm = `${R.icon} ${al.a.name}`, tw = ctx.measureText(nm).width + 12;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = '700 11px "Segoe UI",sans-serif'; const nm = `${R.icon} ${al.a.name}${al.a.role === 'hunter' && al.stk && al.stk.n ? ' ×' + al.stk.n : ''}${al.rel > 0 ? ' ⟳' : ''}`, tw = ctx.measureText(nm).width + 12;
+  if (al.icT > 0) { ctx.globalAlpha = Math.min(1, al.icT); ctx.font = '700 18px "Segoe UI",sans-serif'; ctx.fillText(al.ic, x, y - 98); ctx.globalAlpha = 1; ctx.font = '700 11px "Segoe UI",sans-serif'; } // Искатель: чьё умение повторил
   ctx.fillStyle = 'rgba(10,12,26,0.7)'; ctx.fillRect(x - tw / 2, y - 80, tw, 15); ctx.fillStyle = Q.rainbow ? `hsl(${(t * 80) % 360},90%,70%)` : Q.col; ctx.fillText(nm, x, y - 72.5);
   ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(x - 18, y - 62, 36, 4); ctx.fillStyle = '#7dff9a'; ctx.fillRect(x - 18, y - 62, 36 * clamp(al.hp / al.maxHp, 0, 1), 4);
   ctx.restore();
