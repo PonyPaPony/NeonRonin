@@ -6915,8 +6915,15 @@ function wbSlam(e, dx, dy, d) { // 4.3: мощный удар перед соб�
     addShake(10); SFX.boom(); e.cast = null; e.state = 'move'; e.cd = 2.4;
   } });
 }
-function wbFar(e) { // 6.1: 2 с отмечает самую дальнюю от себя область — удар даёт 3 стака «Хрупкости»
+function wbFar(e) { // 6.1: ударная волна отбрасывает героиню за кольцо, 2 с отмечает дальнюю область — удар даёт 3 стака «Хрупкости». Успей вернуться к боссу
   e.cast = 'far'; e.state = 'cast';
+  if (wbHit() && dist(hero.x, hero.y, e.x, e.y) < WB.FAR_R + 40) { // без отбрасывания зона была «фейковой»: героиня всегда рядом с боссом (замечание PonyPaPony 03.12)
+    const a0 = Math.atan2(hero.y - e.y, hero.x - e.x), R = WB.FAR_R + 170; let best = null;
+    for (const da of [0, 0.6, -0.6, 1.2, -1.2, Math.PI]) { const a = a0 + da, x = clamp(e.x + Math.cos(a) * R, WB.AX0 + 60, WB.AX1 - 60), y = clamp(e.y + Math.sin(a) * R, WB.AY0 + 70, WB.AY1 - 40), d = dist(x, y, e.x, e.y); if (!best || d > best.d + 1) best = { x, y, d }; if (d >= R - 5) break; }
+    if (best && best.x >= CFG.BASE_X) { hero.x = best.x; hero.y = best.y; resolveRects(hero, hero.r); hero.dashT = 0; }
+    P('ring', e.x, e.y, 0, 0, 0.5, WB.FAR_R, '200,110,255'); burst(hero.x, hero.y - 30, 14, '200,110,255', 180, 0.5, 3, 'glow'); addShake(6); SFX.boom();
+    spawnText(hero.x, hero.y - 100, 'Отброшена! Вернись к боссу', '#d8a8ff', 15, true);
+  }
   addTele({ type: 'ring', x: e.x, y: e.y, r0: WB.FAR_R, r1: 2400, dur: 2, owner: e, follow: true, col: '200,110,255', onFire: () => {
     if (heroInTele({ type: 'ring', x: e.x, y: e.y, r0: WB.FAR_R, r1: 2400 }) && wbHit() && hero.iframe <= 0 && hero.dashT <= 0 && !G.god) {
       damageHero(e.dmg * wbDmgK(e), e); if (!S.curses) S.curses = {}; S.curses.frail = Math.min(CURSE_MAX, curseN('frail') + 3); refreshStats();
@@ -6933,8 +6940,14 @@ function wbLowerTick(e, dt) {
   e.lowT -= dt; if (e.lowT > 0) return;
   const got = G.wb.lowDmg || 0; G.wb.lowDmg = 0; e.state = 'move'; e.cast = null; e.cd = 2.4;
   P('ring', e.x, e.y, 0, 0, 0.5, WB.LOW_R, '255,215,106'); burst(e.x, e.y - 30, 30, '255,215,106', 300, 0.6, 3); addShake(got > 0 ? 12 : 4); SFX.boom();
-  if (got > 0 && wbHit() && dist(hero.x, hero.y, e.x, e.y) < WB.LOW_R + hero.r) damageHero(Math.min(got, ST.maxHp * 3), e); // столько, сколько получил (не больше 3 запасов здоровья — чтобы цифра не была бессмысленной)
+  if (got > 0 && wbHit() && dist(hero.x, hero.y, e.x, e.y) < WB.LOW_R + hero.r) wbTrueHit(Math.min(got, ST.maxHp * 3)); // столько, сколько получил (не больше 3 запасов здоровья); чистый урон — уклонение, блок и защита не помогают, только отбежать или рывок
   else if (got > 0) spawnText(e.x, e.y - 160, 'Ответный удар мимо — ты далеко', '#ffd76a', 14);
+}
+function wbTrueHit(amount) { // чистый урон 6.2: мимо уклонения, блока и защиты; спасают рывок (кадры неуязвимости), щит и воскрешения
+  if (hero.dead || G.god || hero.dashT > 0) return;
+  const sh = Math.min(hero.shield || 0, amount); hero.shield -= sh; amount -= sh; hero.lastHurt = 0;
+  hero.hp -= amount; spawnText(hero.x, hero.y - 90, '−' + fmt(amount + sh), '#ffb08a', 18, true); addShake(10);
+  if (hero.hp <= 0) heroDie();
 }
 function wbRageShield(e) { // 6.3: каждые 15 с щит (1% здоровья, копится до 5%) и +5% урона за слой, не больше 5 слоёв
   e.shN = Math.min(WB.SH_MAX, (e.shN || 0) + 1); e.wbSh = Math.min(e.maxHp * WB.SH_V * WB.SH_MAX, (e.wbSh || 0) + e.maxHp * WB.SH_V);

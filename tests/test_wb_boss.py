@@ -99,3 +99,22 @@ def test_hall_is_safe_from_abilities(page):
     run(page, "hero.x = 900; hero.y = B.y; hero.iframe = 0; wbFar(B); let o = G.telegraphs[G.telegraphs.length - 1]; o.t = o.dur; updateTelegraphs(0.001);"
               "hero.iframe = 0; wbPull(B); o = G.telegraphs[G.telegraphs.length - 1]; o.t = o.dur; updateTelegraphs(0.001);")
     assert js(page, "[hero.x, hero.hp === ST.maxHp, S.curses.frail || 0]") == [900, True, 0]
+
+
+def test_far_knocks_hero_into_zone(page):
+    run(page, PREP + "wbDay().ph = 15; B.hp = B.maxHp * 0.45; G.god = false; hero.hp = ST.maxHp = 1e12; B.dmg = 1; hero.iframe = 0; S.curses.frail = 0; refreshStats();"
+              "hero.x = B.x + 120; hero.y = B.y; wbFar(B);")
+    r = js(page, "[Math.round(dist(hero.x, hero.y, B.x, B.y)) > WB.FAR_R, heroInTele(G.telegraphs[G.telegraphs.length - 1])]")
+    assert r == [True, True]                                                          # отброшена в фиолетовую зону
+    run(page, "const o = G.telegraphs[G.telegraphs.length - 1]; o.t = o.dur; updateTelegraphs(0.001);")
+    assert js(page, "S.curses.frail") == 3                                            # не вернулась — 3 стака
+    run(page, "S.curses.frail = 0; refreshStats(); hero.x = B.x + 100; hero.y = B.y; wbFar(B); hero.x = B.x + 100; hero.y = B.y; const o2 = G.telegraphs[G.telegraphs.length - 1]; o2.t = o2.dur; updateTelegraphs(0.001);")
+    assert js(page, "S.curses.frail || 0") == 0                                       # вернулась к боссу — мимо
+
+
+def test_lower_true_damage_ignores_block_dodge_armor(page):
+    run(page, PREP + "wbDay().ph = 15; B.hp = B.maxHp * 0.45; G.god = false; hero.hp = ST.maxHp = 1e6; hero.shield = 0; ST.block = 1; ST.reduce = 0.75; ST.eva = 0.99; ST.dodge = 0.99; hero.iframe = 5;")
+    run(page, "wbLower(B); G.wb.lowDmg = 5e5; hero.x = B.x + 100; hero.y = B.y; B.lowT = 0.01; wbLowerTick(B, 0.02);")
+    assert js(page, "ST.maxHp - hero.hp") == 5e5                                      # ровно полученный урон, без блока/уклона/защиты
+    run(page, "hero.hp = ST.maxHp; wbLower(B); G.wb.lowDmg = 5e5; hero.dashT = 0.2; B.lowT = 0.01; wbLowerTick(B, 0.02);")
+    assert js(page, "hero.hp === ST.maxHp") is True                                   # рывок сквозь удар спасает
