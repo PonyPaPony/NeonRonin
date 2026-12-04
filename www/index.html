@@ -2157,7 +2157,7 @@ function killEnemy(e) {
     const n = Math.min(e.souls, 10); for (let i = 0; i < n; i++) dropLoot('soul', e.x, e.y, Math.round(e.souls / n));
     for (let i = 0; i < 2 + e.z + (e.loc === 3 ? 8 : e.loc === 2 ? 4 : 0); i++) dropLoot('jade', e.x, e.y, 1);
     vShardDrop(e);
-    G.bossTimers[e.z] = 45; bossKillsArr()[e.z - 1]++; vEvent('boss'); checkUnlock(); addShake(16); G.hitStop = 0.14; flashScreen(0.18); SFX.boom();
+    G.bossTimers[e.z] = 45; bossKillsArr()[e.z - 1]++; if (S.wb) wbUniqSync(); vEvent('boss'); checkUnlock(); addShake(16); G.hitStop = 0.14; flashScreen(0.18); SFX.boom();
     banner('БОСС ПОВЕРЖЕН', `${e.name} · +${e.souls} ◆ душ · +¥${fmt(e.gold)}`); save();
   } else {
     const n = randi(1, 3); for (let i = 0; i < n; i++) dropLoot('gold', e.x, e.y, Math.max(1, Math.round(e.gold * (e.elite ? 1 + (PFX.eliteGold || 0) : 1) / n)));
@@ -6702,19 +6702,41 @@ LOC_FACTOR[LOC_WB] = 4;
 const wbUnlocked = () => WB_UNLOCK_LOC <= 1 || !!S['unlock' + WB_UNLOCK_LOC];
 const wbSaturday = (ts = Date.now()) => { const p = kyivParts(ts); return new Date(Date.UTC(p.y, p.m - 1, p.d)).getUTCDay() === 6; };
 const wbOpen = () => wbUnlocked() && (wbSaturday() || !!(S.wb && S.wb.force));
-const wbMaxHp = () => WB.HP;
+const wbMaxHp = () => WB.HP * (1 + WB.THR_HP * WB_THREAT());
+// ---------- Мировая угроза (этап 4, 04.12, решения PonyPaPony 03.12): +1 за каждого уникального босса карт (4 на карту) ----------
+// Карты открываются победами над Мировым боссом: после 1-й победы считаются боссы 1-й карты, после 2-й — 1–2, после 3-й — 1–3.
+// Учёт уникальных боссов постоянный (S.wb.uniq — битовые маски по картам): пробуждение Они его не сбрасывает. Угроза фиксируется на всю субботу (D.thr).
+Object.assign(WB, { THR_MAPS: 3, THR_HP: 0.10, THR_ATK: 0.05, THR_DEF: 0.10, THR_DEF_CAP: 0.7, THR_XP: 0.05, INFL_P: 14 });
+function wbUniqN(m) { const v = (S.wb && S.wb.uniq && S.wb.uniq[m]) | 0; return (v & 1) + (v >> 1 & 1) + (v >> 2 & 1) + (v >> 3 & 1); }
+function wbUniqSync() { const W = S.wb; if (!W || !Array.isArray(W.uniq)) return; [S.bossKills, S.bossKills2, S.bossKills3].forEach((K, m) => { if (Array.isArray(K)) K.forEach((k, i) => { if (k > 0 && i < 4) W.uniq[m] |= 1 << i; }); }); }
+function wbThrMaps() { return Math.min(WB.THR_MAPS, (S.wb && S.wb.wins) | 0); } // открыто карт для угрозы
+function wbThrBosses() { let n = 0; for (let m = 0; m < WB.THR_MAPS; m++) n += wbUniqN(m); return n; } // всего уникальных боссов карт
+function wbThreatNow() { let n = 0; for (let m = 0; m < wbThrMaps(); m++) n += wbUniqN(m); return n; }
+function WB_THREAT() { const D = S.wb && S.wb.d; return D && D.day === kyivDay() && D.thr != null ? D.thr : wbThreatNow(); } // на субботу — зафиксированная, иначе — какой будет
+function wbThrRew(T = WB_THREAT()) { // награды за победу растут с угрозой
+  return { fr: WB.FR_KILL + Math.floor(T / 4), anc2: Math.min(0.75, WB.ANC_P2 + 0.03 * T), tears: WB.TEARS_KILL + Math.floor(T / 6), infl: 1 + Math.floor(T / 6), finds: 1 + Math.floor(T / 4), xp: 1 + WB.THR_XP * T };
+}
+// «Мировое влияние» раз в 2 недели −50% (с округлением вверх: 1 остаётся 1). Период — 14 дней от понедельника по Киеву
+function kyivDayN(ts = Date.now()) { const p = kyivParts(ts); return Math.floor(Date.UTC(p.y, p.m - 1, p.d) / 864e5); }
+const wbInflPer = (dn = kyivDayN()) => Math.floor((dn - 4) / WB.INFL_P); // день 4 = понедельник 05.01.1970
+function wbInflDaysLeft() { const dn = kyivDayN(); return (wbInflPer(dn) + 1) * WB.INFL_P + 4 - dn; }
+function wbInflTick() { const W = S.wb; if (!W) return false; const cur = wbInflPer(); if (W.inflP == null || W.inflP > cur) { W.inflP = cur; return false; }
+  let n = Math.min(10, cur - W.inflP), was = W.infl; W.inflP = cur; while (n-- > 0) W.infl = Math.ceil(W.infl / 2); return W.infl !== was; }
 function wbNextSat() { const p = kyivParts(); const wd = new Date(Date.UTC(p.y, p.m - 1, p.d)).getUTCDay(); return (6 - wd + 7) % 7 || 7; } // дней до следующей субботы
 // ---------- Сохранение: S.wb ----------
-function wbNewDay(day) { return { day, lost: 0, zt: [0, 0, 0, 0], th: 0, ph: 0, killed: false, dmg: 0, ft: 0, zw: [0, 0, 0, 0], hire: false }; } // hire — новичок в Гильдию за этого босса уже пришёл // dmg/ft — урон и время боя с боссом за день, zw — сколько реально шла каждая зона
+function wbNewDay(day) { return { day, thr: wbThreatNow(), thrM: wbThrMaps(), lost: 0, zt: [0, 0, 0, 0], th: 0, ph: 0, killed: false, dmg: 0, ft: 0, zw: [0, 0, 0, 0], hire: false }; } // hire — новичок в Гильдию за этого босса уже пришёл // dmg/ft — урон и время боя с боссом за день, zw — сколько реально шла каждая зона
 function fixWb() {
   let W = S.wb; if (!W || typeof W !== 'object') W = S.wb = {};
   W.force = !!W.force; W.fromLoc = [1, 2, 3].includes(W.fromLoc) ? W.fromLoc : 1;
-  for (const k of ['frM', 'frA', 'tears', 'infl']) W[k] = Math.max(0, Math.floor(+W[k] || 0)); // infl — «Мировое влияние» (особые экспедиции)
+  for (const k of ['frM', 'frA', 'tears', 'infl', 'wins']) W[k] = Math.max(0, Math.floor(+W[k] || 0)); // infl — «Мировое влияние» (особые экспедиции), wins — победы над Мировым боссом
+  W.uniq = Array.isArray(W.uniq) ? W.uniq.map(v => (v | 0) & 15) : []; while (W.uniq.length < WB.THR_MAPS) W.uniq.push(0); wbUniqSync(); // уникальные боссы карт — навсегда
+  W.inflP = W.inflP == null || !isFinite(+W.inflP) ? null : Math.floor(+W.inflP); wbInflTick();
   if (!W.pool || typeof W.pool !== 'object') W.pool = {};
   W.anc = Array.isArray(W.anc) ? [...new Set(W.anc.filter(id => typeof id === 'string' && id.startsWith('anc')))] : []; // открытые древние чары (проверка по ENCH — в fixSlots, после объявления)
   const D = W.d;
   if (D && (typeof D !== 'object' || typeof D.day !== 'string')) W.d = null;
-  else if (D) { D.lost = clamp(+D.lost || 0, 0, wbMaxHp()); if (!Array.isArray(D.zt) || D.zt.length !== 4) D.zt = [0, 0, 0, 0]; D.zt = D.zt.map(v => clamp(+v || 0, 0, 3600)); D.th = clamp(D.th | 0, 0, 10); D.ph = (D.ph | 0) & 15; D.killed = !!D.killed; D.hire = !!D.hire; D.dmg = Math.max(0, +D.dmg || 0); D.ft = Math.max(0, +D.ft || 0); if (!Array.isArray(D.zw) || D.zw.length !== 4) D.zw = [0, 0, 0, 0]; D.zw = D.zw.map(v => Math.max(0, +v || 0)); }
+  else if (D) { D.thr = D.thr == null || !isFinite(+D.thr) ? 0 : clamp(D.thr | 0, 0, 99); D.thrM = clamp(D.thrM | 0, 0, WB.THR_MAPS); if (D.killed && D.day === kyivDay() && !W.wins) W.wins = 1; // суббота, начатая до патча, — угроза 0
+    D.lost = clamp(+D.lost || 0, 0, wbMaxHp()); if (!Array.isArray(D.zt) || D.zt.length !== 4) D.zt = [0, 0, 0, 0]; D.zt = D.zt.map(v => clamp(+v || 0, 0, 3600)); D.th = clamp(D.th | 0, 0, 10); D.ph = (D.ph | 0) & 15; D.killed = !!D.killed; D.hire = !!D.hire; D.dmg = Math.max(0, +D.dmg || 0); D.ft = Math.max(0, +D.ft || 0); if (!Array.isArray(D.zw) || D.zw.length !== 4) D.zw = [0, 0, 0, 0]; D.zw = D.zw.map(v => Math.max(0, +v || 0)); }
 }
 function wbDay() { const W = S.wb, key = kyivDay(); if (!W.d || W.d.day !== key) W.d = wbNewDay(key); return W.d; } // прогресс дня: новая суббота — всё заново
 // ---------- Вход и выход ----------
@@ -6756,7 +6778,6 @@ function wbUpdate(dt) {
 // ---------- Фаза 1: четыре зоны вокруг босса ----------
 const WB_ZONES = [{ x: WB.CX - 640, y: WB.CY - 390 }, { x: WB.CX + 640, y: WB.CY - 390 }, { x: WB.CX - 640, y: WB.CY + 390 }, { x: WB.CX + 640, y: WB.CY + 390 }];
 Object.assign(WB, { ZR: 200, ZONE_T: 150, OUT_T: 10, MOB0: 8, MOB_STEP: 4, MOB_CAP: 40, MOB_UP: 0.25 });
-const WB_THREAT = () => 0; // Мировая угроза — этап 4
 const wbZoneNeed = () => WB.ZONE_T + 60 * Math.floor(WB_THREAT() / 10); // база 2,5 мин + 1 мин за каждый 10-й уровень угрозы
 const wbZoneDone = i => wbDay().zt[i] >= wbZoneNeed();
 const wbZonesLeft = () => [0, 1, 2, 3].filter(i => !wbZoneDone(i)).length;
@@ -6831,8 +6852,12 @@ function wbSpawnBoss() {
   const e = { boss: true, wbBoss: true, type: 'boss', kind: 'wb', bkey: 'wb', name: 'Тэнрай, Грозовой доспех', col: '#1c2a44', col2: '#5ad0ff', attacks: [], x: WB.CX, y: WB.CY, z: 1, arena: { x: WB.CX, y: WB.CY, z: 1 }, r: 46,
     hp: Math.max(1, mx - D.lost), maxHp: mx, dmg: 16 * Z.dmgM * B.dmgX * 1.2, speed: 70, gold: 0, souls: 0, state: 'sleep', t: 0, cd: 3, kx: 0, ky: 0, flash: 0,
     face: -1, burnT: 0, burnDps: 0, burnTick: 0, anim: 0, moving: false, spawnT: 1, swingT: 0, muzzle: 0, aim: 0, engaged: false, rib: null, lastAtk: '', loc: LOC_WB, xp: 0, aura: false, elem: null, def: Z.def * 0.8, eva: Z.eva * 0.5 };
-  g.boss = e; G.enemies.push(e);
+  e.dmg0 = e.dmg; e.def0 = e.def; wbThrApply(e); g.boss = e; G.enemies.push(e);
   if (!wbZonesLeft()) wbBossWake(e);
+}
+function wbThrApply(e) { // Мировая угроза: за уровень +10% здоровья, +5% атаки, +10% защиты (защита — не выше 0,7)
+  const T = WB_THREAT(); e.thr = T; e.maxHp = wbMaxHp(); e.hp = Math.max(1, e.maxHp - wbDay().lost);
+  e.dmg = e.dmg0 * (1 + WB.THR_ATK * T); e.def = Math.min(Math.max(e.def0, WB.THR_DEF_CAP), e.def0 * (1 + WB.THR_DEF * T));
 }
 function wbBossWake(e) { if (e.state !== 'sleep') return; e.state = 'move'; e.engaged = true; e.cd = 2.5; SFX.warn(); }
 function wbSaveHp() { const g = G.wb, e = g && g.boss; if (!e) return; const D = wbDay(); D.lost = clamp(e.maxHp - Math.max(0, e.hp), 0, e.maxHp); }
@@ -6853,17 +6878,17 @@ function wbThTick() { // каждые 10% отнятого за день здо�
 }
 function wbBossKilled(e) {
   const g = G.wb, D = wbDay(), W = S.wb; D.killed = true; D.lost = e.maxHp;
-  const th = 10 - D.th; D.th = 10; const anc = 1 + (Math.random() < WB.ANC_P2 ? 1 : 0);
+  const th = 10 - D.th; D.th = 10; const T = WB_THREAT(), RW = wbThrRew(T), anc = 1 + (Math.random() < RW.anc2 ? 1 : 0); W.wins++; // победа открывает следующую карту угрозы (со следующей субботы)
   wbHireOnKill(D);
   const tearX = ST.allyTear > 0 && Math.random() < ST.allyTear ? 1 : 0; // аура Искателя: шанс +1 «Слезы мастера»
-  W.frM += th + WB.FR_KILL; W.frA += anc; W.tears += WB.TEARS_KILL + tearX; W.infl++; S.guild.finds++; // влияние +1, редкая находка +1
-  for (const al of G.allies) advXp(al.a, advXpLvl(al.a, XP_KILL)); // опыт союзникам за победу
+  W.frM += th + RW.fr; W.frA += anc; W.tears += RW.tears + tearX; W.infl += RW.infl; S.guild.finds += RW.finds; // влияние и редкие находки — от 1, растут с угрозой
+  for (const al of G.allies) advXp(al.a, advXpLvl(al.a, XP_KILL * RW.xp)); // опыт союзникам за победу (растёт с угрозой)
   reikoSay('wbwin'); // Мастер гильдии поздравит, когда Аки вернётся домой
   allyTalk('win');
   g.boss = null; G.telegraphs.length = 0; WORLD.obstacles = WORLD.obstacles.filter(o => o.kind !== 'wbrock');
   addShake(16); G.hitStop = 0.14; flashScreen(0.12); SFX.boom(); burst(e.x, e.y - 60, 60, '90,208,255', 320, 0.9, 4, 'glow');
   banner('ТЭНРАЙ ПОВЕРЖЕН', 'Мировой босс этой субботы побеждён!'); save();
-  setTimeout(() => vSayBox('Награды Мирового босса', `✧ Мистические фрагменты: +${th + WB.FR_KILL} (всего ${W.frM}/${WB.POOL_COST})<br>🏺 Древние фрагменты: +${anc} (всего ${W.frA}/10)<br>🌐 Мировое влияние: +1 (всего ${W.infl}) · 💎 редкая находка +1<br>💧 Слёзы мастера: +${WB.TEARS_KILL + tearX}${tearX ? ' (🧭 Искатель)' : ''} (всего ${W.tears})<br><small>Бой с боссом за день: ${mmss(D.ft)}, средний урон ${fmt(wbDps(D.dmg, D.ft))}/с · зоны: ${D.zw.map(v => mmss(v)).join(' / ')}</small><br><small>Обмен фрагментов — во вкладке портала «Мировой босс», древние чары и слёзы — в кузнице</small>`, '⚔'), 1600);
+  setTimeout(() => vSayBox('Награды Мирового босса', `${T ? `⚠ Мировая угроза ${T} — награды выше<br>` : ''}✧ Мистические фрагменты: +${th + RW.fr} (всего ${W.frM}/${WB.POOL_COST})<br>🏺 Древние фрагменты: +${anc} (всего ${W.frA}/10)<br>🌐 Мировое влияние: +${RW.infl} (всего ${W.infl}) · 💎 редкие находки +${RW.finds}<br>💧 Слёзы мастера: +${RW.tears + tearX}${tearX ? ' (🧭 Искатель)' : ''} (всего ${W.tears})<br><small>Бой с боссом за день: ${mmss(D.ft)}, средний урон ${fmt(wbDps(D.dmg, D.ft))}/с · зоны: ${D.zw.map(v => mmss(v)).join(' / ')}</small><br><small>Обмен фрагментов — во вкладке портала «Мировой босс», древние чары и слёзы — в кузнице</small>`, '⚔'), 1600);
 }
 function wbExchange(id) { // 70 мистических → награда пула на выбор (решение 03.12), без повторов
   const W = S.wb; if (W.frM < WB.POOL_COST) return false;
@@ -7133,7 +7158,7 @@ function drawWbHUD(ctx, sw, sh, t) {
   else ctx.fillText(wbZonesLeft() ? `Слоёв защиты: ${wbZonesLeft()} — встань в подсвеченную зону` : 'Защита снята — бей босса!', sw / 2, 48);
   if (b && !b.dead) { // полоска здоровья дня с порогами
     const w = Math.min(600, sw - 420), x = sw / 2 - w / 2, y = 62; glass(ctx, x - 12, y - 6, w + 24, 48, 12);
-    ctx.font = '700 13px "Segoe UI",sans-serif'; ctx.fillStyle = b.col2; ctx.fillText(`☠ ${b.name}${b.state === 'sleep' ? ' · неуязвим' : b.hp < b.maxHp * 0.5 ? ' · ЯРОСТЬ' : ''}`, sw / 2, y + 10);
+    ctx.font = '700 13px "Segoe UI",sans-serif'; ctx.fillStyle = b.col2; ctx.fillText(`☠ ${b.name}${b.thr ? ` · ⚠ угроза ${b.thr}${w >= 520 ? ` (боссов карт: ${wbThrBosses()}, открыто карт: ${D.thrM | 0})` : ''}` : ''}${b.state === 'sleep' ? ' · неуязвим' : b.hp < b.maxHp * 0.5 ? ' · ЯРОСТЬ' : ''}`, sw / 2, y + 10);
     ctx.fillStyle = 'rgba(0,0,0,0.55)'; rr(ctx, x, y + 18, w, 12, 6); ctx.fill();
     const gr = ctx.createLinearGradient(x, 0, x + w, 0); gr.addColorStop(0, '#2d6cff'); gr.addColorStop(1, '#5ad0ff'); ctx.fillStyle = b.state === 'sleep' ? 'rgba(90,120,170,0.7)' : gr; rr(ctx, x, y + 18, Math.max(6, w * b.hp / b.maxHp), 12, 6); ctx.fill();
     if (b.wbSh > 0) { ctx.fillStyle = 'rgba(255,215,106,0.8)'; rr(ctx, x, y + 31, Math.max(4, w * Math.min(1, b.wbSh / b.maxHp / 0.05)), 3, 1.5); ctx.fill(); }
@@ -7142,10 +7167,11 @@ function drawWbHUD(ctx, sw, sh, t) {
   }
   if (b && !b.dead && b.state !== 'sleep' || D.ft > 0) { const st = g.st; ctx.font = '600 11.5px "Segoe UI",sans-serif'; ctx.fillStyle = '#9fb8d8'; ctx.fillText(`Заход: ${fmt(st.dmg)} урона${st.ally ? ` (союзники ${fmt(st.ally)}, ${Math.round(st.ally / Math.max(1, st.dmg) * 100)}%)` : ''} · бой ${mmss(st.ft)} · ${fmt(wbDps(st.dmg, st.ft))}/с   ·   за день: ${fmt(D.dmg)} · бой ${mmss(D.ft)} · ${fmt(wbDps(D.dmg, D.ft))}/с`, sw / 2, (b && !b.dead ? 124 : 66)); } // статистика урона и времени боя
   // панель справа: зоны недели
-  const mx = sw - 248, my = 18, mods = wbMods(); glass(ctx, mx - 8, my - 8, 246, 108, 12); ctx.textAlign = 'left';
+  const mx = sw - 248, my = 18, mods = wbMods(), T = D.thr | 0; glass(ctx, mx - 8, my - 8, 246, 108, 12); ctx.textAlign = 'left';
   ctx.font = '700 12px "Segoe UI",sans-serif'; ctx.fillStyle = '#9fe0ff'; ctx.fillText('⚔ Зоны этой субботы', mx + 4, my + 8);
   ctx.font = '600 11.5px "Segoe UI",sans-serif';
   for (let i = 0; i < 4; i++) { const done = wbZoneDone(i), m = WB_MODS[mods[i]]; ctx.fillStyle = done ? '#ffd76a' : g.zi === i ? '#9fe0ff' : '#e8ecff'; ctx.fillText(`${done ? '✓' : i + 1 + '.'} ${m.icon} ${m.name}${done ? '' : ' · ' + mmss(D.zt[i]) + '/' + mmss(wbZoneNeed())}`, mx + 4, my + 28 + i * 18); }
+  ctx.textAlign = 'right'; ctx.font = '700 11.5px "Segoe UI",sans-serif'; ctx.fillStyle = T ? '#ffb08a' : '#8fa8c8'; ctx.fillText(`⚠ угроза ${T}`, mx + 232, my + 8); ctx.textAlign = 'left';
   if (g.endAt) { const s2 = Math.max(0, Math.ceil((g.endAt - performance.now()) / 1000)); ctx.textAlign = 'center'; ctx.font = '800 26px "Segoe UI",sans-serif'; ctx.fillStyle = '#ffb08a'; ctx.fillText(`Возвращение через ${s2}…`, sw / 2, sh * 0.42); }
 }
 // ---------- «Слеза мастера»: следующий бросок чары — максимальный тир горна и лучшее значение ----------
@@ -7197,16 +7223,23 @@ function wbAncHtml(key) {
     ${left ? `<button style="margin-left:8px" data-act="ancopen" ${can ? '' : 'disabled'}>${G.ancArm && performance.now() - G.ancArm <= 3000 ? '⚠ Точно? Ещё раз' : `🏺 Пробудить древнюю чару (${WB_ANC_COST})`}</button>` : ''}</div>`;
 }
 // ---------- Вкладка портала ----------
+function wbThrHtml() { // уровень Мировой угрозы: сегодня (зафиксирован) или к следующей субботе
+  const W = S.wb, D = W.d, today = wbOpen() && D && D.day === kyivDay(), T = today ? D.thr : wbThreatNow(), K = today ? D.thrM : wbThrMaps(), RW = wbThrRew(T);
+  const more = wbThrMaps() < WB.THR_MAPS ? ` · следующая карта откроется после ${W.wins + 1}-й победы` : '';
+  return `<div class="ctitle" style="margin-top:8px">⚠ Мировая угроза: <b style="color:${T ? '#ffb08a' : '#9fe0ff'}">${T}</b>${today ? ' (на всю субботу)' : ' (к следующей субботе)'}</div>
+    <small style="display:block;color:#9aa3c9" title="боссов карт: ${wbThrBosses()}, открыто карт: ${K}">Боссов карт побеждено: <b>${wbThrBosses()}</b> · открыто карт: <b>${K}/${WB.THR_MAPS}</b> (по победам над Мировым боссом: ${W.wins})${more}. Каждый уровень: босс +10% здоровья, +5% атаки, +10% защиты; зоны +1 мин за каждые 10 уровней.</small>
+    ${T ? `<small style="display:block;color:#ffd9b8">Сейчас: здоровье ×${(1 + WB.THR_HP * T).toFixed(1)}, атака +${Math.round(WB.THR_ATK * T * 100)}%, зона ${mmss(WB.ZONE_T + 60 * Math.floor(T / 10))} · за победу: ✧ +${RW.fr}, 🏺 второй ${Math.round(RW.anc2 * 100)}%, 💧 +${RW.tears}, 🌐 +${RW.infl}, 💎 +${RW.finds}, опыт авантюристов ×${RW.xp.toFixed(2)}</small>` : ''}`;
+}
 function wbTabHtml() {
   const W = S.wb;
-  if (wbIn()) return `<div class="tvcard cur" style="grid-column:1/-1"><div class="tv-ic">⚔</div><b>Выход с арены</b><small>Отнятое здоровье босса и пройденные зоны сохраняются до конца субботы — можно вернуться через портал. Героиня окажется в безопасной зоне локации «${LOCS[W.fromLoc || 1].name}».</small><button class="primary" data-act="wbexit">Выйти с арены</button>${wbRewardsHtml()}</div>`;
+  if (wbIn()) return `<div class="tvcard cur" style="grid-column:1/-1"><div class="tv-ic">⚔</div><b>Выход с арены</b><small>Отнятое здоровье босса и пройденные зоны сохраняются до конца субботы — можно вернуться через портал. Героиня окажется в безопасной зоне локации «${LOCS[W.fromLoc || 1].name}».</small><button class="primary" data-act="wbexit">Выйти с арены</button>${wbThrHtml()}${wbRewardsHtml()}</div>`;
   if (!wbUnlocked()) return `<div class="tvcard locked" style="grid-column:1/-1"><div class="tv-ic">⚔</div><b>Мировой босс</b><small>Каждую субботу на арене появляется огромный босс. Общая полоска здоровья на весь день, награды за пройденные пороги.</small><span class="tv-st">🔒 Откроется после открытия карты «${(LOCS[WB_UNLOCK_LOC] || LOCS[1]).name}»</span></div>`;
   const open = wbOpen(), n = wbNextSat();
   return `<div class="tvcard cur" style="grid-column:1/-1;border-color:#5ad0ff;box-shadow:0 0 26px -8px #5ad0ff"><div class="tv-ic">⚔</div><b>Мировой босс</b>
     <small>Каждую субботу (00:00–23:59 по Киеву). Полоска здоровья босса общая на весь день: выходы и поражения её не сбрасывают. Своё снаряжение; руны, звёзды и деревня действуют.</small>
     <span class="tv-st">${open ? 'Босс на арене — сегодня суббота' : `Следующий приход: через ${n} ${n === 1 ? 'день' : n < 5 ? 'дня' : 'дней'} (суббота)`}</span>
     ${open && W.d && W.d.day === kyivDay() ? `<span class="tv-st">Сегодня: зон пройдено ${4 - wbZonesLeft()}/4 · отнято ${W.d.th * 10}%${W.d.killed ? ' · босс повержен ✓' : ''}</span>${W.d.ft > 0 || W.d.zw.some(v => v > 0) ? `<small style="display:block;color:#9aa3c9">Зоны шли: ${W.d.zw.map((v, i) => `${i + 1}) ${mmss(v)}`).join(' · ')} · бой с боссом ${mmss(W.d.ft)}, урон ${fmt(W.d.dmg)} (${fmt(wbDps(W.d.dmg, W.d.ft))}/с)</small>` : ''}` : ''}
-    <button class="primary big" style="margin-top:10px" data-act="wbenter" ${open ? '' : 'disabled'}>⚔ На арену</button>${wbRewardsHtml()}</div>`;
+    <button class="primary big" style="margin-top:10px" data-act="wbenter" ${open ? '' : 'disabled'}>⚔ На арену</button>${wbThrHtml()}${wbRewardsHtml()}</div>`;
 }
 function wbTravelClick(b) {
   const act = b.dataset.act;
@@ -7386,7 +7419,7 @@ function wbCallPick(k) { // позвать в любой момент боя с 
   if (th > 0) setTimeout(() => wbHireRoll(th, a), 900); // шанс найма 5% × пройденные пороги
   if (frz) { g.frzT = 0; if (g.boss) g.boss.wbFrz = G.time; hero.iframe = Math.min(hero.iframe, 0.6); }
   const f = a.fem ? 'а' : ''; banner(`${ADV_ROLES[a.role].icon} ${advFull(a)} ${frz ? `рассеял${f} лёд!` : `приш${a.fem ? 'ла' : 'ёл'} на помощь!`}`, `${ADV_RAR[a.rar].name} ${ADV_ROLES[a.role].name.toLowerCase()} · ур. ${a.lvl}${a.guest ? ' · гость' : ' · из твоей Гильдии'}`);
-  SFX.up(); addShake(4); burst(al.x, al.y - 30, 30, '150,220,255', 260, 0.7, 3, 'glow'); advXp(a, advXpLvl(a, XP_CALL)); g.callT = 0; renderWbCall(); allyTalk('call', al); return true;
+  SFX.up(); addShake(4); burst(al.x, al.y - 30, 30, '150,220,255', 260, 0.7, 3, 'glow'); advXp(a, advXpLvl(a, XP_CALL * wbThrRew().xp)); g.callT = 0; renderWbCall(); allyTalk('call', al); return true;
 }
 function renderWbCall() {
   const el = $('#wb-call'), g = G.wb; if (!el || !g || !wbCallOn()) return; const frz = g.frzT > 0, tot = Math.max(1, g.st.dmg);
@@ -7642,7 +7675,7 @@ function expFinish(a) {
 function guildExpTick(now = Date.now()) { const g = S.guild; if (!g) return; let done = false; for (const a of g.adv) if (a.exp && a.exp.endTs <= now) { expFinish(a); done = true; } if (done) { save(); if (G.boardOpen) renderBoard(); } }
 function expHtml() {
   const g = S.guild, now = Date.now(), W = S.wb, B = (act, id, t, txt, dis, cls = '') => `<button class="${cls}" data-act="${act}" data-id="${id}" data-t="${t}" ${dis ? 'disabled' : ''}>${txt}</button>`;
-  let h = `<div class="ex-top">⚔ Экспедиции Гильдии · 🌐 Мировое влияние: <b>${W.infl}</b> (+1 за победу над Мировым боссом) · 💎 Редкие находки: <b>${g.finds}</b></div>
+  let h = `<div class="ex-top">⚔ Экспедиции Гильдии · 🌐 Мировое влияние: <b>${W.infl}</b> (+1 за победу над Мировым боссом${W.infl > 1 ? ` · через ${wbInflDaysLeft()} дн. уменьшится вдвое` : ''}) · 💎 Редкие находки: <b>${g.finds}</b></div>
     <div class="ex-note">Обычные — опыт авантюристам (как стройка деревни, идут и без тебя). Особые за влияние — редкие находки для поздних уровней снаряжения и шанс встретить Искателя. В экспедиции авантюрист не приходит на помощь.</div>`;
   if (!g.adv.length) return h + '<div class="ex-note" style="color:#ffd27a">В Гильдии пока никого — позови гостей на помощь в бою с Мировым боссом.</div>';
   h += g.adv.map(a => { const R = ADV_ROLES[a.role], Q = ADV_RAR[a.rar], x = a.exp;
@@ -8030,6 +8063,7 @@ function vStartBuild(id) {
   S.village.queue.push({ id, step, endTs: Date.now() + vTime(id, step) }); save(); return true;
 }
 function vTick() {
+  if (S.wb && wbInflTick()) { save(); if (G.boardOpen) renderBoard(); } // «Мировое влияние» −50% раз в 2 недели
   if (S.guild && S.guild.bench.length) guildBenchTick(); if (S.guild && S.guild.adv.length) guildExpTick();
   const v = S.village; if (!v || !v.queue.length) return; const now = Date.now(); let done = false;
   for (const q of v.queue) { const full = vTime(q.id, q.step); if (q.endTs - now > full) q.endTs = now + full; } // часы перевели назад
@@ -8984,7 +9018,7 @@ function runeAction(act, item, slot, btn) {
 }
 const RUNE_ACTS = { rsel: 1, rbag: 1, rforge: 1, rins: 1, rext: 1, rrr: 1, rrp: 1, rup: 1, rscr: 1 };
 // ---------- Панель отладки (консоль 2.0): «божественные» команды и кнопки ----------
-const CMD_ALIAS = [['клинок бога', 'god_weapon'], ['доспех бога', 'god_armor'], ['бижутерия бога', 'god_jewel'], ['душа бога', 'god_soul'], ['древо бога', 'god_tree'], ['процветание', 'prosper'], ['мидас', 'midas'], ['открыть всё', 'open_all'], ['открыть все', 'open_all'], ['руны', 'runes'], ['звёзды', 'stars'], ['звезды', 'stars'], ['богатство', 'rich'], ['замер', 'zamer'], ['замер fps', 'fps'], ['толпа', 'crowd']];
+const CMD_ALIAS = [['угроза', 'wbthreat'], ['клинок бога', 'god_weapon'], ['доспех бога', 'god_armor'], ['бижутерия бога', 'god_jewel'], ['душа бога', 'god_soul'], ['древо бога', 'god_tree'], ['процветание', 'prosper'], ['мидас', 'midas'], ['открыть всё', 'open_all'], ['открыть все', 'open_all'], ['руны', 'runes'], ['звёзды', 'stars'], ['звезды', 'stars'], ['богатство', 'rich'], ['замер', 'zamer'], ['замер fps', 'fps'], ['толпа', 'crowd']];
 function cmdAlias(line) { const l = line.toLowerCase(); for (const [a, c] of CMD_ALIAS) if (l === a || l.startsWith(a + ' ')) return c + line.slice(a.length); return line; }
 function godEnch(it) { for (const e of it.ench) if (e && ENCH[e.id]) { const D = ENCH[e.id]; e.t = 5; e.v = round1(D.vals[4] * 1.15 * 1.27); if (D.vals2) e.v2 = round1(D.vals2[4] * 1.15 * 1.27); } } // тир V, лучший бросок, горн 10
 function godItem(k) { S[k].rank = MAX_RANK; S[k].lvl = CFG.MAX_LVL; fixSlots(); godEnch(S[k]); refreshStats(); }
@@ -9008,7 +9042,7 @@ function renderConsolePanel() {
     ['ЗАМЕР FPS', B(G.fz ? '⏱ Замер FPS идёт…' : '⏱ Замер FPS 30 с', 'fps', G.fz ? 'on' : '') + B('⏱ 60 с', 'fps 60') + B('👥 Толпа 40', 'crowd 40') + B('👥 Толпа 100', 'crowd 100') + ` Цифры урона: ${dmgNumOn() ? 'вкл' : 'выкл'} (Меню → Графика)`],
     ['МИР', B('🗺 Открыть все карты', 'открыть всё') + ' Район: ' + [0, 1, 2, 3, 4].map(z => B(z ? String(z) : 'база', 'tp ' + z)).join('') + B('☠ Убить всех', 'killall') + B('🏯 Процветание', 'процветание') + ' Скорость: ' + [1, 2, 4].map(s => B('×' + s, 'speed ' + s, G.speed === s ? 'on' : '')).join('') + B('👑 Боссы', 'boss')],
     ['БАШНЯ', B('+2 заряда', 'tower') + ' Этаж: ' + [10, 50, 90].map(f => B(String(f), 'twfloor ' + f)).join('') + ' Уровень: ' + [8, 15, 25].map(l => B(String(l), 'twlvl ' + l)).join('')],
-    ['МИРОВОЙ БОСС', B(`⚔ Суббота ${S.wb && S.wb.force ? '✓' : '✗'}`, 'wboss', S.wb && S.wb.force ? 'on' : '') + ' HP босса: ' + [1e9, 20e9, 200e9].map(v => B(fmt(v), 'wbhp ' + v)).join('') + B('↺ Сброс дня', 'wbreset') + B('↺ Сброс всего', 'wbreset all')],
+    ['МИРОВОЙ БОСС', B(`⚔ Суббота ${S.wb && S.wb.force ? '✓' : '✗'}`, 'wboss', S.wb && S.wb.force ? 'on' : '') + ' HP босса: ' + [1e9, 20e9, 200e9].map(v => B(fmt(v), 'wbhp ' + v)).join('') + B('↺ Сброс дня', 'wbreset') + B('↺ Сброс всего', 'wbreset all') + ' Угроза: ' + [0, 6, 12].map(v => B('⚠ ' + v, 'wbthreat ' + v)).join('')],
     ['ГИЛЬДИЯ', B(`⚔ Гильдия 5 мест`, 'guild 5') + ' Авантюрист: ' + ADV_ROLE_IDS.map(r => B(ADV_ROLES[r].icon + ' ' + ADV_ROLES[r].name, 'adv ' + r)).join('') + ' Легенда 50: ' + B('🔨', 'adv fighter 5 50') + B('🏹', 'adv hunter 5 50') + B('🐺', 'adv tamer 5 50') + B('絆 Узы сейчас', 'uzy') + B('★ Слава 150', 'fame 150')],
     ['ЭКОНОМИКА', B(`🪙 Мидас ${SET.midas ? '✓' : '✗'}`, 'мидас', SET.midas ? 'on' : '') + B('¥ ◆ ✧ 💧 ✦ +много', 'богатство')],
     ['РУНЫ', Object.keys(RUNES).map(id => `<span class="c-rg"><span class="c-rune" style="color:${RUNES[id].col}">${RUNES[id].icon} ${RUNES[id].name}</span>` + [0, 1, 2, 3, 4, 5].map(r => `<button class="c-rk" style="border-color:${RRANK[r].col}" title="${RRANK[r].n}" data-cmd="rune ${id} ${r}">${r + 1}</button>`).join('') + '</span>').join('') + '<br>' + B('+100 фрагментов каждого ранга', 'rfrag all 100') + B('🧩 Открыть вкладку рун', 'руны') + '<br><span style="margin-right:4px">Набор под сочетание:</span>' + RCOMBO.map(c => `<button class="c-rk" title="${c.d}" data-cmd="combo ${c.id}">${{ w: '⚔', a: '◈', j: '💍' }[c.it]} ${c.n}</button>`).join('')],
@@ -9263,7 +9297,7 @@ function runCmd(line) {
     case 'clear': cLog.innerHTML = ''; break;
     case 'skin': { const sp = a1; if (!PET_SKINS[sp]) return clog('skin pony|panda|cat|kitsune|tanuki|imp', 'err'); S.pets.skins[sp] = 1; if (S.pets.owned[sp]) { S.pets.owned[sp].skin = !S.pets.owned[sp].skin; refreshPetFx(); refreshStats(); } clog(`👘 Скин «${PET_SKINS[sp].name}» получен${S.pets.owned[sp] ? (S.pets.owned[sp].skin ? ', надет' : ', снят') : ''}`, 'ok'); save(); break; }
     case 'wbreset': { fixWb(); const all = (a1 || '').toLowerCase() === 'all'; S.wb.d = wbNewDay(kyivDay()); G.wbModsKey = null;
-      if (all) { S.wb.frM = S.wb.frA = S.wb.tears = 0; S.wb.pool = {}; S.wb.anc = []; }
+      if (all) { S.wb.frM = S.wb.frA = S.wb.tears = S.wb.wins = 0; S.wb.pool = {}; S.wb.anc = []; S.wb.d = wbNewDay(kyivDay()); }
       if (wbIn() && G.wb) { for (const e of G.enemies) if ((e.wb || e.wbBoss) && !e.dead) e.dead = true; G.telegraphs.length = 0; WORLD.obstacles = WORLD.obstacles.filter(o => o.kind !== 'wbrock'); Object.assign(G.wb, { zi: -1, outT: 0, frzT: 0, thPending: 0, boss: null, st: { dmg: 0, ft: 0 } }); wbSpawnBoss(); }
       save(); clog(`⚔ Мировой босс сброшен: прогресс дня (зоны, пороги, HP, победа)${all ? ' + фрагменты, слёзы, пул наград, древние чары' : ''}${wbIn() ? ' · босс снова на арене' : ''}`, 'ok'); break; }
     case 'guild': { if (!S.village.crystal) godVillage(); S.village.steps.guild = clamp(has ? n | 0 : 5, 0, 5); S.village.queue = S.village.queue.filter(q => q.id !== 'guild'); fixGuild(); clog(`⚔ Гильдия: шаг ${guildSlots()} · мест ${guildSlots()}`, 'ok'); save(); break; }
@@ -9278,6 +9312,8 @@ function runCmd(line) {
       clog('  PFX: ' + Object.entries(PFX).filter(([k, v]) => typeof v === 'number').map(([k, v]) => `${k}=${Math.round(v * 1000) / 1000}`).join(', ')); break; }
     case 'fame': fixGuild(); S.guild.fame = Math.max(0, has ? n | 0 : 150); clog(`⚔ Слава Гильдии: ${S.guild.fame} (${guildFameStars()}★)`, 'ok'); save(); break;
     case 'wboss': fixWb(); S.wb.force = has ? !!n : !S.wb.force; if (!S.unlock3 && WB_UNLOCK_LOC > 1) clog(`Арена откроется с ${WB_UNLOCK_LOC}-й карты (unlock3)`, 'err'); clog(`⚔ «Суббота» для Мирового босса: ${S.wb.force ? 'включена' : 'выключена'}`, 'ok'); save(); break;
+    case 'wbthreat': { fixWb(); const D = wbDay(); D.thr = has ? clamp(n | 0, 0, 99) : wbThreatNow(); D.thrM = wbThrMaps(); const b = G.wb && G.wb.boss; if (b && !b.dead) wbThrApply(b); save();
+      clog(`⚠ Мировая угроза на этот день: ${D.thr}${has ? '' : ' (по учёту)'} · боссов карт: ${wbThrBosses()}, открыто карт: ${wbThrMaps()} (побед ${S.wb.wins}) · HP ${fmt(wbMaxHp())}, зона ${mmss(wbZoneNeed())}`, 'ok'); break; }
     case 'wbhp': { fixWb(); WB.HP = has && n > 0 ? n : 200e9; fixWb(); const b = G.wb && G.wb.boss; if (b) { b.maxHp = wbMaxHp(); b.hp = Math.max(1, b.maxHp - wbDay().lost); } clog(`⚔ HP Мирового босса на день: ${fmt(WB.HP)} (до перезагрузки)`, 'ok'); break; }
     case 'tower': fixTower(); S.tower.unlocked = true; S.tower.charges = TW.MAX_CH; clog('魔 Башня открыта, заряды: 2', 'ok'); break;
     case 'twfloor': { if (!towerIn() || !G.tw) return clog('Сначала войди в башню', 'err'); const f = clamp(has ? n | 0 : G.tw.floor + 1, 1, TW.FLOORS); towerStartFloor(f); hero.x = TW.AX0 + 110; hero.y = TW.CY; clog(`Этаж ${f}`, 'ok'); break; }
