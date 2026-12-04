@@ -6858,6 +6858,7 @@ function wbBossKilled(e) {
   const tearX = ST.allyTear > 0 && Math.random() < ST.allyTear ? 1 : 0; // аура Искателя: шанс +1 «Слезы мастера»
   W.frM += th + WB.FR_KILL; W.frA += anc; W.tears += WB.TEARS_KILL + tearX; W.infl++; S.guild.finds++; // влияние +1, редкая находка +1
   for (const al of G.allies) advXp(al.a, advXpLvl(al.a, XP_KILL)); // опыт союзникам за победу
+  reikoSay('wbwin'); // Мастер гильдии поздравит, когда Аки вернётся домой
   g.boss = null; G.telegraphs.length = 0; WORLD.obstacles = WORLD.obstacles.filter(o => o.kind !== 'wbrock');
   addShake(16); G.hitStop = 0.14; flashScreen(0.12); SFX.boom(); burst(e.x, e.y - 60, 60, '90,208,255', 320, 0.9, 4, 'glow');
   banner('ТЭНРАЙ ПОВЕРЖЕН', 'Мировой босс этой субботы побеждён!'); save();
@@ -7557,7 +7558,7 @@ const ADV_SK_TXT = {
 const ADV_PAS_TXT = { tamer: 'эффект руны «Узы»', guard: 'не уходит в холл от смертельного удара', support: 'критическое лечение ×2', fighter: 'мгновенный дополнительный удар', hunter: 'обойма', seeker: 'снимает модификатор зоны при входе' };
 const advPasLine = a => a.role === 'tamer' ? `«Узы» на арене: второй навык питомца на ${['5', '5 и 10', '5–20', '5–30', 'всех', 'всех'][a.rar]} ур. древа, сила ${Math.round((0.4 + 0.6 * auraK(a.lvl)) * 100)}%` : a.role === 'hunter' ? `обойма ${ADV_RAR[a.rar].clip} выстрелов` : `${Math.round(advPas(a) * 100)}% — ${ADV_PAS_TXT[a.role]}`;
 function guildRecruit(a, why) { // новичок: в Гильдию или на скамью
-  if (typeof why === 'function') why = why(a); const where = guildAdd(a); S.guild.st.hired++; save(); const R = ADV_ROLES[a.role], Q = ADV_RAR[a.rar];
+  if (typeof why === 'function') why = why(a); const where = guildAdd(a); S.guild.st.hired++; save(); const R = ADV_ROLES[a.role], Q = ADV_RAR[a.rar]; reikoSay('newbie');
   setTimeout(() => vSayBox('Гильдия авантюристов', `${R.icon} <b style="color:${Q.col}">${advFull(a)}</b> — ${Q.name.toLowerCase()} ${R.name.toLowerCase()}, ур. ${a.lvl} — ${why} и хочет вступить в Гильдию!<br>${where === 'adv' ? '✓ Теперь в твоей Гильдии.' : `Мест нет — ждёт на скамье ${GUILD.BENCH_DAYS} дней: в окне Гильдии можно взять вместо кого-то.`}`, '⚔'), 400);
   SFX.up(); return where;
 }
@@ -7634,7 +7635,7 @@ function expFinish(a) {
     if (E.seeker && Math.random() < E.seeker) { setTimeout(() => guildRecruit(advMake({ role: 'seeker', rar: Math.max(1, advRollRar()) }), y => `встретил${y.fem ? 'а' : ''} отряд в древних руинах`), 1500); msg += ' · 🧭 с ними пришёл Искатель!'; } } }
   const tp = (x.kind === 'n' ? (x.t === 3 ? 0.01 : 0) : (x.t === 0 ? 0.01 : 0.05)) * (a.role === 'seeker' ? 1 : 0.1); // Петовод: 1% короткая (обычная 8 ч, особая 4 ч), 5% долгая (особая 8 ч); без Искателя — в 10 раз реже
   if (tp > 0 && Math.random() < tp) { setTimeout(() => guildRecruit(advMake({ role: 'tamer', rar: Math.max(1, advRollRar()) }), y => `вышел${y.fem ? 'а' : ''} к отряду из снежной чащи со своими волками`), 2600); msg += ' · 🐺 по следам пришёл Петовод!'; }
-  toast(msg);
+  toast(msg); reikoSay('expback');
 }
 function guildExpTick(now = Date.now()) { const g = S.guild; if (!g) return; let done = false; for (const a of g.adv) if (a.exp && a.exp.endTs <= now) { expFinish(a); done = true; } if (done) { save(); if (G.boardOpen) renderBoard(); } }
 function expHtml() {
@@ -8297,6 +8298,7 @@ const VRES = {
   kenmei: { plot: 'house4',  name: 'Близнецы Кэн и Мэй',   at: () => [VPLOTS.house4.x - 60, VPLOTS.house4.y + 26], look: { robe: '#4a8ac4', hair: '#1a1410', kids: true } },
   ryo:    { plot: 'tower1',  name: 'Дозорный Рё',          at: () => [vWallX() + VT_SLOTS.tower1[0][0] - 58, VT_SLOTS.tower1[0][1] + 22], look: { robe: '#3a4a3a', hair: '#141414', spear: true } },
   aoi:    { plot: 'tower2',  name: 'Дозорная Аой',         at: () => [vWallX() + VT_SLOTS.tower2[0][0] - 58, VT_SLOTS.tower2[0][1] + 22], look: { robe: '#3a3a5a', hair: '#2a1424', spear: true } },
+  reiko:  { plot: 'guild',   name: 'Мастер гильдии Рэйко', at: () => [VPLOTS.guild.x + 96, VPLOTS.guild.y + 26], look: { robe: '#8a2a3e', hair: '#1c1220', top: '#2a2a44', pony: true, sash: true } }, // 04.12: бывшая авантюристка, хвост и золотой пояс
 };
 const VLINES = {
   mori: { near: ['Деревня оживает — и всё благодаря тебе, Аки.', 'Каждый дом здесь помнит твою доброту.', 'Отдохни немного у очага, прежде чем идти дальше.', 'Ратуша снова светится по вечерам. Красота!'], morning: ['Доброе утро, Аки! Чай уже заварен.'], evening: ['Вечереет. Фонари барьера горят ярче.'], rank: ['Твой клинок стал сильнее — я вижу это по твоим глазам!'], boss: ['Стражи разбегаются, едва слышат твоё имя!'], loc: ['Новые земли? Будь осторожна, Аки.'], lowhp: ['Ох, ты вся в синяках! Посиди, отдохни.'], built: ['Бригада справилась! Деревня стала ещё уютнее.', 'Ещё один дом под защитой барьера.'], crystal: ['Барьер сияет! Добро пожаловать домой, Аки.'] },
@@ -8312,6 +8314,16 @@ const VLINES = {
   hana: { near: ['Тку тебе новый пояс, Аки!', 'Смотри, какой узор — сакура!', 'Нитки цвета заката — красиво?'], morning: ['Утром свет лучше для узоров.'], evening: ['Вечером вышиваю звёзды.'], rank: ['Сошью ленточку под цвет клинка!'], boss: ['Вышью эту победу на гобелене!'], loc: ['Привези новые цвета ниток!'], lowhp: ['Дай перевяжу мягкой тканью.'], built: ['Моя мастерская! Ура!'], crystal: ['Барьер переливается, как шёлк.'] },
   kenmei: { near: ['Аки! Аки! Поиграй с нами!', 'Мы тоже будем героями!', 'А ты правда победила дракона?'], morning: ['Мы уже встали! Ура, утро!'], evening: ['Мама зовёт ужинать… ещё минутку!'], rank: ['Вау! Ты самая сильная!'], boss: ['Расскажи, как ты его победила!'], loc: ['Возьми нас с собой! Ну пожа-а-алуйста!'], lowhp: ['Мы подуем — и всё пройдёт!'], built: ['У нас новый дом! Ура-ура!'], crystal: ['Барьер блестит, как фонарики!'] },
   ryo: { near: ['На посту! Всё спокойно.', 'С вышки видно всю деревню.', 'Ни один чужак не пройдёт!'], morning: ['Утро ясное, видимость отличная!'], evening: ['Зажигаю сигнальный фонарь.'], rank: ['Вот это боец! Честь имею!'], boss: ['Видел вспышку твоего клинка отсюда!'], loc: ['Будь начеку там, Аки.'], lowhp: ['Отдохни, я посторожу.'], built: ['Вышка готова! Деревня под присмотром.'], crystal: ['Барьер видно даже с вышки!'] },
+  reiko: { near: ['Гильдия всегда рада тебе, Аки!', 'Когда-то и я ходила в походы. Эх, молодость!', 'Новички шумят с утра — это к удаче.', 'Каждый авантюрист начинал с первого шага.', 'Хочешь чаю? У нас в Гильдии он с жасмином.'], morning: ['Утро! Отряд уже проверяет снаряжение.', 'С утра все спорят, кто пойдёт в экспедицию.'], evening: ['Вечером в Гильдии рассказывают истории у фонаря.', 'Тише… новички уже уснули прямо на скамейке.'], rank: ['Новый ранг клинка? Ребята будут равняться на тебя!'], boss: ['Об этой победе в Гильдии будут говорить неделю!'], loc: ['Новые земли — новые экспедиции! Отмечу на карте.'], lowhp: ['Ох, тяжёлый был бой? Садись, налью чаю.'], built: ['Гильдия растёт! Будет место для новых героев.', 'Новая комната — значит, придут новые авантюристы!'], crystal: ['Под барьером Гильдии спокойно.'],
+    empty: ['Зал пока пустой… Позови гостей на Мирового босса — кто-нибудь захочет остаться!', 'Скоро тут будет шумно, вот увидишь.'],
+    fame0: ['О нашей Гильдии пока мало кто слышал. Это поправимо!', 'Каждый пройденный порог Тэнрая — и о нас узнают больше.'],
+    fame1: ['О нашей Гильдии уже говорят в соседних деревнях!', 'Слава растёт — к нам тянутся сильные авантюристы.'],
+    fame2: ['Гильдию Аки знают по всей Японии! Даже легенды заглядывают на чай.', 'Письма приходят каждый день: все хотят к нам!'],
+    newbie: ['У нас новенький! Покажу, где тут чай и где тренировочный двор.', 'Новичок так волнуется… Подбодри его при случае, ладно?', 'Ещё один герой в нашей книге! Я записала имя красиво-красиво.'],
+    exp: ['Отряд в походе. Жду весточку с почтовым журавликом.', 'Экспедиция идёт — надеюсь, привезут что-нибудь интересное.'],
+    expback: ['Наши вернулись из похода! Все целы и довольны.', 'Вернулись! Сколько историй теперь будет за ужином.'],
+    wb: ['Сегодня суббота — Тэнрай уже гремит над ареной!', 'Мировой босс пришёл! Гильдия готова помочь, только позови.'],
+    wbwin: ['Тэнрай повержен! Ребята поют песни во дворе.', 'Победа над Мировым боссом! Я так горжусь нашей Гильдией.', 'Все только и говорят, как ты разбила грозовой доспех!'] },
   aoi: { near: ['Дозор несу, не отвлекай! Ладно, привет!', 'Сегодня видела белку на заборе.', 'Деревня спит спокойно — мы рядом.'], morning: ['Рассвет с вышки — самый красивый!'], evening: ['Звёзды выходят. Красиво.'], rank: ['Ты стала ещё сильнее, я вижу!'], boss: ['Мы с Рё кричали «ура» на всю деревню!'], loc: ['Пусть дорога будет лёгкой!'], lowhp: ['Эй, береги себя!'], built: ['Моя вышка! Спасибо, Аки!'], crystal: ['Барьер сияет — и мне не страшно.'] },
 };
 const VBUILD_RES = Object.fromEntries(Object.entries(VRES).map(([id, r]) => [r.plot, id]));
@@ -8344,12 +8356,25 @@ function vBaseEnter() {
   if (hero.hp < ST.maxHp * 0.35) { const r = vNearest(); if (r) vSay(r.id, 'lowhp'); G.vPending = null; return; }
   if (G.vPending) { vSay(pick(R).id, G.vPending); G.vPending = null; }
 }
+function reikoKind() { // о чём сейчас скажет Мастер гильдии
+  const g = S.guild, D = S.wb && S.wb.d; if (!g) return 'near';
+  if (wbOpen() && !(D && D.day === kyivDay() && D.killed)) return 'wb';
+  if (!g.adv.length) return 'empty';
+  if (g.adv.some(a => a.exp) && Math.random() < 0.5) return 'exp';
+  const st = guildFameStars(); return st >= 4 ? 'fame2' : st >= 2 ? 'fame1' : 'fame0';
+}
+function reikoSay(kind) { // событие Гильдии: скажет сразу, если героиня на базе, иначе — когда вернётся
+  if (!S.village || !S.village.crystal || vStep('guild') < 1) return false;
+  if (vOnBase() && !G.vBubble) return vSay('reiko', kind); G.vPendR = kind; return false;
+}
 function vResUpdate(dt) {
   if (G.vBubble) { G.vBubble.t -= dt; if (G.vBubble.t <= 0) G.vBubble = null; }
-  if (G.vBubble || !vOnBase()) return; const now = G.time || 0; G.vNearCd = G.vNearCd || {};
+  if (G.vBubble || !vOnBase()) { G.vPendRT = 0; return; }
+  if (G.vPendR && (G.vPendRT = (G.vPendRT || 0) + dt) > 1.5) { const k = G.vPendR; G.vPendR = null; G.vPendRT = 0; if (vStep('guild') >= 1 && S.village.crystal && vSay('reiko', k)) return; } const now = G.time || 0; G.vNearCd = G.vNearCd || {};
   for (const r of vResidents()) {
     if (dist(r.x, r.y, hero.x, hero.y) > 160 || (G.vNearCd[r.id] || -1e9) > now - 20) continue;
     G.vNearCd[r.id] = now; const hr = kyivParts().h, L = VLINES[r.id];
+    if (r.id === 'reiko' && Math.random() < 0.6 && vSay(r.id, reikoKind())) break; // Мастер гильдии: Мировой босс, экспедиции, слава
     vSay(r.id, Math.random() < 0.3 ? (hr >= 5 && hr < 11 ? 'morning' : hr >= 18 ? 'evening' : 'near') : 'near'); break;
   }
 }
@@ -8368,6 +8393,8 @@ function drawResident(ctx, id, t) {
     if (L.tanuki) { ctx.fillStyle = '#6a4a2a'; ctx.beginPath(); ctx.arc(-7, -43, 3.5, 0, TAU); ctx.arc(7, -43, 3.5, 0, TAU); ctx.fill(); ctx.fillStyle = 'rgba(60,40,24,0.55)'; ctx.beginPath(); ctx.ellipse(-3.5, -34, 3, 2, 0, 0, TAU); ctx.ellipse(3.5, -34, 3, 2, 0, 0, TAU); ctx.fill(); }
     if (L.beard) { ctx.fillStyle = '#d8d8e0'; ctx.beginPath(); ctx.moveTo(-5, -30); ctx.lineTo(5, -30); ctx.lineTo(0, -21); ctx.closePath(); ctx.fill(); }
     if (L.band) { ctx.fillStyle = '#e8e0d0'; ctx.fillRect(-9, -40, 18, 3); }
+    if (L.pony) { ctx.fillStyle = L.hair; ctx.beginPath(); ctx.ellipse(-10, -34, 3.5, 10, 0.35, 0, TAU); ctx.fill(); ctx.fillStyle = '#ffd76a'; ctx.fillRect(-11, -45, 4, 3); } // хвост с золотой лентой
+    if (L.sash) { ctx.strokeStyle = '#ffd76a'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(-7, -25); ctx.lineTo(8, -11); ctx.stroke(); ctx.fillStyle = '#ffd76a'; ctx.font = '700 7px "Segoe UI",sans-serif'; ctx.textAlign = 'center'; ctx.fillText('⚔', 0, -14); } // золотой пояс со знаком Гильдии
     if (L.hat) { ctx.fillStyle = '#c8a46a'; ctx.beginPath(); ctx.moveTo(-14, -39); ctx.lineTo(14, -39); ctx.lineTo(0, -50); ctx.closePath(); ctx.fill(); }
     ctx.fillStyle = '#2a1a1a'; ctx.beginPath(); ctx.arc(-3, -34, 1.3, 0, TAU); ctx.arc(3, -34, 1.3, 0, TAU); ctx.fill();
     ctx.fillStyle = 'rgba(255,120,140,0.45)'; ctx.beginPath(); ctx.arc(-5.5, -31, 1.8, 0, TAU); ctx.arc(5.5, -31, 1.8, 0, TAU); ctx.fill();
