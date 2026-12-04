@@ -87,3 +87,51 @@ def test_influence_halves_every_two_weeks(page):
 def test_influence_period_starts_monday(page):
     r = js(page, "(() => { const out = []; const d0 = Math.floor(Date.UTC(2026, 11, 1) / 864e5); for (let d = d0; d < d0 + 60; d++) if (wbInflPer(d) !== wbInflPer(d - 1)) out.push([d, new Date(d * 864e5).getUTCDay()]); return out; })()")
     assert len(r) >= 4 and all(w == 1 for _, w in r) and all(b[0] - a[0] == 14 for a, b in zip(r, r[1:]))
+
+
+# ---------- Разведданные (04.12): экспедиции → до 4 к субботе; 1 — защита растёт вдвое медленнее, 2 — не растёт, 3 — урон +25% ----------
+BOSS = PREP + "for (let i = 0; i < 4; i++) wbDay().zt[i] = 999; runCmd('wbthreat 10'); wbEnter(); window.B = G.wb.boss;"
+
+
+def test_intel_slows_then_stops_defense_growth(page):
+    run(page, BOSS + "runCmd('intel 0');")
+    d0, dfull = js(page, "[B.def0, B.def]")
+    assert abs(dfull - min(0.7, d0 * 2.0)) < 1e-9
+    run(page, "runCmd('intel 1');")
+    assert abs(js(page, "B.def") - min(0.7, d0 * 1.5)) < 1e-9
+    run(page, "runCmd('intel 2');")
+    assert abs(js(page, "B.def") - d0) < 1e-9
+    assert js(page, "B.maxHp") == 200e9 * 2.0                            # здоровье и атака от разведки не меняются
+
+
+def test_intel3_boosts_hero_and_allies_vs_boss_only(page):
+    run(page, BOSS + "runCmd('intel 2');")
+    r2 = js(page, "[wbIntelMul(B, 'katana'), wbIntelMul(B, 'ally'), wbIntelMul(B, 'pet'), wbIntelMul({wb: true}, 'katana')]")
+    assert r2 == [1, 1, 1, 1]
+    run(page, "runCmd('intel 3');")
+    r3 = js(page, "[wbIntelMul(B, 'katana'), wbIntelMul(B, 'ally'), wbIntelMul(B, 'petUlt'), wbIntelMul({wb: true}, 'katana')]")
+    assert r3 == [1.25, 1.25, 1, 1]
+    run(page, "B.state = 'move'; Math.random = () => 0.5; window.h0 = B.hp; dealDamage(B, 1e6, {noKb: true, noEva: true, noCrit: true}); window.d3 = h0 - B.hp;"
+              "runCmd('intel 2'); window.h1 = B.hp; dealDamage(B, 1e6, {noKb: true, noEva: true, noCrit: true}); window.d2 = h1 - B.hp;")
+    assert abs(js(page, "d3 / d2") - 1.25) < 0.01
+
+
+def test_intel_from_expeditions_capped_and_per_week(page):
+    run(page, "runCmd('unlock3'); runCmd('guild 3'); runCmd('adv hunter 2 10'); fixWb(); window.A = S.guild.adv[0]; Math.random = () => 0.5;")
+    for k in range(6):
+        run(page, "expSend(A.id, 'n', 3); A.exp.endTs = Date.now() - 1; guildExpTick();")      # 8 ч — 75%
+    assert js(page, "wbIntel()") == 4
+    run(page, "expSend(A.id, 'n', 0); A.exp.endTs = Date.now() - 1; guildExpTick();")             # 1 ч — 15% < 0,5 — нет
+    assert js(page, "wbIntel()") == 4
+    run(page, "S.wb.intel.sat = '2000-01-01';")                                                     # прошлая неделя — не считается
+    assert js(page, "wbIntel()") == 0
+
+
+def test_intel_saturday_key(page):
+    r = js(page, "[wbIntelSat(Date.UTC(2026, 11, 4, 12)), wbIntelSat(Date.UTC(2026, 11, 5, 12)), wbIntelSat(Date.UTC(2026, 11, 6, 12))]")
+    assert r == ['2026-12-05', '2026-12-05', '2026-12-12']
+
+
+def test_intel_shown_in_tabs(page):
+    run(page, PREP + "runCmd('guild 1'); runCmd('intel 3');")
+    assert '3/4' in js(page, "wbThrHtml()") and 'Разведданные' in js(page, "expHtml()")
