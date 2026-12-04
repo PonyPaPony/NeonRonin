@@ -8448,7 +8448,7 @@ function vResidents() { // список жителей кэшируется, п�
 }
 function vSay(id, kind) {
   const L = VLINES[id] && VLINES[id][kind]; if (!L || !L.length) return false;
-  let txt = pick(L); if (L.length > 1) while (txt === (G.vLast || {})[id]) txt = pick(L);
+  const last = (G.vLast || {})[id], L2 = L.length > 1 ? L.filter(x => x !== last) : L, txt = pick(L2.length ? L2 : L); /* без цикла: при подменённом Math.random не зависает */
   (G.vLast = G.vLast || {})[id] = txt; G.vBubble = { id, text: txt, t: 3.5 }; return true;
 }
 const vOnBase = () => typeof hero !== 'undefined' && !offMap() && hero.x < baseW();
