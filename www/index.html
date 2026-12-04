@@ -4325,7 +4325,7 @@ function render(realDt) {
       case 6: drawTorii(ctx, it.o, t); break; case 7: drawForgeStructure(ctx, t); break; case 8: drawHero(ctx, hero, lookRank('w'), lookRank('a'), t); break; case 9: drawBoardStructure(ctx, t); break; case 10: drawPortalStructure(ctx, t); break; case 11: drawGate(ctx, it.o, t); break; case 12: drawShopStructure(ctx, t); break; case 13: drawPet(ctx, t); break; case 14: drawNurseryStructure(ctx, t); break; case 15: drawVillagePlot(ctx, it.o, t); break; case 16: drawResident(ctx, it.o, t); break; case 17: drawStarAura(ctx, hero, t); break; case 18: drawSakuraAura(ctx, hero, t); break; case 19: drawAlly(ctx, it.o, t); break;
     }
   }
-  if (!offMap() && v.x0 < baseW() + 200) vDecorExisting(ctx, t); drawVillageLabels(ctx, v, t); drawVillageBubble(ctx);
+  if (!offMap() && v.x0 < baseW() + 200) vDecorExisting(ctx, t); drawVillageLabels(ctx, v, t); drawVillageBubble(ctx); if (G.wb) drawAllyTalk(ctx);
   drawBarrier(ctx, v, t);
   drawRecall(ctx, t);
   if (G.petShots && G.petShots.length) drawPetShots(ctx);
@@ -6731,8 +6731,8 @@ function wbExit(timeUp) {
 function wbOnArrive() { // вызывается из travelTo после постройки мира арены
   document.body.classList.add('in-wb');
   G.wb = { zi: -1, outT: 0, endAt: 0, saveT: 0, spawnT: 0, eliteT: 0, boss: null, st: { dmg: 0, ft: 0 } }; // st — статистика захода
-  wbSpawnBoss(); G.allies = []; G.allyAura = null; G.allyBanner = null;
-  const sk = S.guild && S.guild.seeker != null ? guildFind(S.guild.seeker) : null; if (sk) setTimeout(() => { if (G.wb && !allyOnArena(sk.id)) { allySpawn(sk, hero.x + 70, hero.y + 30); toast(`🧭 С тобой ${advFull(sk)} — зоны пройдутся быстрее`); } }, 50); // Искатель — с начала боя
+  wbSpawnBoss(); G.allies = []; G.allyAura = null; G.allyBanner = null; G.allyTalk = null; G.allyIdleT = null;
+  const sk = S.guild && S.guild.seeker != null ? guildFind(S.guild.seeker) : null; if (sk) setTimeout(() => { if (G.wb && !allyOnArena(sk.id)) { allyTalk('call', allySpawn(sk, hero.x + 70, hero.y + 30)); toast(`🧭 С тобой ${advFull(sk)} — зоны пройдутся быстрее`); } }, 50); // Искатель — с начала боя
   const D = wbDay(); setTimeout(() => banner('⚔ Арена Мирового босса', D.killed ? 'Босс этой субботы повержен — возвращайся через неделю' : wbZonesLeft() ? `Пройди 4 зоны вокруг босса — снимутся слои его защиты · осталось: ${wbZonesLeft()}` : 'Защита босса снята — бей!'), 60);
 }
 function wbStatTick(dt) { // время боя: босс проснулся, героиня на арене (не в холле), арена не заморожена
@@ -6741,7 +6741,7 @@ function wbStatTick(dt) { // время боя: босс проснулся, г�
   if (e && !e.dead && e.state !== 'sleep' && !hero.dead && hero.x >= CFG.BASE_X && !(g.frzT > 0)) { g.st.ft += dt; D.ft += dt; }
 }
 const wbDps = (d, t) => t > 1 ? d / t : 0;
-function wbOnLeave() { wbSaveHp(); document.body.classList.remove('in-wb'); wbCallClose(); G.wb = null; G.allies = []; G.allyAura = null; G.allyBanner = null; refreshPetFx(); refreshStats(); }
+function wbOnLeave() { wbSaveHp(); document.body.classList.remove('in-wb'); wbCallClose(); G.wb = null; G.allyTalk = null; G.allies = []; G.allyAura = null; G.allyBanner = null; refreshPetFx(); refreshStats(); }
 function wbUpdate(dt) {
   const g = G.wb; if (!g) return;
   if (!g.endAt && !wbOpen()) { g.endAt = performance.now() + 5000; banner('⚔ Суббота закончилась!', 'Через 5 секунд героиня вернётся домой'); SFX.warn(); }
@@ -6749,7 +6749,7 @@ function wbUpdate(dt) {
   wbZoneTick(dt); if (!G.wb) return;
   if (g.thPending) { const i = g.thPending; g.thPending = 0; if (g.boss && !g.boss.dead) wbFreeze(i); } // босса могли добить в тот же кадр
   if (g.frzT > 0) { g.frzT -= dt; if (g.frzT <= 0) { g.frzT = 0; const e = g.boss; banner('Лёд растаял', e && wbRage(e) ? 'Тэнрай в ярости!' : 'Бой продолжается'); } }
-  wbRocksTick(); wbThTick(); wbStatTick(dt); allyTick(dt); if (!G.wb) return; wbCallTick(dt);
+  wbRocksTick(); wbThTick(); wbStatTick(dt); allyTick(dt); if (!G.wb) return; allyTalkTick(dt); wbCallTick(dt);
   if (wbModOn('noshield')) hero.shield = 0;
   g.saveT -= dt; if (g.saveT <= 0) { g.saveT = 5; wbSaveHp(); save(); }
 }
@@ -6859,6 +6859,7 @@ function wbBossKilled(e) {
   W.frM += th + WB.FR_KILL; W.frA += anc; W.tears += WB.TEARS_KILL + tearX; W.infl++; S.guild.finds++; // влияние +1, редкая находка +1
   for (const al of G.allies) advXp(al.a, advXpLvl(al.a, XP_KILL)); // опыт союзникам за победу
   reikoSay('wbwin'); // Мастер гильдии поздравит, когда Аки вернётся домой
+  allyTalk('win');
   g.boss = null; G.telegraphs.length = 0; WORLD.obstacles = WORLD.obstacles.filter(o => o.kind !== 'wbrock');
   addShake(16); G.hitStop = 0.14; flashScreen(0.12); SFX.boom(); burst(e.x, e.y - 60, 60, '90,208,255', 320, 0.9, 4, 'glow');
   banner('ТЭНРАЙ ПОВЕРЖЕН', 'Мировой босс этой субботы побеждён!'); save();
@@ -6903,12 +6904,13 @@ function wbFreeze(i) { // заморозка арены на 3 с: героин�
   burst(hero.x, hero.y - 30, 24, '150,220,255', 220, 0.7, 3, 'glow'); addShake(6); SFX.boom(); // вместо вспышки — мягкое ледяное покрывало (drawWbFx)
   banner(`❄ Арена заморожена · ${Math.round(WB.TH[i - 1] * 100)}%`, 'Тэнрай сковал арену льдом и отбросил тебя к холлу · позови союзника (панель справа) — или через 3 секунды лёд растает сам');
   if (S.guild) S.guild.fame++; if (G.wb) G.wb.callT = 0; // слава Гильдии: +1 за пройденный порог
+  allyTalk('th');
 }
 function wbBossUpdate(e, dt, dx, dy, d) {
   const g = G.wb; e.x = clamp(e.x, WB.AX0 + 80, WB.AX1 - 80); e.y = clamp(e.y, WB.AY0 + 90, WB.AY1 - 40); e.kx = e.ky = 0;
   if (g.frzT > 0) return;
   if (e.state === 'sleep') { e.face = dx >= 0 ? 1 : -1; return; }
-  if (wbRage(e) && !e.rage) { e.rage = true; e.shT = WB.SH_T; banner('⚡ Ярость Тэнрая', 'Новые удары · каждые 15 с — щит ярости и +5% к его урону'); SFX.warn(); }
+  if (wbRage(e) && !e.rage) { e.rage = true; e.shT = WB.SH_T; banner('⚡ Ярость Тэнрая', 'Новые удары · каждые 15 с — щит ярости и +5% к его урону'); SFX.warn(); allyTalk('rage'); }
   if (e.rage) { e.shT -= dt; if (e.shT <= 0) { e.shT = WB.SH_T; wbRageShield(e); } }
   if (e.state === 'lower') { wbLowerTick(e, dt); return; }
   if (e.cast) return; // идёт замах умения (телеграф)
@@ -6977,7 +6979,7 @@ function wbFar(e) { // 6.1: ударная волна отбрасывает г�
 }
 function wbLower(e) { // 6.2: опускает оружие на 5 с — копит полученный урон и отдаёт его всем вокруг. Совет: отбеги и не бей
   e.state = 'lower'; e.lowT = WB.LOW_T; G.wb.lowDmg = 0; e.cast = 'lower';
-  banner('⚠ Тэнрай опустил меч', 'Отбеги и не бей! Через 5 секунд он вернёт весь полученный урон тем, кто рядом'); SFX.warn();
+  banner('⚠ Тэнрай опустил меч', 'Отбеги и не бей! Через 5 секунд он вернёт весь полученный урон тем, кто рядом'); SFX.warn(); allyTalk('lower');
 }
 function wbLowerTick(e, dt) {
   e.lowT -= dt; if (e.lowT > 0) return;
@@ -7384,7 +7386,7 @@ function wbCallPick(k) { // позвать в любой момент боя с 
   if (th > 0) setTimeout(() => wbHireRoll(th, a), 900); // шанс найма 5% × пройденные пороги
   if (frz) { g.frzT = 0; if (g.boss) g.boss.wbFrz = G.time; hero.iframe = Math.min(hero.iframe, 0.6); }
   const f = a.fem ? 'а' : ''; banner(`${ADV_ROLES[a.role].icon} ${advFull(a)} ${frz ? `рассеял${f} лёд!` : `приш${a.fem ? 'ла' : 'ёл'} на помощь!`}`, `${ADV_RAR[a.rar].name} ${ADV_ROLES[a.role].name.toLowerCase()} · ур. ${a.lvl}${a.guest ? ' · гость' : ' · из твоей Гильдии'}`);
-  SFX.up(); addShake(4); burst(al.x, al.y - 30, 30, '150,220,255', 260, 0.7, 3, 'glow'); advXp(a, advXpLvl(a, XP_CALL)); g.callT = 0; renderWbCall(); return true;
+  SFX.up(); addShake(4); burst(al.x, al.y - 30, 30, '150,220,255', 260, 0.7, 3, 'glow'); advXp(a, advXpLvl(a, XP_CALL)); g.callT = 0; renderWbCall(); allyTalk('call', al); return true;
 }
 function renderWbCall() {
   const el = $('#wb-call'), g = G.wb; if (!el || !g || !wbCallOn()) return; const frz = g.frzT > 0, tot = Math.max(1, g.st.dmg);
@@ -7437,7 +7439,7 @@ function allyTick(dt) {
   if (!G.allies.length) return; const g = G.wb, b = g.boss, A = G.allyAura;
   for (const al of G.allies) {
     al.anim += dt; al.hurtT = Math.max(0, al.hurtT - dt); al.shotT = Math.max(0, al.shotT - dt);
-    if (al.out > 0) { al.out -= dt; if (al.out <= 0) { al.out = 0; al.x = hero.x - 80 * (al.slot ? -1 : 1); al.y = hero.y + 30; resolveRects(al, al.r); allyAuraRefresh(); al.hp = al.maxHp; spawnText(al.x, al.y - 80, `${al.a.name} вернул${al.a.fem ? 'ась' : 'ся'}!`, '#9dffd0', 14, true); burst(al.x, al.y - 20, 14, '160,255,210', 140, 0.5, 3, 'glow'); } continue; }
+    if (al.out > 0) { al.out -= dt; if (al.out <= 0) { al.out = 0; al.x = hero.x - 80 * (al.slot ? -1 : 1); al.y = hero.y + 30; resolveRects(al, al.r); allyAuraRefresh(); al.hp = al.maxHp; spawnText(al.x, al.y - 80, `${al.a.name} вернул${al.a.fem ? 'ась' : 'ся'}!`, '#9dffd0', 14, true); burst(al.x, al.y - 20, 14, '160,255,210', 140, 0.5, 3, 'glow'); if (!al.wolf) allyTalk('back', al); } continue; }
     if (A && A.support && al.hp < al.maxHp) al.hp = Math.min(al.maxHp, al.hp + al.maxHp * A.support.regen * (1 + A.support.heal) * dt);
     if (g.frzT > 0) { al.moving = false; continue; } // заморозка: стоят
     al.icT = Math.max(0, al.icT - dt); al.sk -= dt; if (al.sk <= 0) al.sk = allySkillTick(al);
@@ -7713,6 +7715,82 @@ function drawAdvFig(ctx, a, t, o = {}) { // авантюрист в своих �
   else if (role === 'hunter') { arm(-4, -32, 6, -27, '#4fae5f'); arm(5, -32, 12, -28, '#4fae5f'); ctx.fillStyle = '#7a5a32'; ctx.fillRect(2, -29.5, 16, 3.4); ctx.strokeStyle = '#c8b08a'; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.moveTo(16, -38); ctx.quadraticCurveTo(21, -28, 16, -18); ctx.stroke(); ctx.strokeStyle = 'rgba(240,240,220,0.8)'; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.moveTo(16, -38); ctx.lineTo(8 - sw * 3, -28); ctx.lineTo(16, -18); ctx.stroke(); if (!sw) { ctx.fillStyle = '#d8dde8'; ctx.fillRect(9, -28.6, 10, 1.4); } } // арбалет
   else if (role === 'tamer') { arm(-4, -32, -8, -22, '#8aa0b4'); const ang = 0.6 - sw * 2; arm(5, -32, 9, -27, '#8aa0b4'); ctx.save(); ctx.translate(9, -27); ctx.rotate(ang); ctx.strokeStyle = '#7a5a3a'; ctx.lineWidth = 2.4; ctx.beginPath(); ctx.moveTo(0, 2); ctx.lineTo(0, -14); ctx.stroke(); ctx.fillStyle = '#c8d0da'; ctx.beginPath(); ctx.moveTo(0, -14); ctx.quadraticCurveTo(8, -15, 7, -8); ctx.lineTo(0, -10); ctx.closePath(); ctx.fill(); ctx.restore(); } // топорик для метания
   else { arm(-4, -32, -9, -22, '#f2ece0'); arm(5, -32, 10, -24, '#f2ece0'); ctx.strokeStyle = '#5a4a3a'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(10, -24); ctx.lineTo(10, -20); ctx.stroke(); ctx.fillStyle = '#5a4a3a'; ctx.fillRect(7, -20, 6, 9); ctx.fillStyle = `rgba(255,214,120,${0.75 + 0.15 * Math.sin(t * 2)})`; ctx.fillRect(8, -18.5, 4, 6); } // фонарь
+}
+// ---------- Реплики авантюристов в бою (04.12): пузырь над союзником, не чаще раза в 8–12 с на каждого, на экране — одна ----------
+// {м|ж} — окончание по полу авантюриста. Гости Аки не знают; свои — по опыту: новички волнуются, матёрые спокойны и шутят
+const ALLY_LINES = {
+  guest: {
+    call: ['Держись, незнакомка!', 'Я просто мимо проходил{|а}… Помогу!', 'Услышал{|а} гром — и сразу сюда!', 'Не знаю, кто ты, но вдвоём веселее!', 'Эй, девочка с катаной, я с тобой!'],
+    th: ['Ого, он слабеет!', 'Ещё немножко — и он сдастся!', 'Лёд? Сейчас растопим!'],
+    rage: ['Ой, он рассердился!', 'Гром стал громче… держимся!'],
+    lower: ['Он опустил меч? Отходим, отходим!', 'Не бей его сейчас — это ловушка!'],
+    back: ['Я снова здесь! Чуть-чуть передохнул{|а}.', 'Вернул{ся|ась}! Где наш грозовой доспех?'],
+    win: ['Вот это бой! Как тебя зовут, незнакомка?', 'Ура! Расскажу дома, что помогал{|а} тебе!', 'Победа! Можно я загляну в твою Гильдию?'],
+    fight: ['Хорошо бьёшь, незнакомка!', 'Какая у тебя катана — светится!', 'Ты всегда так быстро бегаешь?'],
+  },
+  rookie: {
+    call: ['Это мой первый Мировой босс! Ой-ой-ой!', 'Аки зовёт меня?! Уже бегу!', 'Я готов{|а}! Кажется… Да, готов{|а}!', 'Не волнуйся, Аки, я… я буду стараться!'],
+    th: ['Мы правда его побеждаем?! Ура!', 'Ого! Видела, как я попал{|а}?', 'Аки, он замёрз! То есть мы… ну, ты поняла!'],
+    rage: ['Ааа, он сверкает молниями!', 'Он злится! Это нормально? Это нормально?!'],
+    lower: ['Отбегаю! Я помню, мне рассказывали!', 'Он опустил меч… значит, не бить, да? Да?'],
+    back: ['Простите, я споткнул{ся|ась}! Я снова тут!', 'Я в порядке! Почти совсем в порядке!'],
+    win: ['Мы победили! Я победил{|а}! Ура-ура!', 'Расскажу в Гильдии — никто не поверит!', 'Аки, это лучший день в моей жизни!'],
+    fight: ['Аки такая быстрая!', 'Когда-нибудь я стану как Аки!', 'Только бы не перепутать, с какой стороны держать оружие…'],
+  },
+  mid: {
+    call: ['Гильдия на месте, Аки!', 'Позвала? Я тут как тут!', 'Вместе справимся, Аки!'],
+    th: ['Ещё один рубеж! Так держать!', 'Тэнрай пошатнулся!'],
+    rage: ['Ярость? Ничего, видали и не такое.', 'Держись рядом, Аки!'],
+    lower: ['Меч опущен — все назад!', 'Ждём, Аки, не бьём!'],
+    back: ['Отдышал{ся|ась} — продолжаем!', 'Снова в строю!'],
+    win: ['Отличная работа, Аки!', 'Ещё одна победа для Гильдии!'],
+    fight: ['Хороший темп, Аки!', 'Работаем, работаем!'],
+  },
+  vet: {
+    call: ['Аки, опять ты без меня начала? Ну-ну.', 'Спокойно, Аки. Я прикрою.', 'Тэнрай? Старый знакомый. Привет ему!', 'Аки, чай после боя — за мной.'],
+    th: ['Минус ещё одна пятая. По плану, Аки.', 'Видишь, Аки? Он уже не такой грозный.'],
+    rage: ['Злится — значит, мы всё делаем правильно.', 'Шумный сегодня. Аки, дыши ровно.'],
+    lower: ['Классика: меч опустил. Отходим, Аки, не жадничаем.', 'Аки, руки от катаны! Пусть подождёт.'],
+    back: ['Вздремнул{|а} в холле. Что я пропустил{|а}?', 'Ну что, Аки, соскучилась?'],
+    win: ['Как по нотам, Аки. Как по нотам.', 'Ещё одна суббота спасена. Пойдём пить чай, Аки?', 'Горжусь тобой, Аки. Только никому не говори.'],
+    fight: ['Аки, левее! Шучу, всё отлично.', 'Ты растёшь на глазах, Аки.', 'Не торопись, Аки. Он никуда не денется.'],
+  },
+  role: { // свои фразы ролей (без имени Аки — их говорят и гости)
+    guard: { call: ['Щит поднят! Держись за мной!', 'Стою стеной — бей спокойно!'], th: ['Держу удар!'], back: ['Щит подлатал{|а} — снова в строю!'] },
+    support: { call: ['Мико здесь! Я вылечу каждого!', 'Не бойтесь ран — я рядом!'], back: ['Помолилась в холле — сил прибавилось!'], win: ['Все целы! Спасибо духам!'], fight: ['Духи сегодня добрые!'] },
+    fighter: { call: ['Молот наготове! Сейчас ка-а-ак стукну!', 'Посторонись — замахиваюсь!'], th: ['Бум! Чувствуешь, как он трещит?'] },
+    hunter: { call: ['Арбалет заряжен! Вижу цель.', 'Стреляю издалека — не волнуйся!'], lower: ['Опускаю арбалет, жду!'] },
+    seeker: { call: ['Я изучил{|а} эту арену — зоны пройдём быстро!', 'Фонарь горит, карта в сумке — вперёд!'], win: ['Запишу этот бой в дневник экспедиций!'] },
+    tamer: { call: ['Волчата, за мной! Они не кусаются… своих.', 'Пушистая помощь прибыла!'], back: ['Волчата меня уже заждались!'], win: ['Волчата виляют хвостами — победа!'], fight: ['Хорошие волчата, умнички!'] },
+  },
+};
+const ALLY_TALK = { T: 3.2, GAP: 1.2, CD0: 8, CD1: 12, IDLE0: 16, IDLE1: 26, PRI: { fight: 0, call: 1, th: 1, rage: 1, lower: 2, back: 1, win: 3 } };
+function allyTier(a) { if (a.guest) return 'guest'; const sc = a.lvl + 2 * ((a.st && a.st.f) | 0); return sc < 20 ? 'rookie' : sc >= 50 ? 'vet' : 'mid'; } // опыт: уровень + бои
+const advG = (t, a) => t.replace(/\{([^|}]*)\|([^}]*)\}/g, (m, mm, ff) => a.fem ? ff : mm);
+function allyTalk(kind, al) { // kind — повод; al — кто говорит (иначе случайный свободный союзник). Возвращает true, если сказал
+  if (!G.wb || !G.allies) return false; const pri = ALLY_TALK.PRI[kind] | 0, cur = G.allyTalk;
+  if (cur && G.allies.includes(cur.al) && cur.pri >= pri) return false; // на экране одна реплика: важнее — может перебить
+  if (!cur && pri < 3 && G.time < (G.allyTalkGap || 0)) return false;
+  const ok = o => !o.wolf && !(o.out > 0) && (pri >= 3 || !(o.sayT > G.time)), C = al ? (ok(al) ? [al] : []) : G.allies.filter(ok); if (!C.length) return false;
+  const who = pick(C), a = who.a, R = ALLY_LINES.role[a.role], L = (ALLY_LINES[allyTier(a)][kind] || []).concat(R && R[kind] || []); if (!L.length) return false;
+  let txt = pick(L); if (L.length > 1 && txt === who.lastSay) txt = pick(L.filter(x => x !== who.lastSay)); who.lastSay = txt;
+  G.allyTalk = { al: who, text: advG(txt, a), t: ALLY_TALK.T, pri, kind }; who.sayT = G.time + rand(ALLY_TALK.CD0, ALLY_TALK.CD1); return true;
+}
+function allyTalkTick(dt) {
+  const b = G.allyTalk; if (b) { b.t -= dt; if (b.t <= 0 || !G.allies.includes(b.al) || b.al.out > 0) { G.allyTalk = null; G.allyTalkGap = G.time + ALLY_TALK.GAP; } }
+  G.allyIdleT = (G.allyIdleT == null ? rand(ALLY_TALK.IDLE0, ALLY_TALK.IDLE1) : G.allyIdleT) - dt;
+  if (G.allyIdleT <= 0) { G.allyIdleT = rand(ALLY_TALK.IDLE0, ALLY_TALK.IDLE1); if (wbCallOn() && !(G.wb.frzT > 0)) allyTalk('fight'); } // изредка — просто так, во время боя
+}
+function drawAllyTalk(ctx) { // пузырь над союзником (как у жителей деревни, поменьше)
+  const b = G.allyTalk; if (!b || !b.al || b.al.out > 0) return; const al = b.al, Q = ADV_RAR[al.a.rar];
+  ctx.save(); ctx.font = '600 12px "Segoe UI",sans-serif'; const words = b.text.split(' '), lines = []; let cur = '';
+  for (const w of words) { const tst = cur ? cur + ' ' + w : w; if (ctx.measureText(tst).width > 180 && cur) { lines.push(cur); cur = w; } else cur = tst; } if (cur) lines.push(cur);
+  const w = Math.max(...lines.map(l => ctx.measureText(l).width)) + 18, h = lines.length * 15 + 22, x = al.x, by = al.y - 104 - h;
+  ctx.globalAlpha = Math.min(1, b.t * 2, (ALLY_TALK.T - b.t) * 6 + 0.2); ctx.fillStyle = 'rgba(14,16,32,0.88)'; ctx.strokeStyle = 'rgba(143,232,255,0.45)'; ctx.lineWidth = 1.1;
+  ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x - w / 2, by, w, h, 9) : ctx.rect(x - w / 2, by, w, h); ctx.fill(); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x - 5, by + h); ctx.lineTo(x + 5, by + h); ctx.lineTo(x, by + h + 7); ctx.closePath(); ctx.fill();
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = '700 10px "Segoe UI",sans-serif'; ctx.fillStyle = Q.col; ctx.fillText(`${ADV_ROLES[al.a.role].icon} ${al.a.name}`, x, by + 10);
+  ctx.fillStyle = '#eef3ff'; ctx.font = '600 12px "Segoe UI",sans-serif'; lines.forEach((l, i) => ctx.fillText(l, x, by + 25 + i * 15)); ctx.restore();
 }
 function drawAlly(ctx, al, t) { // авантюрист на арене: тень, фигурка (drawAdvFig), имя редкостью и полоска здоровья
   if (al.out > 0) return; const R = ADV_ROLES[al.a.role], Q = ADV_RAR[al.a.rar], x = al.x, y = al.y, f = al.face, bob = al.moving ? Math.abs(Math.sin(al.anim * 12)) * -2 : Math.sin(al.anim * 2) * 0.8;
