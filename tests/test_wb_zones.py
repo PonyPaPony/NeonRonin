@@ -3,7 +3,8 @@
 import pytest
 from conftest import js, run, _open
 
-PREP = "runCmd('unlock3'); fixWb(); S.wb.force = true; wbEnter(); G.god = true;"
+FIXMODS = "G.wbModsKey = wbDay().day; G.wbModsArr = ['noregen', 'noshield', 'fast', 'elite'];"   # обычные модификаторы (без хаоса и призрака)
+PREP = "runCmd('unlock3'); fixWb(); S.wb.force = true; " + FIXMODS + " wbEnter(); G.god = true;"
 
 
 def to_zone(page, i):
@@ -93,9 +94,9 @@ def test_mod_fast_and_elite(page):
     run(page, "G.wbModsKey = wbDay().day; G.wbModsArr = ['fast', 'elite', 'noregen', 'noshield'];")
     to_zone(page, 0)
     run(page, "update(0.016);")
-    r = js(page, "(() => { const a = makeWbMob('bruiser', 0, 0, false); G.wb.zi = 2; const b = makeWbMob('bruiser', 0, 0, false); G.wb.zi = 0; return a.speed / b.speed; })()")
+    r = js(page, "(() => { const a = makeWbMob('bruiser', 0, 0, false); G.wb.zi = 2; wbActSync(); const b = makeWbMob('bruiser', 0, 0, false); G.wb.zi = 0; wbActSync(); return a.speed / b.speed; })()")
     assert abs(r - 1.3) < 0.01
-    run(page, "G.wb.zi = 1; G.wb.eliteT = 0.01; G.speed = 0.0001; wbSpawns(0.05);")
+    run(page, "G.wb.zi = 1; wbActSync(); G.wb.eliteT = 0.01; G.speed = 0.0001; wbSpawns(0.05);")
     assert js(page, "G.enemies.some(e => e.wb && e.elite && e.bigS === 1.2)") is True
 
 

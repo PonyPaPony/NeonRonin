@@ -1736,7 +1736,7 @@ function computeStats() {
   st.res = { fire: Math.min(0.8, (bark + treeVal('fire')) / 100), ice: Math.min(0.8, (bark + treeVal('ice')) / 100), thunder: Math.min(0.8, (bark + treeVal('thunder')) / 100), poison: Math.min(0.8, treeVal('poison') / 100), dark: 0 };
   st.curseRes = Math.min(0.9, treeVal('curse') / 100);
   st.acc = treeVal('eye') / 100; st.pen = Math.min(0.8, treeVal('pierce') / 100);
-  applyPetStats(st); applyVillageStats(st); applyStarStats(st); applyShellStats(st); applyRuneStats(st); applyAncStats(st); applyAllyStats(st);
+  applyPetStats(st); applyVillageStats(st); applyStarStats(st); applyShellStats(st); applyRuneStats(st); applyAncStats(st); applyAllyStats(st); applyWbModStats(st);
   st.spdOver = Math.max(0, 0.16 / st.atkRaw - 1); st.dmg *= 1 + SPD_OVER_K * st.spdOver; // скорость атаки сверх предела 0,16 с → урон (1% → +0,5%)
   return st;
 }
@@ -2085,7 +2085,7 @@ function dealDamage(e, base, o = {}) {
   const isEl = (o.el && o.el !== 'dark') || o.src === 'react', elc = isEl && !o.kirin; // стихийный урон героини (тьма Они — по-старому); Кирин — своё правило
   const gc = !o.noCrit && !o.small && !o.noProc && G.shadeCrit > G.time; if (gc) G.shadeCrit = 0; // Тень в доспехе: после уклонения — гарантированный крит
   const catK = catCrit(o.src);
-  if (!o.noCrit && (o.crit || gc || catK >= 1 || Math.random() < (elc ? ST.critChance - (ST.ru.spiritCrit || 0) : ST.critChance) + (o.critBonus || 0) + catK)) { crit = true; const lc = chochinLC(e, o.src) + ponyCD(o.src); if (PFX.critAfter && !String(o.src || '').startsWith('pet')) G.catPounceT = G.time + 3; if (PFX.critAspd && !String(o.src || '').startsWith('pet')) G.ponyHasteT = G.time + 2; dmg *= lc + (elc ? ST.critDmg - (ST.sharpCd || 0) + (ST.surgeCd || 0) : ST.critDmg + (isEl ? (ST.surgeCd || 0) : 0)); if (ST.ru.shatterX && !o.el && PHYS_SRC[o.src || 'katana'] && e.st && ((e.st.ice && e.st.ice.n > 0) || (e.st.frz && e.st.frz.t > 0))) { dmg *= (ST.critDmg + ST.ru.shatterX) / ST.critDmg; e.st.ice = null; if (e.st.frz) e.st.frz.t = 0; } /* Ледяной раскол */ if (ST.ru.dodgeBuff && !o.small && !o.noProc) G.dodgeBuffT = G.time + 2; }
+  if (!o.noCrit && !wbModOn('nocrit') && (o.crit || gc || catK >= 1 || Math.random() < (elc ? ST.critChance - (ST.ru.spiritCrit || 0) : ST.critChance) + (o.critBonus || 0) + catK)) { crit = true; const lc = chochinLC(e, o.src) + ponyCD(o.src); if (PFX.critAfter && !String(o.src || '').startsWith('pet')) G.catPounceT = G.time + 3; if (PFX.critAspd && !String(o.src || '').startsWith('pet')) G.ponyHasteT = G.time + 2; dmg *= lc + (elc ? ST.critDmg - (ST.sharpCd || 0) + (ST.surgeCd || 0) : ST.critDmg + (isEl ? (ST.surgeCd || 0) : 0)); if (ST.ru.shatterX && !o.el && PHYS_SRC[o.src || 'katana'] && e.st && ((e.st.ice && e.st.ice.n > 0) || (e.st.frz && e.st.frz.t > 0))) { dmg *= (ST.critDmg + ST.ru.shatterX) / ST.critDmg; e.st.ice = null; if (e.st.frz) e.st.frz.t = 0; } /* Ледяной раскол */ if (ST.ru.dodgeBuff && !o.small && !o.noProc) G.dodgeBuffT = G.time + 2; }
   if (e.def) dmg *= 1 - e.def * (o.part && o.el ? 0.5 : 1) * (1 - ST.pen) * ((e.st && e.st.smoke && e.st.smoke.t > 0) ? 0.85 : 1) * (1 - runeCrack(e)) * (1 - allyBreak(e));
   if (ST.ru.crack && !(o.part && o.el) && !String(o.src || '').startsWith('pet')) runeCrackAdd(e); // Пробой: каждое попадание — стак «Раскола»
   if (o.el && e.elem === o.el) dmg *= 0.5; // враг своей стихии
@@ -6717,13 +6717,13 @@ function wbThrRew(T = WB_THREAT()) { // награды за победу рас�
   return { fr: WB.FR_KILL + Math.floor(T / 4), anc2: Math.min(0.75, WB.ANC_P2 + 0.03 * T), tears: WB.TEARS_KILL + Math.floor(T / 6), infl: 1 + Math.floor(T / 6), finds: 1 + Math.floor(T / 4), xp: 1 + WB.THR_XP * T };
 }
 // Разведданные (04.12, идея PonyPaPony): приносят экспедиции, до 4 к ближайшей субботе. 1 — защита от угрозы растёт вдвое медленнее, 2 — не растёт,
-// 3 — урон Аки и союзников по Тэнраю +25%, 4 — пока без эффекта (придумать). Копятся к субботе (S.wb.intel = {n, sat}), со следующей недели — заново
+// 3 — урон Аки и союзников по Тэнраю +25%, 4 — модификатор первой обычной зоны недели снят заранее (wbIntelOff). Копятся к субботе (S.wb.intel = {n, sat}), со следующей недели — заново
 Object.assign(WB, { INTEL_MAX: 4, INTEL_DMG: 0.25, INTEL_P_N: [0.15, 0.25, 0.45, 0.75], INTEL_P_S: [0.6, 1, 1] }); // шансы: обычные 1/2/4/8 ч, особые 🌐1/🌐3/🌐5
 function wbIntelSat(ts = Date.now()) { const p = kyivParts(ts), wd = new Date(Date.UTC(p.y, p.m - 1, p.d)).getUTCDay(); return kyivDay(ts + ((6 - wd + 7) % 7) * 864e5); } // суббота, к которой копятся (сегодня, если суббота)
 function wbIntel() { const I = S.wb && S.wb.intel; return I && I.sat === wbIntelSat() ? I.n : 0; }
 function wbIntelAdd(k = 1) { const W = S.wb; if (!W) return 0; const n0 = wbIntel(), n = Math.min(WB.INTEL_MAX, n0 + k); W.intel = { n, sat: wbIntelSat() }; const b = G.wb && G.wb.boss; if (b && !b.dead && n !== n0) wbThrDef(b); return n - n0; }
 const wbIntelMul = (e, src) => e && e.wbBoss && wbIntel() >= 3 && !String(src || '').startsWith('pet') ? 1 + WB.INTEL_DMG : 1; // урон Аки и союзников по Тэнраю (не питомцев)
-function wbIntelTxt(n = wbIntel()) { return ['нет — защита растёт с угрозой полностью', 'защита от угрозы растёт вдвое медленнее', 'защита от угрозы не растёт', `защита не растёт · урон Аки и союзников по Тэнраю +${Math.round(WB.INTEL_DMG * 100)}%`, `защита не растёт · урон +${Math.round(WB.INTEL_DMG * 100)}% · 4-я — эффект придумаем`][n]; }
+function wbIntelTxt(n = wbIntel()) { return ['нет — защита растёт с угрозой полностью', 'защита от угрозы растёт вдвое медленнее', 'защита от угрозы не растёт', `защита не растёт · урон Аки и союзников по Тэнраю +${Math.round(WB.INTEL_DMG * 100)}%`, `защита не растёт · урон +${Math.round(WB.INTEL_DMG * 100)}% · модификатор одной зоны снят заранее`][n]; }
 // «Мировое влияние» раз в 2 недели −50% (с округлением вверх: 1 остаётся 1). Период — 14 дней от понедельника по Киеву
 function kyivDayN(ts = Date.now()) { const p = kyivParts(ts); return Math.floor(Date.UTC(p.y, p.m - 1, p.d) / 864e5); }
 const wbInflPer = (dn = kyivDayN()) => Math.floor((dn - 4) / WB.INFL_P); // день 4 = понедельник 05.01.1970
@@ -6772,7 +6772,7 @@ function wbStatTick(dt) { // время боя: босс проснулся, г�
   if (e && !e.dead && e.state !== 'sleep' && !hero.dead && hero.x >= CFG.BASE_X && !(g.frzT > 0)) { g.st.ft += dt; D.ft += dt; }
 }
 const wbDps = (d, t) => t > 1 ? d / t : 0;
-function wbOnLeave() { wbSaveHp(); document.body.classList.remove('in-wb'); wbCallClose(); G.wb = null; G.allyTalk = null; G.allies = []; G.allyAura = null; G.allyBanner = null; refreshPetFx(); refreshStats(); }
+function wbOnLeave() { wbSaveHp(); document.body.classList.remove('in-wb'); wbCallClose(); G.wb = null; G.allyTalk = null; G.wbAct = null; G.wbActKey = ''; G.allies = []; G.allyAura = null; G.allyBanner = null; refreshPetFx(); refreshStats(); }
 function wbUpdate(dt) {
   const g = G.wb; if (!g) return;
   if (!g.endAt && !wbOpen()) { g.endAt = performance.now() + 5000; banner('⚔ Суббота закончилась!', 'Через 5 секунд героиня вернётся домой'); SFX.warn(); }
@@ -6788,7 +6788,8 @@ function wbUpdate(dt) {
 const WB_ZONES = [{ x: WB.CX - 640, y: WB.CY - 390 }, { x: WB.CX + 640, y: WB.CY - 390 }, { x: WB.CX - 640, y: WB.CY + 390 }, { x: WB.CX + 640, y: WB.CY + 390 }];
 Object.assign(WB, { ZR: 200, ZONE_T: 150, OUT_T: 10, MOB0: 8, MOB_STEP: 4, MOB_CAP: 40, MOB_UP: 0.25 });
 const wbZoneNeed = () => WB.ZONE_T + 60 * Math.floor(WB_THREAT() / 10); // база 2,5 мин + 1 мин за каждый 10-й уровень угрозы
-const wbZoneDone = i => wbDay().zt[i] >= wbZoneNeed();
+const wbNeedAt = i => wbZoneNeed() * (wbMods()[i] === 'ghost' && wbLink(i) >= 0 ? 2 : 1); // Зона-призрак — время ×2
+const wbZoneDone = i => wbDay().zt[i] >= wbNeedAt(i);
 const wbZonesLeft = () => [0, 1, 2, 3].filter(i => !wbZoneDone(i)).length;
 // Модификаторы зон: пул (будет расти), в неделю выбираются 4 — по одному на зону; действуют только в своей зоне арены
 const WB_MODS = {
@@ -6796,15 +6797,35 @@ const WB_MODS = {
   noshield: { icon: '⛉', name: 'Без Энергощита', desc: 'щит не держится и не заряжается' },
   fast: { icon: '»', name: 'Стремительные враги', desc: 'враги на 30% быстрее' },
   elite: { icon: '★', name: 'Элита', desc: 'каждые 30 секунд появляется элитный враг' },
+  noeva: { icon: '≋', name: 'Без уклонения', desc: 'уклонение отключено' }, // 04.12 — идеи PonyPaPony
+  nocrit: { icon: '✕', name: 'Без критов', desc: 'шанс крита — 0%' },
+  slowatk: { icon: '⌛', name: 'Тяжёлый клинок', desc: 'скорость атаки на 30% ниже' },
+  chaos: { icon: '🌀', name: 'Хаотическая зона', desc: 'каждые 30 с — новый случайный модификатор; пройдёшь — закроется и ещё одна зона', special: true },
+  ghost: { icon: '👻', name: 'Зона-призрак', desc: 'закроет сразу две зоны, но действует и модификатор второй зоны, а время ×2', special: true },
 };
+const WB_CHAOS = ['noregen', 'noshield', 'fast', 'elite', 'noeva', 'nocrit', 'slowatk']; // из чего выбирает Хаотическая зона
 function wbMods() { // 4 модификатора недели: из пула по дате субботы, одинаковые весь день
   const day = wbDay().day; if (G.wbModsKey === day) return G.wbModsArr;
   let h = 0; for (const ch of day) h = (h * 31 + ch.charCodeAt(0)) | 0; const R = mulberry32(h ^ 0x5a17), ids = Object.keys(WB_MODS);
   for (let i = ids.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [ids[i], ids[j]] = [ids[j], ids[i]]; }
-  G.wbModsKey = day; G.wbModsArr = ids.slice(0, 4); return G.wbModsArr;
+  const out = []; let sp = 0; for (const id of ids) { if (WB_MODS[id].special && sp) continue; if (WB_MODS[id].special) sp++; out.push(id); if (out.length === 4) break; } // особых (хаос/призрак) — не больше одной в неделю
+  G.wbModsKey = day; G.wbModsArr = out; return G.wbModsArr;
 }
-const wbModAt = i => G.wb && G.wb.modOff && G.wb.modOff[i] ? null : wbMods()[i]; // Искатель может снять модификатор активной зоны
-const wbModOn = id => wbIn() && !!G.wb && G.wb.zi >= 0 && wbModAt(G.wb.zi) === id;
+function wbIntelOff() { if (wbIntel() < WB.INTEL_MAX) return -1; const m = wbMods(); for (let k = 0; k < 4; k++) if (!WB_MODS[m[k]].special) return k; return -1; } // 4 разведданных — модификатор одной зоны снят заранее
+function wbModAt(i) { if (G.wb && G.wb.modOff && G.wb.modOff[i]) return null; if (i === wbIntelOff()) return null; return wbMods()[i]; } // Искатель и разведданные снимают модификатор
+function wbLink(i) { // вторая зона для хаоса и призрака: запомненная при входе или первая непройденная обычная
+  const m = wbMods(); if (!WB_MODS[m[i]] || !WB_MODS[m[i]].special) return -1; const D = wbDay(), ok = k => k !== i && k >= 0 && k < 4 && !WB_MODS[m[k]].special && !wbZoneDone(k);
+  if (D.link && ok(D.link[i])) return D.link[i]; for (let k = 0; k < 4; k++) if (ok(k)) return k; return -1;
+}
+function wbActMods() { // какие модификаторы действуют сейчас (в активной зоне)
+  const g = G.wb; if (!g || g.zi < 0 || !wbIn()) return []; const id = wbModAt(g.zi); if (!id) return [];
+  if (id === 'chaos') return g.chaosId ? [g.chaosId] : [];
+  if (id === 'ghost') { const j = wbLink(g.zi), m2 = j >= 0 ? wbModAt(j) : null; return m2 ? [m2] : []; }
+  return [id];
+}
+function wbActSync() { const a = wbActMods(), key = a.join(','); if (key === (G.wbActKey || '')) return; G.wbActKey = key; G.wbAct = {}; for (const id of a) G.wbAct[id] = 1; refreshStats(); }
+const wbModOn = id => !!(G.wbAct && G.wbAct[id]) && wbIn();
+function wbModName(i) { const id = wbMods()[i], m = WB_MODS[id]; return `${m.icon} ${m.name}${wbModAt(i) ? '' : i === wbIntelOff() ? ' (снят 🔍)' : ' (снят 🧭)'}`; }
 function wbZoneLeash(h, c) { // авто-охота в активной зоне арены не уводит героиню за круг (таймер зоны идёт только внутри)
   const g = G.wb; if (!g || g.zi < 0) return c; const Z = WB_ZONES[g.zi], dx = h.x - Z.x, dy = h.y - Z.y, d = Math.hypot(dx, dy) || 1, ox = dx / d, oy = dy / d;
   if (d > WB.ZR - 15) { if (!c) return { x: -ox, y: -oy, mag: 1 }; const out = c.x * ox + c.y * oy; if (out > -0.3) { let x = c.x - ox * (out + 0.6), y = c.y - oy * (out + 0.6); const l = Math.hypot(x, y) || 1; return { x: x / l, y: y / l, mag: 1 }; } return c; }
@@ -6815,10 +6836,12 @@ const wbInZone = i => dist(hero.x, hero.y, WB_ZONES[i].x, WB_ZONES[i].y) < WB.ZR
 function wbClearMobs() { for (const e of G.enemies) if (e.wb && !e.dead) { e.dead = true; burst(e.x, e.y - 20, 6, '30,50,80', 80, 0.6, 10, 'smoke'); } }
 function wbZoneLeave(i, why) { // ушла из зоны дольше 10 с (или погибла): таймер откатывается на половину
   const D = wbDay(), g = G.wb; D.zt[i] = Math.floor(D.zt[i] / 2); g.zi = -1; g.outT = 0; wbClearMobs(); save();
-  banner('Зона покинута', `${why} · таймер зоны откатился на половину: ${mmss(D.zt[i])} / ${mmss(wbZoneNeed())}`); SFX.fail();
+  banner('Зона покинута', `${why} · таймер зоны откатился на половину: ${mmss(D.zt[i])} / ${mmss(wbNeedAt(i))}`); SFX.fail();
 }
 function wbZoneComplete(i) {
-  const g = G.wb; g.zi = -1; g.outT = 0; wbClearMobs(); wbReward('zone', i);
+  const g = G.wb, D = wbDay(), j = wbModAt(i) ? wbLink(i) : -1; // хаос и призрак закрывают и вторую зону
+  if (j >= 0) { D.zt[j] = Math.max(D.zt[j], wbNeedAt(j)); wbReward('zone', j); setTimeout(() => toast(`${WB_MODS[wbMods()[i]].icon} Вместе с зоной ${i + 1} закрылась и зона ${j + 1}!`), 400); }
+  g.zi = -1; g.outT = 0; wbClearMobs(); wbReward('zone', i);
   const left = wbZonesLeft(); addShake(6); SFX.up();
   banner(`Зона ${i + 1} пройдена!`, left ? `С босса снят слой защиты · осталось слоёв: ${left}` : 'Все слои защиты сняты — босс уязвим!');
   if (!left && g.boss) wbBossWake(g.boss);
@@ -6829,23 +6852,27 @@ function wbZoneTick(dt) {
   if (g.zi >= 0) {
     if (hero.dead || !wbInZone(g.zi)) { g.outT += dt; if (g.outT >= WB.OUT_T) wbZoneLeave(g.zi, hero.dead ? 'Аки пала' : 'Ты слишком долго была вне зоны'); return; }
     g.outT = 0; D.zt[g.zi] += dt * (1 + (PFX.zoneSpd || 0) + (ST.allyZone || 0)); // Бякко «Лёгкие лапы», аура Искателя
-    if (D.zt[g.zi] >= wbZoneNeed()) wbZoneComplete(g.zi);
-    return;
+    if (wbModAt(g.zi) === 'chaos') { g.chaosT -= dt; if (g.chaosT <= 0) { g.chaosT = 30; const ids = WB_CHAOS.filter(x => x !== g.chaosId); g.chaosId = pick(ids); const m = WB_MODS[g.chaosId]; textRoom() && spawnText(hero.x, hero.y - 110, `🌀 Хаос: ${m.icon} ${m.name}`, '#d8b0ff', 16, true); } } // Хаотическая зона: новый модификатор раз в 30 с
+    if (D.zt[g.zi] >= wbNeedAt(g.zi)) wbZoneComplete(g.zi);
+    wbActSync(); return;
   }
+  wbActSync();
   if (hero.dead) return;
-  for (let i = 0; i < 4; i++) if (!wbZoneDone(i) && wbInZone(i)) { g.zi = i; g.outT = 0; g.spawnT = 0.5; g.eliteT = 30; const m = WB_MODS[wbMods()[i]], off = allySeekerOff(i); banner(`Зона ${i + 1} · ${m.icon} ${m.name}${off ? ' — снят!' : ''}`, `Продержись ${mmss(wbZoneNeed() - D.zt[i])} · ${off ? `🧭 ${off} отключил(а) модификатор зоны` : m.desc} · выйдешь больше чем на ${WB.OUT_T} с — таймер откатится на половину`); SFX.warn(); break; }
+  for (let i = 0; i < 4; i++) if (!wbZoneDone(i) && wbInZone(i)) { g.zi = i; g.outT = 0; g.spawnT = 0.5; g.eliteT = 30; g.chaosT = 0; g.chaosId = null; const m = WB_MODS[wbMods()[i]], off = allySeekerOff(i), j = wbLink(i);
+    if (m.special && j >= 0) { D.link = D.link || {}; D.link[i] = j; } const intel = i === wbIntelOff(), sp = m.special && j >= 0 && wbModAt(i), two = sp ? `закроет и зону ${j + 1}${m === WB_MODS.ghost ? ` · время ×2 · действует «${WB_MODS[wbMods()[j]].name}»${wbModAt(j) ? '' : ' (снят)'}` : ' · каждые 30 с — новый модификатор'}` : '';
+    banner(`Зона ${i + 1} · ${m.icon} ${m.name}${off || intel ? ' — снят!' : ''}`, `Продержись ${mmss(wbNeedAt(i) - D.zt[i])} · ${off ? `🧭 ${off} отключил(а) модификатор зоны` : intel ? '🔍 разведданные: модификатор снят заранее' : sp ? two : m.desc} · выйдешь больше чем на ${WB.OUT_T} с — таймер откатится на половину`); SFX.warn(); wbActSync(); break; }
 }
 function makeWbMob(type, x, y, elite) {
   const D = wbDay(), g = G.wb, e = makeEnemyRaw(type, x, y, 1, elite), up = 1 + WB.MOB_UP * Math.floor(D.zt[Math.max(0, g.zi)] / 60); // каждую минуту сильнее
   e.wb = true; e.loc = LOC_WB; e.dloc = 3; e.elem = pick(MOB_ELEMS3[type] || ['fire']); e.engaged = true;
-  e.hp *= up; e.maxHp *= up; e.dmg *= up; e.gold *= 0.5; e.speed *= 1.1 * (wbModAt(g.zi) === 'fast' ? 1.3 : 1);
+  e.hp *= up; e.maxHp *= up; e.dmg *= up; e.gold *= 0.5; e.speed *= 1.1 * (wbModOn('fast') ? 1.3 : 1);
   return e;
 }
 function wbSpawns(dt) {
   const g = G.wb; if (!g || g.zi < 0 || hero.dead || g.outT > 0) return;
   const D = wbDay(), Z = ZONESWB[1], need = Math.min(WB.MOB_CAP, WB.MOB0 + WB.MOB_STEP * Math.floor(D.zt[g.zi] / 30)); // каждые 30 с больше, но не больше предела на экране
   let alive = 0; for (const e of G.enemies) if (e.wb && !e.dead) alive++;
-  if (wbModAt(g.zi) === 'elite') { g.eliteT -= dt; if (g.eliteT <= 0 && alive < WB.MOB_CAP + 2) { g.eliteT = 30; const p = wbSpawnPoint(); const e = makeWbMob(pick(Z.mobs), p.x, p.y, true); e.bigS = 1.2; G.enemies.push(e); burst(p.x, p.y - 20, 14, '255,210,63', 120, 0.7, 4, 'glow'); spawnText(p.x, p.y - 70, '★ Элита', '#ffd23f', 15, true); } }
+  if (wbModOn('elite')) { g.eliteT -= dt; if (g.eliteT <= 0 && alive < WB.MOB_CAP + 2) { g.eliteT = 30; const p = wbSpawnPoint(); const e = makeWbMob(pick(Z.mobs), p.x, p.y, true); e.bigS = 1.2; G.enemies.push(e); burst(p.x, p.y - 20, 14, '255,210,63', 120, 0.7, 4, 'glow'); spawnText(p.x, p.y - 70, '★ Элита', '#ffd23f', 15, true); } }
   g.spawnT -= dt; if (g.spawnT > 0 || alive >= need) return; g.spawnT = 0.3;
   const p = wbSpawnPoint(); G.enemies.push(makeWbMob(pick(Z.mobs), p.x, p.y, Math.random() < Z.elite * 0.5)); burst(p.x, p.y - 20, 8, '30,50,80', 90, 0.7, 12, 'smoke');
 }
@@ -7143,9 +7170,9 @@ function drawBossWb(ctx, e, t, F) { // Тэнрай: пустой парящий
 }
 BOSS_DRAW.wb = drawBossWb; BOSS_SC.wb = 3.1;
 function drawWbZones(ctx, v, t) {
-  const g = G.wb, D = wbDay(), need = wbZoneNeed(), mods = wbMods();
+  const g = G.wb, D = wbDay(), mods = wbMods();
   for (let i = 0; i < 4; i++) {
-    const Zp = WB_ZONES[i], done = D.zt[i] >= need, act = g && g.zi === i, k = clamp(D.zt[i] / need, 0, 1), r = WB.ZR;
+    const need = wbNeedAt(i), Zp = WB_ZONES[i], done = D.zt[i] >= need, act = g && g.zi === i, k = clamp(D.zt[i] / need, 0, 1), r = WB.ZR;
     if (Zp.x + r < v.x0 || Zp.x - r > v.x1 || Zp.y + r < v.y0 || Zp.y - r > v.y1) continue;
     ctx.save(); ctx.globalCompositeOperation = 'lighter';
     const col = done ? '255,215,106' : act ? '90,208,255' : '140,160,200', a = done ? 0.18 : act ? 0.22 + 0.06 * Math.sin(t * 2) : 0.1;
@@ -7155,7 +7182,7 @@ function drawWbZones(ctx, v, t) {
     ctx.restore();
     ctx.textAlign = 'center'; ctx.font = '800 26px "Segoe UI",sans-serif'; ctx.fillStyle = done ? 'rgba(255,215,106,0.8)' : 'rgba(200,225,255,0.75)';
     ctx.fillText(done ? '✓' : WB_MODS[mods[i]].icon, Zp.x, Zp.y + 8);
-    ctx.font = '700 12px "Segoe UI",sans-serif'; ctx.fillText(done ? `Зона ${i + 1} пройдена` : `Зона ${i + 1} · ${WB_MODS[mods[i]].name}`, Zp.x, Zp.y + 30);
+    ctx.font = '700 12px "Segoe UI",sans-serif'; ctx.fillText(done ? `Зона ${i + 1} пройдена` : `Зона ${i + 1} · ${WB_MODS[mods[i]].name}${wbModAt(i) ? '' : ' (снят)'}`, Zp.x, Zp.y + 30);
   }
 }
 function drawWbHUD(ctx, sw, sh, t) {
@@ -7164,7 +7191,7 @@ function drawWbHUD(ctx, sw, sh, t) {
   ctx.fillText('⚔ Арена Мирового босса', sw / 2, 28); ctx.shadowBlur = 0;
   ctx.font = '700 13px "Segoe UI",sans-serif'; ctx.fillStyle = '#bfe6ff';
   if (D.killed) ctx.fillText('Босс этой субботы повержен ✓', sw / 2, 48);
-  else if (g.zi >= 0) { const m = WB_MODS[wbMods()[g.zi]]; ctx.fillStyle = g.outT > 0 ? '#ffb08a' : '#bfe6ff'; ctx.fillText(g.outT > 0 ? `Вернись в зону ${g.zi + 1}: ${Math.ceil(WB.OUT_T - g.outT)} с — иначе таймер откатится на половину` : `Зона ${g.zi + 1} · ${m.icon} ${m.name}${wbModAt(g.zi) ? '' : ' (снят 🧭)'} · ⏳ ${mmss(D.zt[g.zi])} / ${mmss(wbZoneNeed())}`, sw / 2, 48); }
+  else if (g.zi >= 0) { const m = WB_MODS[wbMods()[g.zi]]; ctx.fillStyle = g.outT > 0 ? '#ffb08a' : '#bfe6ff'; ctx.fillText(g.outT > 0 ? `Вернись в зону ${g.zi + 1}: ${Math.ceil(WB.OUT_T - g.outT)} с — иначе таймер откатится на половину` : `Зона ${g.zi + 1} · ${wbModName(g.zi)}${g.chaosId && wbModAt(g.zi) === 'chaos' ? ` → ${WB_MODS[g.chaosId].icon} ${WB_MODS[g.chaosId].name}` : ''} · ⏳ ${mmss(D.zt[g.zi])} / ${mmss(wbNeedAt(g.zi))}`, sw / 2, 48); }
   else ctx.fillText(wbZonesLeft() ? `Слоёв защиты: ${wbZonesLeft()} — встань в подсвеченную зону` : 'Защита снята — бей босса!', sw / 2, 48);
   if (b && !b.dead) { // полоска здоровья дня с порогами
     const w = Math.min(600, sw - 420), x = sw / 2 - w / 2, y = 62; glass(ctx, x - 12, y - 6, w + 24, 48, 12);
@@ -7178,9 +7205,9 @@ function drawWbHUD(ctx, sw, sh, t) {
   if (b && !b.dead && b.state !== 'sleep' || D.ft > 0) { const st = g.st; ctx.font = '600 11.5px "Segoe UI",sans-serif'; ctx.fillStyle = '#9fb8d8'; ctx.fillText(`Заход: ${fmt(st.dmg)} урона${st.ally ? ` (союзники ${fmt(st.ally)}, ${Math.round(st.ally / Math.max(1, st.dmg) * 100)}%)` : ''} · бой ${mmss(st.ft)} · ${fmt(wbDps(st.dmg, st.ft))}/с   ·   за день: ${fmt(D.dmg)} · бой ${mmss(D.ft)} · ${fmt(wbDps(D.dmg, D.ft))}/с`, sw / 2, (b && !b.dead ? 124 : 66)); } // статистика урона и времени боя
   // панель справа: зоны недели
   const mx = sw - 248, my = 18, mods = wbMods(), T = D.thr | 0; glass(ctx, mx - 8, my - 8, 246, 108, 12); ctx.textAlign = 'left';
-  ctx.font = '700 12px "Segoe UI",sans-serif'; ctx.fillStyle = '#9fe0ff'; ctx.fillText('⚔ Зоны этой субботы', mx + 4, my + 8);
+  ctx.font = '700 12px "Segoe UI",sans-serif'; ctx.fillStyle = '#9fe0ff'; ctx.fillText('⚔ Зоны субботы', mx + 4, my + 8);
   ctx.font = '600 11.5px "Segoe UI",sans-serif';
-  for (let i = 0; i < 4; i++) { const done = wbZoneDone(i), m = WB_MODS[mods[i]]; ctx.fillStyle = done ? '#ffd76a' : g.zi === i ? '#9fe0ff' : '#e8ecff'; ctx.fillText(`${done ? '✓' : i + 1 + '.'} ${m.icon} ${m.name}${done ? '' : ' · ' + mmss(D.zt[i]) + '/' + mmss(wbZoneNeed())}`, mx + 4, my + 28 + i * 18); }
+  for (let i = 0; i < 4; i++) { const done = wbZoneDone(i), m = WB_MODS[mods[i]]; ctx.fillStyle = done ? '#ffd76a' : g.zi === i ? '#9fe0ff' : '#e8ecff'; ctx.fillText(`${done ? '✓' : i + 1 + '.'} ${done ? m.icon + ' ' + m.name : wbModName(i)}${done ? '' : ' · ' + mmss(D.zt[i]) + '/' + mmss(wbNeedAt(i))}`, mx + 4, my + 28 + i * 18); }
   ctx.textAlign = 'right'; ctx.font = '700 11.5px "Segoe UI",sans-serif'; ctx.fillStyle = T ? '#ffb08a' : '#8fa8c8'; ctx.fillText(`${wbIntel() ? `🔍${wbIntel()} · ` : ''}⚠ угроза ${T}`, mx + 232, my + 8); ctx.textAlign = 'left';
   if (g.endAt) { const s2 = Math.max(0, Math.ceil((g.endAt - performance.now()) / 1000)); ctx.textAlign = 'center'; ctx.font = '800 26px "Segoe UI",sans-serif'; ctx.fillStyle = '#ffb08a'; ctx.fillText(`Возвращение через ${s2}…`, sw / 2, sh * 0.42); }
 }
@@ -7238,7 +7265,7 @@ function wbThrHtml() { // уровень Мировой угрозы: сегод
   const more = wbThrMaps() < WB.THR_MAPS ? ` · следующая карта откроется после ${W.wins + 1}-й победы` : '';
   return `<div class="ctitle" style="margin-top:8px">⚠ Мировая угроза: <b style="color:${T ? '#ffb08a' : '#9fe0ff'}">${T}</b>${today ? ' (на всю субботу)' : ' (к следующей субботе)'}</div>
     <small style="display:block;color:#9aa3c9" title="боссов карт: ${wbThrBosses()}, открыто карт: ${K}">Боссов карт побеждено: <b>${wbThrBosses()}</b> · открыто карт: <b>${K}/${WB.THR_MAPS}</b> (по победам над Мировым боссом: ${W.wins})${more}. Каждый уровень: босс +10% здоровья, +5% атаки, +10% защиты; зоны +1 мин за каждые 10 уровней.</small>
-    <small style="display:block;color:#9fe0ff">🔍 Разведданные экспедиций: <b>${wbIntel()}/${WB.INTEL_MAX}</b> — ${wbIntelTxt()} · 1 — защита растёт вдвое медленнее, 2 — не растёт, 3 — урон Аки и союзников по боссу +25%</small>
+    <small style="display:block;color:#9fe0ff">🔍 Разведданные экспедиций: <b>${wbIntel()}/${WB.INTEL_MAX}</b> — ${wbIntelTxt()} · 1 — защита растёт вдвое медленнее, 2 — не растёт, 3 — урон Аки и союзников по боссу +25%, 4 — модификатор одной зоны снят заранее</small>
     ${T ? `<small style="display:block;color:#ffd9b8">Сейчас: здоровье ×${(1 + WB.THR_HP * T).toFixed(1)}, атака +${Math.round(WB.THR_ATK * T * 100)}%, зона ${mmss(WB.ZONE_T + 60 * Math.floor(T / 10))} · за победу: ✧ +${RW.fr}, 🏺 второй ${Math.round(RW.anc2 * 100)}%, 💧 +${RW.tears}, 🌐 +${RW.infl}, 💎 +${RW.finds}, опыт авантюристов ×${RW.xp.toFixed(2)}</small>` : ''}`;
 }
 function wbTabHtml() {
@@ -7376,6 +7403,10 @@ function allyAuraRefresh() { // сильнейшая аура каждой ро�
   const best = {}; for (const al of allyLive()) { const r = al.a.role; if (!best[r] || al.a.lvl > best[r]) best[r] = al.a.lvl; }
   const A = {}; for (const r in best) A[r] = ALLY_AURA[r](best[r]); G.allyAura = Object.keys(A).length ? A : null; refreshPetFx(); refreshStats(); // Петовод: аура и «Узы» меняют навыки питомца
   for (const al of G.allies) { const k = al.maxHp ? al.hp / al.maxHp : 1; al.maxHp = allyMaxHp(al); al.hp = al.maxHp * k; }
+}
+function applyWbModStats(st) { // модификаторы зон арены (G.wbAct): «Тяжёлый клинок» −30% скорости атаки, «Без критов» — шанс крита 0 (в окне), «Без уклонения»
+  const A = typeof G !== 'undefined' && G.wbAct; if (!A) return;
+  if (A.slowatk) { st.atkCd /= 0.7; st.atkRaw /= 0.7; } if (A.nocrit) st.critChance = 0; if (A.noeva) st.dodge = 0;
 }
 function applyAllyStats(st) { // ауры союзников на Аки (только на арене Мирового босса)
   const A = G.allyAura; if (!A || !(typeof wbIn === 'function' && wbIn())) return;
@@ -7588,7 +7619,7 @@ function tamerPetMul(fx) { // аура Петовода: числа навыко
   const A = G.allyAura && G.allyAura.tamer; if (!A || !tamerOnArena()) return; for (const k in fx) { const v = fx[k]; if (typeof v === 'number' && !BOND_COUNT[k] && !(Number.isInteger(v) && v >= 1)) fx[k] = v * (1 + A.pet); } /* целые — счётчики (удары, метки, стаки) */
 }
 function allySeekerOff(i) { // пассивка Искателя: шанс отключить негативный модификатор зоны при входе в неё
-  const g = G.wb, sk = allyLive().find(o => o.a.role === 'seeker'); if (!g || !sk) return null; g.modOff = g.modOff || {}; g.modTried = g.modTried || {};
+  const g = G.wb, sk = allyLive().find(o => o.a.role === 'seeker'); if (!g || !sk || WB_MODS[wbMods()[i]].special) return null; g.modOff = g.modOff || {}; /* хаос и призрак — не снимает */ g.modTried = g.modTried || {};
   if (g.modOff[i]) return sk.a.name; if (g.modTried[i]) return null; g.modTried[i] = 1; // одна попытка на зону за заход
   if (Math.random() >= advPas(sk.a)) return null; g.modOff[i] = 1; return sk.a.name;
 }
@@ -8734,7 +8765,7 @@ function elemTick(e, dt) {
   if (f && f.t > 0) {
     f.t -= dt; f.tick -= dt;
     if (Math.random() < dt * (G.enemies.length > 15 ? 5 : 14)) P('fire', e.x + rand(-10, 10), e.y - rand(10, 45) * (e.boss ? 1.8 : 1), rand(-10, 10), rand(-60, -30), 0.5, 6, '255,140,50');
-    if (f.tick <= 1e-9) { f.tick += 0.5; let d = f.n * fireDpsNow(e) * 0.5, c = false; if (catCrit('fire') >= 1 || Math.random() < ST.critChance + catCrit('fire')) { d *= ST.critDmg + chochinLC(e, 'fire') + ponyCD('fire'); c = true; } elemDmg(e, 'fire', d, 'fire', c); if (e.dead) return true; }
+    if (f.tick <= 1e-9) { f.tick += 0.5; let d = f.n * fireDpsNow(e) * 0.5, c = false; if (!wbModOn('nocrit') && (catCrit('fire') >= 1 || Math.random() < ST.critChance + catCrit('fire'))) { d *= ST.critDmg + chochinLC(e, 'fire') + ponyCD('fire'); c = true; } elemDmg(e, 'fire', d, 'fire', c); if (e.dead) return true; }
     if (f.t <= 0) { f.n = 0; f.dps = 0; }
   }
   const p = s.poison;
@@ -9157,7 +9188,7 @@ function bondFx(fx, id, p) {
     const o = PET_TREE[id][i][x].fx, kk = KK[i]; for (const k in o) { if (k === 'ult') continue; const v = o[k]; fx[k] = (fx[k] || 0) + (BOND_COUNT[k] ? Math.max(1, Math.round(v * kk)) : v * kk); } }
 }
 // ---------- Тень и Время ----------
-const runeDodge = () => ST.dodge + ((G.dodgeBuffT || 0) > G.time ? Math.max(0, Math.min(ST.ru.dodgeBuff || 0, 0.45 - ST.dodge)) : 0); // Тень в бижутерии: после крита уклонение выше (общий предел 45%)
+const runeDodge = () => wbModOn('noeva') ? 0 : ST.dodge + ((G.dodgeBuffT || 0) > G.time ? Math.max(0, Math.min(ST.ru.dodgeBuff || 0, 0.45 - ST.dodge)) : 0); // Тень в бижутерии: после крита уклонение выше (общий предел 45%)
 const runePetCd = u => PET_ULT_CD[u] * (1 - ((ST.ru && ST.ru.petCd) || 0)) * (PFX.rageAlt && !S.oni ? 1 - 0.06 * PFX.rageAlt : 1) * (u === 'ninelives' && ST.ru && ST.ru.rc && ST.ru.rc.withyou >= 0 ? 0.5 : 1); // «Я с тобой»: кот спасает вдвое чаще
 const runeShCap = () => { const U = ST.ru || {}; return Math.max(ST.shieldMax, U.shCap || 0, (U.veil || 0) * ST.maxHp, (U.fortSh || 0) * 3 * ST.maxHp, (typeof G !== 'undefined' && G.pet && G.pet.sp === 'chochin' && PFX.spiritShield ? PFX.spiritShield * ST.maxHp : 0)); }; // предел рунных щитов
 function runeTick(dt) { // сочетания доспеха, работающие по таймеру

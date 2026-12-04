@@ -75,7 +75,7 @@ def test_seeker_repeats_missing_roles_in_order(page):
 
 
 def test_seeker_disables_zone_modifier(page):
-    run(page, "runCmd('unlock3'); fixWb(); S.wb.force = true; G.speed = 0.0001; wbEnter();" + MK + "window.K = mk('seeker', 20, 5); Math.random = () => 0.01;"
+    run(page, "runCmd('unlock3'); fixWb(); S.wb.force = true; G.speed = 0.0001; G.wbModsKey = wbDay().day; G.wbModsArr = ['noregen', 'noshield', 'fast', 'elite']; wbEnter();" + MK + "window.K = mk('seeker', 20, 5); Math.random = () => 0.01;"
         " hero.x = WB_ZONES[1].x; hero.y = WB_ZONES[1].y; G.wb.zi = -1; wbZoneTick(0.016);")
     r = js(page, "[G.wb.zi, wbModAt(1), wbMods()[1] !== null, G.wb.modOff[1]]")
     assert r[0] == 1 and r[1] is None and r[2] and r[3] == 1
