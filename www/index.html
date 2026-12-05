@@ -1755,7 +1755,7 @@ function computeStats() {
   st.res = { fire: Math.min(0.8, (bark + treeVal('fire')) / 100), ice: Math.min(0.8, (bark + treeVal('ice')) / 100), thunder: Math.min(0.8, (bark + treeVal('thunder')) / 100), poison: Math.min(0.8, treeVal('poison') / 100), dark: 0 };
   st.curseRes = Math.min(0.9, treeVal('curse') / 100);
   st.acc = treeVal('eye') / 100; st.pen = Math.min(0.8, treeVal('pierce') / 100);
-  applyPetStats(st); applyVillageStats(st); applyStarStats(st); applyShellStats(st); applyRuneStats(st); applyAncStats(st); applyAllyStats(st); applyWbModStats(st);
+  applyPetStats(st); applyVillageStats(st); applyStarStats(st); applyShellStats(st); applyRuneStats(st); applyAncStats(st); applyAllyStats(st); applyWbModStats(st); applyForestStats(st);
   st.spdOver = Math.max(0, 0.16 / st.atkRaw - 1); st.dmg *= 1 + SPD_OVER_K * st.spdOver; // скорость атаки сверх предела 0,16 с → урон (1% → +0,5%)
   return st;
 }
@@ -2110,6 +2110,7 @@ function dealDamage(e, base, o = {}) {
   if (e.def) dmg *= 1 - e.def * (o.part && o.el ? 0.5 : 1) * (1 - ST.pen) * ((e.st && e.st.smoke && e.st.smoke.t > 0) ? 0.85 : 1) * (1 - runeCrack(e)) * (1 - allyBreak(e));
   if (ST.ru.crack && !(o.part && o.el) && !String(o.src || '').startsWith('pet')) runeCrackAdd(e); // Пробой: каждое попадание — стак «Раскола»
   if (o.el && e.elem === o.el) dmg *= 0.5; // враг своей стихии
+  if (o.el || o.src === 'react') dmg *= forestElMul(o.src); /* Лес: Миазмы режут стихийный урон героини */
   if (isEl) dmg *= elMul(e); // метки реакций и «Всплеск»
   dmg *= physMul(o) * chochinMul(e, o.src) * spdOverDyn(o.src) * furyMul(o.src) * ancMul(e, o.src) * byakkoMul(e, o.src) * allyHuntMul(e, o.src) * wbIntelMul(e, o.src); if (!String(o.src || '').startsWith('pet')) G.heroHitT = G.time;
   if (G.physMod !== undefined && G.physMod !== 1 && !o.el && PHYS_SRC[o.src || 'katana']) dmg *= G.physMod; // отладка: модификатор карты «физический урон ×k»
@@ -2493,6 +2494,7 @@ function updateHero(dt) {
   updateHeroStatus(dt);
   if (h.dead) { h.deadT -= dt; if (h.deadT <= 0) heroRespawn(); return; }
   runeTick(dt);
+  if (G.rit) { forestRitTick(dt); updateHeroRibbons(h, dt, S.a.rank, G.time); return; } /* Лес: сценка ритуала — героиня неподвижна и неуязвима */
   h.lastHurt += dt; if (h.dashCd > 0) h.dashCd -= dt; if (h.iframe > 0) h.iframe -= dt; if (h.hurtFlash > 0) h.hurtFlash -= dt; if (h.faceLock > 0) h.faceLock -= dt; if (h.shadowCd > 0) h.shadowCd -= dt;
   let inp = inputDir(), autoMove = false;
   if (G.autoHunt) {
@@ -2560,7 +2562,7 @@ function updateSpawns(dt) {
   for (let z = 1; z <= 4; z++) {
     if (G.bossTimers[z] > 0) G.bossTimers[z] -= dt;
     const b = G.bosses[z], A = WORLD.arenas[z - 1];
-    if ((!b || b.dead) && G.bossTimers[z] <= 0 && !hero.dead && dist(hero.x, hero.y, A.x, A.y) < 950) {
+    if ((!b || b.dead) && G.bossTimers[z] <= 0 && !hero.dead && !forestCalm(z) && dist(hero.x, hero.y, A.x, A.y) < 950) {
       const nb = makeBoss(z); G.bosses[z] = nb; G.enemies.push(nb); burst(nb.x, nb.y - 40, 30, '40,30,50', 160, 1, 20, 'smoke');
       banner('⚠ ' + nb.name, nb.aura ? (auraWeak(nb) ? 'Аура Тэнгу подавляет тебя: нужно ≥60% души' : 'Твоя душа сильна — Аура Тэнгу не действует') : 'Босс района · следи за красными зонами'); SFX.warn();
     }
@@ -2573,7 +2575,7 @@ function updateSpawns(dt) {
   for (let tries = 0; tries < (S.loc >= 2 ? 16 : 8); tries++) {
     const a = rand(TAU), d = rand(S.loc >= 2 ? 560 : 620, 900), x = hero.x + Math.cos(a) * d, y = hero.y + Math.sin(a) * d * 0.8;
     if (x < CFG.BASE_X + 90 || x > CFG.WORLD_W - 40 || y < 100 || y > CFG.WORLD_H - 100 || pointBlocked(x, y, 24)) continue;
-    const z = zoneAt(x); if (z < 1 || (S.loc === LOC_FOREST && z > forestOpenZone())) continue; const Z = ZONES[z];
+    const z = zoneAt(x); if (z < 1 || (S.loc === LOC_FOREST && (z > forestOpenZone() || forestCalm(z)))) continue; const Z = ZONES[z];
     G.enemies.push(makeEnemy(pick(Z.mobs), x, y, z, Math.random() < Z.elite * (trialMods(z).elite ? 3 : 1))); burst(x, y - 20, 8, '40,40,60', 90, 0.7, 12, 'smoke'); break;
   }
 }
@@ -4334,6 +4336,7 @@ function render(realDt) {
   vPushPlots(L, v);
   for (const o of WORLD.toro) if (inV(o.x, o.y)) L.push({ y: o.y, k: 4, o });
   if (WORLD.shrines) for (const o of WORLD.shrines) if (inV(o.x, o.y, 200)) L.push({ y: o.y, k: 20, o });
+  if (G.fPets && WORLD.theme === 'forest') for (const o of G.fPets) if (inV(o.x, o.y, 200)) L.push({ y: o.y, k: 21, o });
   for (const o of G.enemies) if (!o.dead && inV(o.x, o.y, 160)) L.push({ y: o.y, k: 5, o });
   if (inV(WORLD.torii.x, WORLD.torii.y, 260)) L.push({ y: WORLD.torii.y, k: 6, o: WORLD.torii });
   if (v.x0 < 700) L.push({ y: FORGE.sy, k: 7, o: null });
@@ -4350,7 +4353,7 @@ function render(realDt) {
   for (const it of L) {
     switch (it.k) {
       case 0: drawBuilding(ctx, it.o, t); break; case 1: drawProp(ctx, it.o, t); break; case 2: drawLampPost(ctx, it.o, t); break;
-      case 3: drawTree(ctx, it.o, t); break; case 20: drawForestShrine(ctx, it.o, t); break; case 4: drawToro(ctx, it.o, t); break; case 5: drawEnemy(ctx, it.o, t); drawElemIcons(ctx, it.o); break;
+      case 3: drawTree(ctx, it.o, t); break; case 20: drawForestShrine(ctx, it.o, t); break; case 21: drawForestPet(ctx, it.o, t); break; case 4: drawToro(ctx, it.o, t); break; case 5: drawEnemy(ctx, it.o, t); drawElemIcons(ctx, it.o); break;
       case 6: drawTorii(ctx, it.o, t); break; case 7: drawForgeStructure(ctx, t); break; case 8: drawHero(ctx, hero, lookRank('w'), lookRank('a'), t); break; case 9: drawBoardStructure(ctx, t); break; case 10: drawPortalStructure(ctx, t); break; case 11: drawGate(ctx, it.o, t); break; case 12: drawShopStructure(ctx, t); break; case 13: drawPet(ctx, t); break; case 14: drawNurseryStructure(ctx, t); break; case 15: drawVillagePlot(ctx, it.o, t); break; case 16: drawResident(ctx, it.o, t); break; case 17: drawStarAura(ctx, hero, t); break; case 18: drawSakuraAura(ctx, hero, t); break; case 19: drawAlly(ctx, it.o, t); break;
     }
   }
@@ -5960,6 +5963,7 @@ function drawHUD3(ctx, sw, sh, t) {
   ctx.textBaseline = 'middle';
   if (!towerIn() && ((S.dew || 0) > 0 || S.tree && Object.keys(S.tree).length)) chip('💧', '#7dffb0', `${fmt(S.dew || 0)} · L — древо`);
   for (const id of Object.keys(CURSES)) if (curseN(id)) chip(CURSES[id].icon, CURSES[id].col, `${CURSES[id].name} ×${curseN(id)}`);
+  if (S.loc === LOC_FOREST) chip('🌫', '#c8a6ff', `Миазмы: стихии −${Math.round((1 - (ST.forestEl || 1)) * 100)}% · крит. урон +90%`);
   if (hero.hburn && hero.hburn.t > 0) chip('🔥', ELEM.fire.col, 'Ожог', hero.hburn.t / 3);
   if (hero.hpoison && hero.hpoison.t > 0) chip('☠', ELEM.poison.col, 'Яд', hero.hpoison.t / 4);
   if (hero.slowT > 0) chip('❄', ELEM.ice.col, 'Замедление', hero.slowT / 1.5);
@@ -6014,7 +6018,7 @@ const RECALL_T = 1.2;
 const atBase = () => hero.x < CFG.BASE_X;
 function recallMode() { return atBase() ? (S.recallPt ? 'back' : null) : 'home'; }
 function startRecall() {
-  if (hero.dead || G.recall) return;
+  if (hero.dead || G.recall || G.rit) return;
   if (towerIn()) { toast('魔 Из башни выходят через портал в холле'); SFX.fail(); return; }
   if (wbIn()) { toast('⚔ С арены уходят через портал в холле'); SFX.fail(); return; }
   if (S.loc === 3) { toast('🏔 В горах духи мешают свободному телепорту — используй 💠 камень телепортации (клавиша 3)'); SFX.fail(); return; }
@@ -6068,7 +6072,7 @@ function travelTo(loc) {
   if (loc <= 3) setTimeout(() => vLocEvent(loc), 1500);
   if (loc === 3 && S.tower && !S.tower.unlocked) { S.tower.unlocked = true; setTimeout(() => toast('魔 В портале открылась вкладка <b>Башня демонов</b>'), 3600); }
   closeForge(); closeBoard(); closeShop(); closeTravel(); if (G.soulOpen) toggleSoul(false); if (G.treeOpen) toggleTree(false); G.inForgeCircle = G.inBoardCircle = G.inShopCircle = false; G.oniSuperT = 0; closePets(); G.inNurseryCircle = false; G.petShots = []; G.pet = null; G.goldRush = 0; G.petStance = 0;
-  setupLocation(loc);
+  setupLocation(loc); G.rit = null; G.fRun = []; G.fZone = -1; if (loc !== LOC_TOWER && loc !== LOC_WB) refreshStats(); forestPetsGen();
   G.shellN = 0; G.inVillageCircle = false; G.shadeCrit = 0; if (G.breathT) G.breathT = 1e-9; // Панцирь, круг Ратуши, Тень и «Второе дыхание» — заново в каждой локации (щит дыхания срежется в следующем кадре)
   G.enemies.length = 0; G.loot.length = 0; G.telegraphs.length = 0; G.eprojectiles.length = 0; G.waves.length = 0; G.particles.length = 0; G.texts.length = 0;
   G.bosses = [null, null, null, null, null]; G.bossTimers = [0, 0, 0, 0, 0]; G.curZone = -1; G.autoHunt = false; G.autoAnchor = null;
@@ -8713,7 +8717,7 @@ function elemDmg(e, el, amount, src, crit) {
   if (!e || e.dead || !(amount > 0) || e.lantern || e.captive) return 0;
   const sm = (e.st && e.st.smoke && e.st.smoke.t > 0) ? 0.85 : 1;
   if (ST.ru.crack && !String(src || '').startsWith('pet')) runeCrackAdd(e);
-  const d = amount * elMul(e) * (e.elem === el ? 0.5 : 1) * (1 - (e.def || 0) * (1 - ST.pen) * 0.5 * sm * (1 - runeCrack(e))) * (mountainWeak() ? 0.6 : 1) * (auraWeak(e) ? 0.45 : 1) * (e.tArm || 1) * chochinMul(e, src) * spdOverDyn(src) * furyMul(src) * ancMul(e, src) * byakkoMul(e, src) * wbIntelMul(e, src); // свет Тётина — и на стихии; своя стихия — вдвое меньше; защита наполовину; Горное давление, Аура Тэнгу и броня башни — как у обычного урона
+  const d = amount * forestElMul(src) * elMul(e) * (e.elem === el ? 0.5 : 1) * (1 - (e.def || 0) * (1 - ST.pen) * 0.5 * sm * (1 - runeCrack(e))) * (mountainWeak() ? 0.6 : 1) * (auraWeak(e) ? 0.45 : 1) * (e.tArm || 1) * chochinMul(e, src) * spdOverDyn(src) * furyMul(src) * ancMul(e, src) * byakkoMul(e, src) * wbIntelMul(e, src); // свет Тётина — и на стихии; своя стихия — вдвое меньше; защита наполовину; Горное давление, Аура Тэнгу и броня башни — как у обычного урона
   const d2 = e.onmyo ? onmyoDmg(e, d) : e.wbBoss ? wbBossDmg(e, d) : d; dpsHit(e, src || el, d2, crit); e.hp -= d2;
   if (d2 > 0 && dmgNumOn() && (G.texts.length < 50 || crit || e.boss)) spawnText(e.x + rand(-10, 10), e.y - (e.boss ? 90 : 48), fmt(d2), ELEM[el] ? ELEM[el].col : '#fff', crit ? 13 : 11); // при толпе цифры урона стихий не засоряют экран
   if (e.hp <= 0) killEnemy(e);
@@ -9330,6 +9334,7 @@ function forestPurifyFx(e) {
   G.fRun.push({ x: e.x, y: e.y, vx: Math.cos(a) * 170, vy: Math.sin(a) * 120, kind: e.type, t: 0, seed: Math.random() * 10 });
 }
 function forestTick(dt) {
+  forestStep(dt); forestPetsTick(dt);
   const R = G.fRun; if (!R || !R.length) return;
   for (const r of R) { r.t += dt; r.x += r.vx * dt; r.y += r.vy * dt; }
   G.fRun = R.filter(r => r.t < 1.5);
@@ -9416,7 +9421,8 @@ function drawForestShrine(ctx, o, t) { /* святилище зоны (хоко�
   ctx.fillStyle = '#d8b04a'; ctx.beginPath(); ctx.arc(x, y - 40 + Math.sin(t * 2) * 0.8, 3.5, 0, TAU); ctx.fill();
   if (!rit && dist(hero.x, hero.y, x, y) < 320) {
     ctx.font = '700 12px "Segoe UI",sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = ready ? '#ffb7d5' : '#bfe8c8';
-    ctx.fillText(`⛩ Святилище · очищено ${fmt(F.k[o.z])} / ${fmt(FOREST.RIT_K)}`, x, y - 88);
+    const boss = (S.bossKills4[o.z - 1] | 0) > 0, txt = !ready ? `⛩ Святилище · очищено ${fmt(F.k[o.z])} / ${fmt(FOREST.RIT_K)}` : !boss ? `⛩ Сначала очисти хранителя зоны: ${ZONES[o.z].boss.name}` : G.rit ? '' : '⛩ Встань у святилища — начнётся ритуал (E)';
+    ctx.fillText(txt, x, y - 88);
   }
 }
 function drawForestMist(ctx, v, t) { /* туман миазмов по зонам и ворота миазмов (мягко, без мерцаний) */
@@ -9547,8 +9553,130 @@ function drawCritter(ctx, kind, x, y, face, t) { /* очищенный звер�
     ctx.fillStyle = '#6ab88a'; ctx.beginPath(); ctx.ellipse(0, -11, 8, 10, 0, 0, TAU); ctx.fill(); ctx.beginPath(); ctx.arc(1, -26, 7, 0, TAU); ctx.fill(); ctx.fillStyle = '#4faa5a'; ctx.beginPath(); ctx.ellipse(1, -33, 8, 2.6, 0, 0, TAU); ctx.fill(); ctx.fillStyle = '#ffb7d5'; ctx.beginPath(); ctx.arc(3, -35, 2.4, 0, TAU); ctx.fill(); ctx.fillStyle = '#f0c84a'; ctx.beginPath(); ctx.moveTo(7, -26); ctx.lineTo(11, -25); ctx.lineTo(7, -23); ctx.fill(); eye(3, -28);
   } else if (kind === 'shaman') {
     ctx.fillStyle = '#e2f5e6'; ctx.beginPath(); ctx.ellipse(0, -10, 6, 10, 0, 0, TAU); ctx.fill(); ctx.save(); ctx.translate(0, -26); ctx.rotate(Math.sin(t * 6) * 0.25); ctx.beginPath(); ctx.arc(0, 0, 9, 0, TAU); ctx.fill(); ctx.fillStyle = '#2a3a2e'; ctx.beginPath(); ctx.arc(-3, -1, 1.8, 0, TAU); ctx.arc(3, -1, 1.8, 0, TAU); ctx.arc(0, 4, 1.4, 0, TAU); ctx.fill(); ctx.restore();
+  } else if (kind === 'deer') {
+    ctx.fillStyle = '#a8724a'; ctx.fillRect(-9, -10, 3, 10); ctx.fillRect(7, -10, 3, 10); ctx.beginPath(); ctx.ellipse(0, -16, 14, 8, 0, 0, TAU); ctx.fill(); ctx.beginPath(); ctx.ellipse(13, -28, 5, 7, 0.3, 0, TAU); ctx.fill();
+    ctx.fillStyle = '#f2e6d0'; for (const [sx, sy] of [[-6, -18], [0, -20], [5, -16], [-2, -14]]) { ctx.beginPath(); ctx.arc(sx, sy, 1.4, 0, TAU); ctx.fill(); }
+    ctx.strokeStyle = '#7a5434'; ctx.lineWidth = 1.5; line(ctx, 12, -34, 10, -40); line(ctx, 15, -34, 18, -40); eye(14, -29);
+  } else if (kind === 'rabbit') {
+    ctx.fillStyle = '#d8d0c4'; ctx.beginPath(); ctx.ellipse(0, -9, 9, 7, 0, 0, TAU); ctx.fill(); ctx.beginPath(); ctx.arc(8, -16, 5.5, 0, TAU); ctx.fill(); ctx.beginPath(); ctx.ellipse(6, -26, 2, 7, -0.2, 0, TAU); ctx.ellipse(10, -26, 2, 7, 0.2, 0, TAU); ctx.fill();
+    ctx.fillStyle = '#f2b8c8'; ctx.beginPath(); ctx.ellipse(10, -26, 0.9, 5, 0.2, 0, TAU); ctx.fill(); eye(9, -17);
+  } else if (kind === 'zebra') { /* лесная зебра-дух с венком сакуры */
+    ctx.fillStyle = '#f4efe6'; ctx.fillRect(-10, -12, 3, 12); ctx.fillRect(8, -12, 3, 12); ctx.beginPath(); ctx.ellipse(0, -19, 15, 9, 0, 0, TAU); ctx.fill(); ctx.beginPath(); ctx.ellipse(15, -32, 5, 9, 0.35, 0, TAU); ctx.fill();
+    ctx.strokeStyle = '#1e1a20'; ctx.lineWidth = 2.2; for (let i = -10; i <= 9; i += 5) line(ctx, i, -27, i + 2, -12); line(ctx, 13, -38, 17, -32); line(ctx, 11, -33, 15, -27);
+    ctx.fillStyle = '#1e1a20'; for (let i = 0; i < 5; i++) ctx.fillRect(9 + i * 1.6, -42 + i * 1.5, 2, 4);
+    ctx.fillStyle = '#ffb7d5'; for (let i = 0; i < 5; i++) { const a = i / 5 * TAU; ctx.beginPath(); ctx.arc(15 + Math.cos(a) * 6, -40 + Math.sin(a) * 3, 2, 0, TAU); ctx.fill(); }
+    eye(17, -34);
   } else { ctx.save(); ctx.globalCompositeOperation = 'lighter'; const g = ctx.createRadialGradient(0, -20, 0, 0, -20, 14); g.addColorStop(0, 'rgba(230,255,140,0.9)'); g.addColorStop(1, 'rgba(230,255,140,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, -20, 14, 0, TAU); ctx.fill(); ctx.restore(); ctx.fillStyle = '#3a3420'; ctx.beginPath(); ctx.ellipse(0, -20, 3, 2, 0, 0, TAU); ctx.fill(); }
   ctx.restore();
+}
+// ---------- Этап 2: ритуал у святилища, мирные зоны, Миазмы ----------
+const FOREST_EL = [0.1, 0.25, 0.4, 0.55, 0.7]; /* стихийный урон героини в Лесу по числу ритуалов: −90% … −30% */
+function forestCalm(z) { const F = S.forest; return S.loc === LOC_FOREST && z >= 1 && !!F && !!F.rit[z] && !F.pass; } /* мирная зона: ни врагов, ни босса */
+function forestShrineReady(z) { const F = S.forest; return !!F && z >= 1 && z <= 4 && !F.rit[z] && F.k[z] >= FOREST.RIT_K && (S.bossKills4[z - 1] | 0) > 0; }
+function applyForestStats(st) { /* Миазмы: только в Лесу; S.loc читаем напрямую (в computeStats — без towerIn) */
+  st.forestEl = 1;
+  if (typeof S === 'undefined' || S.loc !== LOC_FOREST || S.mainStash) return;
+  st.forestEl = [0.1, 0.25, 0.4, 0.55, 0.7][forestRits()]; st.critDmg += 0.9; /* без FOREST_EL: computeStats зовут до объявления констант блока */
+}
+const forestElMul = src => (ST.forestEl === undefined || String(src || '').startsWith('pet')) ? 1 : ST.forestEl;
+function forestRitStart(z) {
+  if (G.rit || hero.dead || !forestShrineReady(z)) return false;
+  const s = WORLD.shrines[z - 1]; if (!s) return false;
+  if (G.autoHunt) toggleAuto(false);
+  G.rit = { z, t: 0, x: s.x, y: s.y, step: 0 }; G.ritFast = false; G.ritHold = 0; hero.hburn = null; hero.hpoison = null;
+  hero.x = s.x - 46; hero.y = s.y + 46; hero.face = 1;
+  for (const e of G.enemies) if (!e.dead && !e.boss && e.z === z) e.calmT = G.time + 9;
+  SFX.click(); return true;
+}
+function forestRitTick(dt) { /* сценка ~7 с: колокольчик, два хлопка, кольцо света, туман уходит волной, зона расцветает */
+  const R = G.rit; R.t += dt * (G.ritFast ? 3 : 1); hero.iframe = Math.max(hero.iframe, 0.25); hero.moving = false;
+  const at = (k, tt, fn) => { if (R.step < k && R.t >= tt) { R.step = k; fn(); } };
+  at(1, 0.5, () => { SFX.click(); burst(R.x, R.y - 40, 8, '255,220,140', 70, 0.6, 2.5, 'glow'); });
+  at(2, 1.1, () => { SFX.click(); burst(hero.x + 12, hero.y - 40, 6, '255,230,190', 90, 0.4, 2, 'glow'); });
+  at(3, 1.5, () => { SFX.click(); burst(hero.x + 12, hero.y - 40, 6, '255,230,190', 90, 0.4, 2, 'glow'); });
+  at(4, 1.8, () => { P('ring', R.x, R.y, 0, 0, 1.4, 640, '255,183,213'); P('ring', R.x, R.y, 0, 0, 1.1, 420, '170,255,210'); SFX.up(); });
+  if (R.t > 2) {
+    const Z = ZONES[R.z], span = Math.max(R.x - Z.x0, Z.x1 - R.x), f = clamp((R.t - 2) / 2, 0, 1) * span;
+    for (const e of G.enemies) if (!e.dead && !e.boss && !e.dummy && e.z === R.z && Math.abs(e.x - R.x) < f) killEnemy(e);
+  }
+  at(5, 4, () => forestRitDone(R.z));
+  if (R.t > 7) G.rit = null;
+}
+function forestRitDone(z) {
+  const F = S.forest; F.rit[z] = true; forestGates(); S.maxZone4 = Math.max(S.maxZone4 | 0, Math.min(4, z + 1));
+  const b = G.bosses[z]; if (b && !b.dead) { b.dead = true; forestPurifyFx(b); }
+  for (const e of G.enemies) if (!e.dead && !e.dummy && e.z === z) { e.dead = true; forestPurifyFx(e); }
+  refreshStats(); forestPetsGen(); save();
+  const pen = Math.round((1 - FOREST_EL[forestRits()]) * 100);
+  if (forestRits() >= 4) banner('🌸 Лес снова дышит!', `Миазмы отступили · стихийный урон −${pen}% навсегда, крит. урон +90%`);
+  else banner('⛩ Зона очищена!', `Миазмы слабеют: стихийный урон −${pen}% · путь дальше открыт`);
+  SFX.up(); addShake(4);
+}
+function forestRitKey() { /* E у святилища: начать ритуал; во время сценки — ускорить */
+  if (S.loc !== LOC_FOREST) return;
+  if (G.rit) { G.ritFast = true; return; }
+  for (const s of WORLD.shrines) if (dist(hero.x, hero.y, s.x, s.y) < 120 && forestShrineReady(s.z)) { forestRitStart(s.z); return; }
+}
+// ---------- Мирные зверушки очищенных зон (идея Сони) ----------
+const FOREST_PETS = ['deer', 'deer', 'rabbit', 'rabbit', 'bruiser', 'gunner', 'ninja', 'caster', 'shaman'];
+function forestPetsGen() {
+  G.fPets = [];
+  if (S.loc !== LOC_FOREST || S.forest.pass) return;
+  const n = GFX.level ? 10 : 4;
+  for (let z = 1; z <= 4; z++) {
+    if (!S.forest.rit[z]) continue; const Z = ZONES[z], A = WORLD.arenas[z - 1];
+    G.fPets.push({ kind: 'boss', z, x: A.x, y: A.y, hx: A.x, hy: A.y, t: rand(TAU), face: -1, still: true });
+    for (let i = 0; i < n; i++) {
+      for (let tries = 0; tries < 12; tries++) {
+        const x = rand(Z.x0 + 200, Z.x1 - 200), st = pick(WORLD.streets), y = rand(st.y0 + 70, st.y1 - 70);
+        if (pointBlocked(x, y, 24)) continue;
+        G.fPets.push({ kind: pick(FOREST_PETS), z, x, y, hx: x, hy: y, tx: x, ty: y, t: rand(TAU), face: 1, cd: 0 }); break;
+      }
+    }
+  }
+}
+function forestPetsTick(dt) {
+  const L = G.fPets; if (!L) return;
+  for (const p of L) {
+    p.t += dt; if (p.still) continue;
+    if (p.met && p.kind === 'zebra') { p.x += 90 * dt * p.face; continue; }
+    const d = dist(p.x, p.y, p.tx, p.ty);
+    if (d < 6 || Math.random() < dt * 0.15) { p.tx = clamp(p.hx + rand(-220, 220), ZONES[p.z].x0 + 60, ZONES[p.z].x1 - 60); p.ty = p.hy + rand(-120, 120); }
+    else { const sp = p.kind === 'rabbit' ? 70 : 40, nx = p.x + (p.tx - p.x) / d * sp * dt, ny = p.y + (p.ty - p.y) / d * sp * dt; if (!pointBlocked(nx, ny, 10)) { p.face = p.tx >= p.x ? 1 : -1; p.x = nx; p.y = ny; } else { p.tx = p.x; p.ty = p.y; } }
+    if (p.cd > 0) p.cd -= dt;
+    if (!hero.dead && dist(p.x, p.y, hero.x, hero.y) < 70) {
+      if (p.kind === 'zebra' && !p.met) { p.met = true; p.face = hero.x < p.x ? 1 : -1; S.forest.zebra = (S.forest.zebra | 0) + 1; toast('🦓 Полосатый дух! Лесная зебра подарила тебе венок сакуры'); SFX.up(); burst(p.x, p.y - 30, 18, '255,183,213', 140, 0.8, 3, 'glow'); save(); }
+      else if (p.cd <= 0) { p.cd = 3; p.hop = 0.5; P('glow', p.x, p.y - 40, 0, -40, 0.8, 5, '255,140,190'); }
+    }
+    if (p.hop > 0) p.hop -= dt;
+  }
+  G.fPets = L.filter(p => !(p.kind === 'zebra' && p.met && Math.abs(p.x - p.hx) > 900));
+}
+function forestZebraTry(z) { /* пасхалка: 1% при входе в мирную зону */
+  if (!forestCalm(z) || !G.fPets || Math.random() >= (G.zebraP || 0.01)) return;
+  const x = clamp(hero.x + 320, ZONES[z].x0 + 80, ZONES[z].x1 - 80), y = hero.y + rand(-60, 60);
+  G.fPets.push({ kind: 'zebra', z, x, y, hx: x, hy: y, tx: x, ty: y, t: 0, face: -1, cd: 0 });
+}
+function drawForestPet(ctx, p, t) {
+  if (p.kind === 'boss') { /* очищенный босс зоны — мирный, дремлет */
+    ctx.save(); ctx.translate(p.x, p.y + Math.sin(t * 1.2 + p.t) * 2); ctx.scale(1.7 * p.face, 1.7); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    BOSS_DRAW['5-' + p.z](ctx, { anim: 0, state: 'move', face: 1, spawnT: 1 }, t, c => c); ctx.restore();
+    ctx.font = '700 16px "Segoe UI",sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = 'rgba(230,220,255,0.8)'; ctx.fillText('z', p.x + 30, p.y - 120 - (t * 12 % 20)); ctx.fillText('z', p.x + 44, p.y - 140 - ((t * 12 + 10) % 20));
+    return;
+  }
+  const hop = p.hop > 0 ? Math.sin((0.5 - p.hop) * Math.PI * 2) * 8 : 0;
+  ctx.save(); ctx.translate(0, -Math.max(0, hop)); drawCritter(ctx, p.kind, p.x, p.y, p.face, p.still ? 0 : (dist(p.x, p.y, p.tx, p.ty) > 6 ? p.t : 0)); ctx.restore();
+}
+function forestStep(dt) { /* из forestTick: ритуал по месту, мирные зоны, святилище — безопасный круг */
+  if (G.rit) return;
+  const z = Math.max(0, zoneAt(hero.x));
+  if (z !== G.fZone) { G.fZone = z; forestZebraTry(z); }
+  if (G.autoHunt && z >= 1 && forestCalm(z)) { toggleAuto(false); toast('🌸 Лес здесь спокоен · проход в миазмы — у Рунного Алтаря (скоро)'); }
+  for (const s of WORLD.shrines) {
+    for (const e of G.enemies) { if (e.dead || e.boss || e.dummy) continue; const dx = e.x - s.x, dy = e.y - s.y, d = Math.hypot(dx, dy); if (d < 140 && d > 0.1) { e.x = s.x + dx / d * 140; e.y = s.y + dy / d * 140; } }
+    if (dist(hero.x, hero.y, s.x, s.y) < 100 && forestShrineReady(s.z) && !G.autoHunt && !hero.moving) { G.ritHold = (G.ritHold || 0) + dt; if (G.ritHold >= 1) forestRitStart(s.z); return; }
+  }
+  G.ritHold = 0;
 }
 // ---------- Боссы Леса: временный облик (большой лесной дух с короной из мха) — свои рисунки и умения в этапах 3–4 ----------
 const FOREST_BOSS_TYPE = { 1: 'ninja', 2: 'bruiser', 3: 'gunner', 4: 'yokai' };
@@ -9629,6 +9757,8 @@ function runCmd(line) {
     case 'loc': { const l = has ? clamp(n | 0, 1, 3) : (S.loc % 3) + 1; if (l >= 2) S.unlock2 = true; if (l === 3) S.unlock3 = true; travelTo(l); clog(`Локация: ${LOCS[l].name}`, 'ok'); break; }
     case 'forest': { S.unlock2 = S.unlock3 = S.unlock4 = true; S.bossKills = S.bossKills.map(k => Math.max(1, k)); S.bossKills2 = S.bossKills2.map(k => Math.max(1, k)); S.bossKills3 = S.bossKills3.map(k => Math.max(1, k)); if (S.tower) S.tower.unlocked = true; travelTo(LOC_FOREST); clog('🌸 Лес открыт (пропуск в консоли не нужен)', 'ok'); break; }
     case 'fk': { if (S.loc !== LOC_FOREST) return clog('Только в Лесу', 'err'); const z = Math.max(1, zoneAt(hero.x)); S.forest.k[z] = clamp(has ? n | 0 : FOREST.RIT_K, 0, FOREST.RIT_K); clog(`Очищено в зоне ${z}: ${S.forest.k[z]}`, 'ok'); break; }
+    case 'ritual': { if (S.loc !== LOC_FOREST) return clog('Только в Лесу', 'err'); const z = has ? clamp(n | 0, 1, 4) : Math.max(1, zoneAt(hero.x)); S.forest.k[z] = FOREST.RIT_K; S.bossKills4[z - 1] = Math.max(1, S.bossKills4[z - 1]); if (a1 === 'now' || !has) forestRitDone(z); clog(`⛩ Зона ${z}: ритуал проведён`, 'ok'); break; }
+    case 'zebra': G.zebraP = 1; forestZebraTry(Math.max(1, zoneAt(hero.x))); G.zebraP = 0.01; clog('🦓 Полосатый дух — если зона мирная', 'ok'); break;
     case 'unlock3': S.unlock2 = true; S.unlock3 = true; S.bossKills = S.bossKills.map(k => Math.max(1, k)); S.bossKills2 = S.bossKills2.map(k => Math.max(1, k)); clog('Горный пик открыт', 'ok'); break;
     case 'dew': S.dew = (S.dew || 0) + (has ? n : 50); clog(`💧 = ${S.dew}`, 'ok'); if (G.treeOpen) renderTree(); break;
     case 'items': for (const k in ITEMS) S.inv[k] = invN(k) + (has ? n : 5); clog('Предметы добавлены', 'ok'); break;
@@ -9923,6 +10053,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyE' && G.inForgeCircle && !G.forgeOpen) openForge();
   if (e.code === 'KeyE' && G.inBoardCircle && !G.boardOpen) openBoard();
   if (e.code === 'KeyE' && G.inPortal) tryTravel();
+  if (e.code === 'KeyE') forestRitKey();
   if (e.code === 'KeyU') toggleSoul();
   if (e.code === 'KeyM') { S.muted = !S.muted; toast(S.muted ? '🔇 Звук выключен' : '🔊 Звук включён'); save(); }
   if (e.code === 'KeyT') toggleAuto();
@@ -10005,7 +10136,7 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 function init() {
-  loadSave(); setupLocation(S.loc || 1); refreshStats(); hero.hp = ST.maxHp; hero.shield = ST.shieldMax; resize(); vInit(); updateMidasTag();
+  loadSave(); setupLocation(S.loc || 1); refreshStats(); forestPetsGen(); hero.hp = ST.maxHp; hero.shield = ST.shieldMax; resize(); vInit(); updateMidasTag();
   clog('Neon Ronin · чит-консоль. Набери help для списка команд.');
   setInterval(save, 5000);
   requestAnimationFrame(frame);
