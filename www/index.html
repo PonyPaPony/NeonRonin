@@ -739,10 +739,10 @@ const ZONES5 = [
   { name: 'Святилище Сакуры', short: 'Святилище', x0: 0, x1: 1000, safe: true, g0: '#0d1410', g1: '#141f18', neon: ['#ffb7d5', '#9dffb8'], roof: '#1a2a20', mini: '#ff9ac8' },
   { name: 'Бамбуковая роща · Шёпот ветра', short: 'Роща', x0: 1000, x1: 4750, lvl: 1, hpM: 4e6, dmgM: 260000, goldM: 250000, xpM: 5200, soulV: 170, count: 26, elite: 0.12, def: 0.45, eva: 0.10,
     mobs: ['bruiser', 'bruiser', 'gunner', 'ninja'], g0: '#0b140f', g1: '#122018', neon: ['#9dffb8', '#ffb7d5', '#d8ff8a', '#7fe0ff'], roof: '#173020', mini: '#9dffb8',
-    boss: { name: 'Камаитати, сёстры-ласки', kind: 'ninja', col: '#2f5a40', col2: '#9dffb8', attacks: ['charge', 'ring', 'slam', 'barrage'], souls: 5000, gold: 80e6, hpX: 1.35, dmgX: 2.6 } },
+    boss: { name: 'Камаитати, сёстры-ласки', kind: 'ninja', col: '#2f5a40', col2: '#9dffb8', attacks: ['kdash', 'kgust', 'ktorn'], souls: 5000, gold: 80e6, hpX: 1.35, dmgX: 2.6 } },
   { name: 'Каменная падь · Мшистые валуны', short: 'Падь', x0: 4750, x1: 8500, lvl: 2, hpM: 9.5e6, dmgM: 480000, goldM: 450000, xpM: 7500, soulV: 210, count: 27, elite: 0.14, def: 0.5, eva: 0.12,
     mobs: ['bruiser', 'gunner', 'ninja', 'caster'], g0: '#0d1311', g1: '#16201b', neon: ['#b8f07a', '#7fe0ff', '#ffb7d5', '#e8d890'], roof: '#1c2c22', mini: '#b8f07a',
-    boss: { name: 'Дайдаработчи, горный великан', kind: 'bruiser', col: '#4a5a44', col2: '#b8f07a', attacks: ['slam', 'nova', 'charge', 'ring'], souls: 8000, gold: 160e6, hpX: 1.8, dmgX: 3.0 } },
+    boss: { name: 'Дайдаработчи, горный великан', kind: 'bruiser', col: '#4a5a44', col2: '#b8f07a', attacks: ['dstep', 'dboulder', 'dbreath', 'dstep'], souls: 8000, gold: 160e6, hpX: 1.8, dmgX: 3.0 } },
   { name: 'Криптомериевый склон · Гнёзда тэнгу', short: 'Склон', x0: 8500, x1: 12250, lvl: 3, hpM: 22e6, dmgM: 850000, goldM: 800000, xpM: 10500, soulV: 260, count: 28, elite: 0.16, def: 0.55, eva: 0.14,
     mobs: ['bruiser', 'gunner', 'ninja', 'caster', 'shaman'], g0: '#0b1112', g1: '#121c1e', neon: ['#8fd0ff', '#c6a6ff', '#9dffb8', '#ffb7d5'], roof: '#16262a', mini: '#8fd0ff',
     boss: { name: 'Содзёбо, отшельник с чёрными крыльями', kind: 'gunner', col: '#1c2030', col2: '#8fd0ff', attacks: ['barrage', 'charge', 'ring', 'slam', 'nova'], souls: 12000, gold: 300e6, hpX: 1.1, dmgX: 3.2 } },
@@ -2176,12 +2176,13 @@ function killEnemy(e) {
   if (e.tower) { towerOnKill(e); return; }
   if (e.wb || e.wbBoss) { wbOnKill(e); return; }
   if (e.boss) {
+    if (bossGrpAlive(e)) { forestSisterDown(e); return; } /* трио Камаитати: награда — за последнюю сестру */
     for (let i = 0; i < 14; i++) dropLoot('gold', e.x, e.y, Math.round(e.gold / 14));
     const n = Math.min(e.souls, 10); for (let i = 0; i < n; i++) dropLoot('soul', e.x, e.y, Math.round(e.souls / n));
     for (let i = 0; i < 2 + e.z + (e.loc === LOC_FOREST ? 12 : e.loc === 3 ? 8 : e.loc === 2 ? 4 : 0); i++) dropLoot('jade', e.x, e.y, 1);
     vShardDrop(e);
     G.bossTimers[e.z] = 45; bossKillsArr()[e.z - 1]++; if (S.wb) wbUniqSync(); vEvent('boss'); checkUnlock(); addShake(16); G.hitStop = 0.14; flashScreen(0.18); SFX.boom();
-    banner('БОСС ПОВЕРЖЕН', `${e.name} · +${e.souls} ◆ душ · +¥${fmt(e.gold)}`); save();
+    banner(e.loc === LOC_FOREST ? '⛩ ХРАНИТЕЛЬ ОЧИЩЕН' : 'БОСС ПОВЕРЖЕН', `${e.loc === LOC_FOREST ? ZONES[e.z].boss.name : e.name} · +${e.souls} ◆ душ · +¥${fmt(e.gold)}`); save();
   } else {
     const n = randi(1, 3); for (let i = 0; i < n; i++) dropLoot('gold', e.x, e.y, Math.max(1, Math.round(e.gold * (e.elite ? 1 + (PFX.eliteGold || 0) : 1) / n)));
     if (e.elite || Math.random() < 0.025 * ST.luck * (ST.vDrop || 1)) dropLoot('soul', e.x, e.y, (ZONES[e.z].soulV || e.z) * (e.elite ? 2 : 1));
@@ -2336,9 +2337,10 @@ function updateBoss(e, dt, dx, dy, d, canSee) {
   }
   if (!e.engaged) { e.engaged = true; SFX.warn(); }
   if (e.onmyo) onmyoTick(e, dt);
+  if (e.ftick) forestBossTick(e, dt, dx, dy, d);
   e.face = dx >= 0 ? 1 : -1;
   if (e.state === 'move') {
-    if (d > 150 && da < (e.tower ? 1500 : 650)) moveEnemy(e, dx / d, dy / d, e.speed, dt); // босс башни преследует по всей арене
+    if (d > 150 && da < (e.tower ? 1500 : 650) && !e.noChase) moveEnemy(e, dx / d, dy / d, e.speed, dt); // босс башни преследует по всей арене
     if (e.cd <= 0 && d < 680) { let a = pick(e.attacks); if (a === e.lastAtk) a = pick(e.attacks); e.lastAtk = a; bossAttack(e, a, dx, dy, d); }
   } else if (e.state === 'windup') { e.t += dt; if (e.t > 3.5) e.state = 'move'; }
   else if (e.state === 'recover') { e.t -= dt; if (e.t <= 0) e.state = 'move'; }
@@ -2349,6 +2351,7 @@ function bossAttack(e, kind, dx, dy, d) {
   const done = (rec = 0.5) => { e.state = 'recover'; e.t = rec; e.cd = rand(1.3, 2.0) * (rage ? 0.7 : 1); };
   e.state = 'windup'; e.t = 0; SFX.warn();
   if (bossAttack3(e, kind, ang, done)) return;
+  if (bossAttack5(e, kind, ang, done)) return;
   if (kind === 'slam') {
     const n = 1 + z + (rage ? 1 : 0) + (e.loc === 3 || e.loc === LOC_FOREST ? 2 : e.loc === 2 ? 1 : 0);
     for (let i = 0; i < n; i++) {
@@ -2562,8 +2565,8 @@ function updateSpawns(dt) {
   for (let z = 1; z <= 4; z++) {
     if (G.bossTimers[z] > 0) G.bossTimers[z] -= dt;
     const b = G.bosses[z], A = WORLD.arenas[z - 1];
-    if ((!b || b.dead) && G.bossTimers[z] <= 0 && !hero.dead && !forestCalm(z) && dist(hero.x, hero.y, A.x, A.y) < 950) {
-      const nb = makeBoss(z); G.bosses[z] = nb; G.enemies.push(nb); burst(nb.x, nb.y - 40, 30, '40,30,50', 160, 1, 20, 'smoke');
+    if ((!b || (b.dead && !bossGrpAlive(b))) && G.bossTimers[z] <= 0 && !hero.dead && !forestCalm(z) && dist(hero.x, hero.y, A.x, A.y) < 950) {
+      const nb = makeBoss(z); G.bosses[z] = nb; G.enemies.push(nb); forestBossInit(nb); burst(nb.x, nb.y - 40, 30, '40,30,50', 160, 1, 20, 'smoke');
       banner('⚠ ' + nb.name, nb.aura ? (auraWeak(nb) ? 'Аура Тэнгу подавляет тебя: нужно ≥60% души' : 'Твоя душа сильна — Аура Тэнгу не действует') : 'Босс района · следи за красными зонами'); SFX.warn();
     }
   }
@@ -4212,13 +4215,13 @@ function drawHUD(ctx, sw, sh, t) {
   if (hudTm.length) { ctx.font = '700 12px "Segoe UI",sans-serif'; ctx.fillStyle = '#d9a8ff'; ctx.fillText('試 Испытание: ' + hudTm.map(id => TRIAL_MODS[id].icon + ' ' + TRIAL_MODS[id].short).join(' · '), sw / 2, 68); }
   }
   // босс
-  let boss = null; for (const z of [1, 2, 3, 4]) { const b = G.bosses[z]; if (b && !b.dead && b.engaged && dist(b.x, b.y, hero.x, hero.y) < 1100) boss = b; }
+  let boss = null; for (const z of [1, 2, 3, 4]) { const b = bossRef(G.bosses[z]); if (b && !b.dead && b.engaged && dist(b.x, b.y, hero.x, hero.y) < 1100) boss = b; }
   if (boss) {
     const w = Math.min(560, sw - 420), x = sw / 2 - w / 2, y = inT ? (G.tw && S.tower.run && S.tower.run.mods.length ? 104 : 86) : hudTm.length ? 84 : 66;
     glass(ctx, x - 12, y - 6, w + 24, 46, 12);
-    ctx.font = '700 13px "Segoe UI",sans-serif'; ctx.fillStyle = boss.col2; ctx.fillText(`☠ ${boss.name}${boss.hp < boss.maxHp * 0.5 ? ' · ЯРОСТЬ' : ''}${boss.aura ? (auraWeak(boss) ? ' · АУРА ТЭНГУ: урон −55% (нужно 60% души)' : ' · аура подавлена душой') : ''}`, sw / 2, y + 7);
+    ctx.font = '700 13px "Segoe UI",sans-serif'; ctx.fillStyle = boss.col2; ctx.fillText(`☠ ${boss.grp ? ZONES[boss.z].boss.name + ` · сестёр: ${boss.grp.filter(o => !o.dead).length}` : boss.name}${bossHpFrac(boss) < 0.5 ? ' · ЯРОСТЬ' : ''}${boss.aura ? (auraWeak(boss) ? ' · АУРА ТЭНГУ: урон −55% (нужно 60% души)' : ' · аура подавлена душой') : ''}`, sw / 2, y + 7);
     ctx.fillStyle = 'rgba(0,0,0,0.55)'; rr(ctx, x, y + 18, w, 12, 6); ctx.fill();
-    g = ctx.createLinearGradient(x, 0, x + w, 0); g.addColorStop(0, '#ff2d55'); g.addColorStop(1, boss.col2); ctx.fillStyle = g; rr(ctx, x, y + 18, Math.max(6, w * boss.hp / boss.maxHp), 12, 6); ctx.fill();
+    g = ctx.createLinearGradient(x, 0, x + w, 0); g.addColorStop(0, '#ff2d55'); g.addColorStop(1, boss.col2); ctx.fillStyle = g; rr(ctx, x, y + 18, Math.max(6, w * bossHpFrac(boss)), 12, 6); ctx.fill();
   }
   // мини-карта
   if (!inT) {
@@ -6072,7 +6075,7 @@ function travelTo(loc) {
   if (loc <= 3) setTimeout(() => vLocEvent(loc), 1500);
   if (loc === 3 && S.tower && !S.tower.unlocked) { S.tower.unlocked = true; setTimeout(() => toast('魔 В портале открылась вкладка <b>Башня демонов</b>'), 3600); }
   closeForge(); closeBoard(); closeShop(); closeTravel(); if (G.soulOpen) toggleSoul(false); if (G.treeOpen) toggleTree(false); G.inForgeCircle = G.inBoardCircle = G.inShopCircle = false; G.oniSuperT = 0; closePets(); G.inNurseryCircle = false; G.petShots = []; G.pet = null; G.goldRush = 0; G.petStance = 0;
-  setupLocation(loc); G.rit = null; G.fRun = []; G.fZone = -1; if (loc !== LOC_TOWER && loc !== LOC_WB) refreshStats(); forestPetsGen();
+  setupLocation(loc); G.rit = null; G.fRun = []; G.fTorn = []; G.fPud = []; G.fRocks = []; G.fLines = []; G.fWind = null; G.fZone = -1; if (loc !== LOC_TOWER && loc !== LOC_WB) refreshStats(); forestPetsGen();
   G.shellN = 0; G.inVillageCircle = false; G.shadeCrit = 0; if (G.breathT) G.breathT = 1e-9; // Панцирь, круг Ратуши, Тень и «Второе дыхание» — заново в каждой локации (щит дыхания срежется в следующем кадре)
   G.enemies.length = 0; G.loot.length = 0; G.telegraphs.length = 0; G.eprojectiles.length = 0; G.waves.length = 0; G.particles.length = 0; G.texts.length = 0;
   G.bosses = [null, null, null, null, null]; G.bossTimers = [0, 0, 0, 0, 0]; G.curZone = -1; G.autoHunt = false; G.autoAnchor = null;
@@ -9320,7 +9323,7 @@ function forestGenExtra() { /* из genWorld: святилища у начала
 function forestOnKill(e) {
   if (e.loc !== LOC_FOREST || e.tower || e.dummy) return;
   const F = S.forest; if (!F) return;
-  F.n += e.boss ? FOREST.BOSS_N : 1;
+  F.n += e.boss ? (e.grp ? Math.round(FOREST.BOSS_N / 3) : FOREST.BOSS_N) : 1;
   const z = e.z | 0; if (z >= 1 && z <= 4 && !F.rit[z]) F.k[z] = Math.min(FOREST.RIT_K, F.k[z] + 1);
 }
 // ---------- Очищение вместо смерти: мягкий свет и убегающий зверёк (без белого, без вспышек) ----------
@@ -9334,7 +9337,7 @@ function forestPurifyFx(e) {
   G.fRun.push({ x: e.x, y: e.y, vx: Math.cos(a) * 170, vy: Math.sin(a) * 120, kind: e.type, t: 0, seed: Math.random() * 10 });
 }
 function forestTick(dt) {
-  forestStep(dt); forestPetsTick(dt);
+  forestStep(dt); forestPetsTick(dt); forestBossWorld(dt);
   const R = G.fRun; if (!R || !R.length) return;
   for (const r of R) { r.t += dt; r.x += r.vx * dt; r.y += r.vy * dt; }
   G.fRun = R.filter(r => r.t < 1.5);
@@ -9427,6 +9430,7 @@ function drawForestShrine(ctx, o, t) { /* святилище зоны (хоко�
 }
 function drawForestMist(ctx, v, t) { /* туман миазмов по зонам и ворота миазмов (мягко, без мерцаний) */
   if (WORLD.theme !== 'forest') return;
+  drawForestBossFx(ctx, t);
   const H = CFG.WORLD_H;
   for (let z = 1; z <= 4; z++) {
     const Z = ZONES[z], x0 = Math.max(Z.x0, v.x0), x1 = Math.min(Z.x1, v.x1); if (x0 >= x1) continue;
@@ -9659,8 +9663,10 @@ function forestZebraTry(z) { /* пасхалка: 1% при входе в мир
 }
 function drawForestPet(ctx, p, t) {
   if (p.kind === 'boss') { /* очищенный босс зоны — мирный, дремлет */
-    ctx.save(); ctx.translate(p.x, p.y + Math.sin(t * 1.2 + p.t) * 2); ctx.scale(1.7 * p.face, 1.7); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    BOSS_DRAW['5-' + p.z](ctx, { anim: 0, state: 'move', face: 1, spawnT: 1 }, t, c => c); ctx.restore();
+    const sc = BOSS_SC['5-' + p.z] * 0.8, roles = p.z === 1 ? ['push', 'cut', 'heal'] : [null];
+    roles.forEach((role, i) => { const ox = p.z === 1 ? Math.cos(t * 0.8 + i * 2.1) * 70 : 0, oy = p.z === 1 ? Math.sin(t * 0.8 + i * 2.1) * 30 : 0; ctx.save(); ctx.translate(p.x + ox, p.y + oy + Math.sin(t * 1.2 + p.t + i) * 2); ctx.scale(sc * (p.z === 1 ? (Math.sin(t * 0.8 + i * 2.1) > 0 ? -1 : 1) : p.face), sc); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      BOSS_DRAW['5-' + p.z](ctx, { anim: p.z === 1 ? t * 8 : 0, state: 'move', face: 1, spawnT: 1, calm: true, role }, t, c => c); ctx.restore(); });
+    if (p.z === 1) return;
     ctx.font = '700 16px "Segoe UI",sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = 'rgba(230,220,255,0.8)'; ctx.fillText('z', p.x + 30, p.y - 120 - (t * 12 % 20)); ctx.fillText('z', p.x + 44, p.y - 140 - ((t * 12 + 10) % 20));
     return;
   }
@@ -9678,9 +9684,170 @@ function forestStep(dt) { /* из forestTick: ритуал по месту, ми
   }
   G.ritHold = 0;
 }
+// ---------- Этап 3: боссы Леса 1–2 — Камаитати (три сестры-ласки) и Дайдаработчи (горный великан) ----------
+const KAMA = { push: { name: 'Толкушка', scarf: '#e0505a', attacks: ['kdash', 'kgust', 'ktorn'] }, cut: { name: 'Чиркушка', scarf: '#4a8ae0', attacks: ['kdash', 'kdash', 'ktorn'] }, heal: { name: 'Лечилка', scarf: '#5ac070', attacks: ['ktorn'] } };
+function forestBossInit(b) { /* из updateSpawns: собрать боссов Леса */
+  if (b.loc !== LOC_FOREST || b.tower) return;
+  b.ftick = true; b.tArm0 = b.tArm || 1;
+  if (b.z === 1) {
+    const A = b.arena, grp = [b];
+    for (const role of ['cut', 'heal']) { const s = makeBoss(1); s.x = A.x + (role === 'cut' ? -90 : 0); s.y = A.y + (role === 'cut' ? 60 : -80); grp.push(s); G.enemies.push(s); }
+    ['push', 'cut', 'heal'].forEach((role, i) => { const s = grp[i]; s.role = role; s.name = `Камаитати · ${KAMA[role].name}`; s.attacks = KAMA[role].attacks; s.grp = grp; s.ftick = true; s.tArm0 = s.tArm || 1; s.maxHp /= 3; s.hp = s.maxHp; s.r = 24; s.speed = 120; s.rib = null; s.healCd2 = 3; });
+    grp[2].noChase = true;
+  } else if (b.z === 2) { b.r = 50; b.speed = 50; b.giant = true; }
+}
+const bossRef = b => b && b.grp ? (b.grp.find(o => !o.dead) || b) : b; /* для полоски на HUD: живая сестра трио */
+function bossHpFrac(b) { if (!b.grp) return b.hp / b.maxHp; let h = 0, m = 0; for (const o of b.grp) { m += o.maxHp; h += o.dead ? 0 : Math.max(0, o.hp); } return m ? h / m : 0; }
+const bossGrpAlive = b => !!(b && b.grp && b.grp.some(o => !o.dead));
+function forestSisterDown(e) { /* одна из сестёр очищена, остальные «волнуются» (откат ×0,85) */
+  forestPurifyFx(e); toast(`⛩ ${KAMA[e.role].name} очищена — сёстры волнуются`);
+  if (e.role === 'heal' && e.grp.filter(o => o.dead).length === 1) S.forest.healFirst = true;
+  for (const o of e.grp) if (!o.dead) o.worry = true;
+}
+function forestKnock(px, py, dist0) { /* отбросить героиню от точки (без прохода сквозь стены) */
+  const dx = hero.x - px, dy = hero.y - py, d = Math.hypot(dx, dy) || 1, n = 8;
+  for (let i = 0; i < n; i++) { hero.x += dx / d * dist0 / n; hero.y += dy / d * dist0 / n; resolveRects(hero, hero.r); }
+}
+function bossAttack5(e, kind, ang, done0) { /* умения боссов Леса; true — атака обработана */
+  if (e.loc !== LOC_FOREST) return false;
+  const done = (rec = 0.5) => { done0(rec); if (e.worry) e.cd *= 0.85; }, rage = e.hp < e.maxHp * 0.5;
+  if (kind === 'kdash') {
+    const len = 520; SFX.warn();
+    addTele({ type: 'rect', x: e.x, y: e.y, ang, len, w: 70, dur: 0.8, owner: e, col: '170,255,210', onFire: () => { e.state = 'dash'; e.t = 0.3; e.dvx = Math.cos(ang) * len / 0.3; e.dvy = Math.sin(ang) * len / 0.3; e.dashHit = false; e.cd = rand(1.4, 2.1) * (rage ? 0.7 : 1) * (e.worry ? 0.85 : 1); SFX.dash(); } });
+    if (rage && e.role === 'cut') { const px = -Math.sin(ang), py = Math.cos(ang), cx = hero.x + px * 260, cy = hero.y + py * 260; addTele({ type: 'rect', x: cx, y: cy, ang: Math.atan2(-py, -px), len: 520, w: 70, dur: 1.0, dmg: e.dmg, owner: e, col: '170,255,210' }); }
+    return true;
+  }
+  if (kind === 'kgust') {
+    addTele({ type: 'cone', x: e.x, y: e.y, ang, r: 240, arc: 1.75, dur: 0.7, owner: e, col: '200,240,255', follow: true, onFire: () => { const o = { type: 'cone', x: e.x, y: e.y, ang, r: 240, arc: 1.75 }; if (heroInTele(o)) { damageHero(e.dmg * 0.4, e); forestKnock(e.x, e.y, 160); } done(0.5); } });
+    return true;
+  }
+  if (kind === 'ktorn') {
+    if (!G.fTorn) G.fTorn = [];
+    if (G.fTorn.length < 6) for (let i = 0; i < 3; i++) { const a = ang + (i - 1) * 0.9; G.fTorn.push({ x: e.x + Math.cos(a) * 60, y: e.y + Math.sin(a) * 60, t: 0, tick: 0.5, dmg: e.dmg * 0.35, owner: e, seed: Math.random() * 10 }); }
+    e.state = 'windup'; e.t = 0; done(0.6); return true;
+  }
+  if (kind === 'dstep') { /* шаг великана: цепочка кругов к Аки, следы — лужи */
+    const n = rage ? 4 : 3, dx = Math.cos(ang), dy = Math.sin(ang);
+    for (let i = 0; i < n; i++) { const x = e.x + dx * (130 + i * 150), y = e.y + dy * (130 + i * 150); addTele({ type: 'circle', x, y, r: 100, dur: 1.3 + i * 0.25, dmg: e.dmg, owner: e, big: true, col: '150,200,255', onFire: () => { if (!G.fPud) G.fPud = []; G.fPud.push({ x, y, r: 100, t: 8 }); if (i === n - 1) done(0.7); } }); }
+    return true;
+  }
+  if (kind === 'dboulder') { /* валуны: падают и лежат 12 с — за ними можно спрятаться */
+    const pts = [[hero.x, hero.y], [hero.x + rand(-220, 220), hero.y + rand(-160, 160)], [hero.x + rand(-220, 220), hero.y + rand(-160, 160)]];
+    pts.forEach(([x, y], i) => addTele({ type: 'circle', x, y, r: 90, dur: 1.2 + i * 0.1, dmg: e.dmg, owner: e, col: '200,180,140', onFire: () => { forestRockAdd(x, y); if (i === 2) done(0.6); } }));
+    return true;
+  }
+  if (kind === 'dbreath') { /* горный выдох: широкий конус, за валуном безопасно */
+    addTele({ type: 'cone', x: e.x, y: e.y, ang, r: 520, arc: 2.1, dur: 1.5, owner: e, col: '190,150,255', onFire: () => {
+      const o = { type: 'cone', x: e.x, y: e.y, ang, r: 520, arc: 2.1 };
+      if (heroInTele(o) && !forestRockCover(e.x, e.y, hero.x, hero.y)) damageHero(e.dmg * 2, e);
+      for (let k = 0; k < 14; k++) { const a = ang + rand(-1.05, 1.05); P('smoke', e.x, e.y - 40, Math.cos(a) * 420, Math.sin(a) * 420, 0.7, 18, '150,120,190'); }
+      addShake(6); done(0.9);
+    } });
+    return true;
+  }
+  return false;
+}
+function forestRockAdd(x, y) {
+  if (!G.fRocks) G.fRocks = [];
+  const o = { kind: 'boulder', x: x - 32, y: y - 20, w: 64, h: 34, t: 12 }; G.fRocks.push(o); WORLD.obstacles.push(o); addShake(5);
+  burst(x, y - 10, 12, '120,110,100', 160, 0.6, 10, 'smoke');
+}
+function forestRockCover(x1, y1, x2, y2) { /* есть ли валун на линии «босс → Аки» */
+  if (!G.fRocks) return false;
+  for (const o of G.fRocks) for (let k = 1; k < 20; k++) { const u = k / 20, px = x1 + (x2 - x1) * u, py = y1 + (y2 - y1) * u; if (px > o.x - 6 && px < o.x + o.w + 6 && py > o.y - 20 && py < o.y + o.h + 6) return true; }
+  return false;
+}
+function forestBossTick(e, dt, dx, dy, d) { /* из updateBoss: лекарь трио, фазы 50%, сон великана */
+  if (e.grp) {
+    if (e.role === 'heal') { /* Лечилка держится в стороне и лечит сестёр */
+      const A = e.arena, da = dist(e.x, e.y, A.x, A.y);
+      if (e.state === 'move') { if (d < 260) moveEnemy(e, -dx / d, -dy / d, e.speed, dt); else if (d > 400 && da < 650) moveEnemy(e, dx / d, dy / d, e.speed * 0.7, dt); }
+      e.healCd2 -= dt;
+      if (e.healCd2 <= 0) {
+        e.healCd2 = 6; let best = null;
+        for (const o of e.grp) if (o !== e && !o.dead && o.hp < o.maxHp && dist(o.x, o.y, e.x, e.y) < 360 && !((o.healLock || 0) > G.time)) if (!best || o.hp / o.maxHp < best.hp / best.maxHp) best = o;
+        if (best) { best.healLock = G.time + 3; const hv = best.maxHp * 0.04 * elemHealMul(best); best.hp = Math.min(best.maxHp, best.hp + hv); spawnText(best.x, best.y - 90, '+' + fmt(hv), '#7dff9a', 13); if (!G.fLines) G.fLines = []; G.fLines.push({ a: e, b: best, t: 0.8 }); }
+        else if (e.grp.some(o => o !== e && !o.dead && dist(o.x, o.y, e.x, e.y) >= 360 && o.hp < o.maxHp) && textRoom()) spawnText(e.x, e.y - 90, 'далеко — не дотянуться', '#bfe8c8', 11);
+      }
+    }
+    const g = e.grp; if (!g.kk && bossHpFrac(e) <= 0.5 && e === bossRef(e)) { g.kk = true; G.fWind = { x: hero.x, y: hero.y, t: 0, dur: 2.5, r0: 320, r1: 100, gap: rand(TAU), gw: 0.75, hit: false, grp: g, dmg: e.dmg * 1.4 }; banner('🌀 Кама-кадзэ!', 'Кольцо ветра сжимается — выйди через щель или встань в самый центр'); SFX.warn(); }
+  }
+  if (e.giant) {
+    if (!e.slept && e.hp <= e.maxHp * 0.5) { /* «Сон горы»: корка −60% урона и 4 камешка-кодама */
+      e.slept = true; e.sleepT = 12; e.noChase = true; e.tArm = e.tArm0 * 0.4; e.peb = [];
+      for (let i = 0; i < 4; i++) { const a = i / 4 * TAU, m = makeEnemy('shaman', e.x + Math.cos(a) * 130, e.y + Math.sin(a) * 100, 2, false); m.hp = m.maxHp = e.maxHp * 0.015; m.healCd = 1e9; m.pebble = true; m.cd = 2; e.peb.push(m); G.enemies.push(m); }
+      banner('🪨 Сон горы', 'Великан уснул под каменной коркой · очисти камешки-кодама'); SFX.warn();
+    }
+    if (e.sleepT > 0) {
+      e.sleepT -= dt; e.cd = Math.max(e.cd, 0.3); e.state = 'move';
+      if (e.peb.every(m => m.dead) || e.sleepT <= 0) { e.sleepT = 0; e.wakeT = 3; e.tArm = e.tArm0 * 1.3; banner('💥 Корка треснула!', 'Великан оглушён · урон по нему +30%'); addShake(8); SFX.boom(); burst(e.x, e.y - 60, 24, '160,150,130', 220, 0.8, 10, 'smoke'); }
+    } else if (e.wakeT > 0) { e.wakeT -= dt; e.cd = Math.max(e.cd, 0.3); if (e.wakeT <= 0) { e.tArm = e.tArm0; e.noChase = false; } }
+  }
+}
+function forestBossWorld(dt) { /* из forestTick: смерчи, лужи, валуны, кольцо ветра */
+  if (G.fTorn) {
+    for (const o of G.fTorn) {
+      o.t += dt; const d = dist(o.x, o.y, hero.x, hero.y) || 1; o.x += (hero.x - o.x) / d * 70 * dt; o.y += (hero.y - o.y) / d * 70 * dt; o.tick -= dt;
+      if (o.tick <= 0 && d < 80 && !hero.dead) { o.tick = 0.5; damageHero(o.dmg, o.owner); }
+    }
+    G.fTorn = G.fTorn.filter(o => o.t < 4 && !(o.owner && o.owner.dead));
+  }
+  if (G.fPud) { for (const p of G.fPud) { p.t -= dt; if (!hero.dead && dist(p.x, p.y, hero.x, hero.y) < p.r) hero.slowT = Math.max(hero.slowT || 0, 0.25); } G.fPud = G.fPud.filter(p => p.t > 0); }
+  if (G.fRocks) { for (const o of G.fRocks) o.t -= dt; const gone = G.fRocks.filter(o => o.t <= 0); if (gone.length) { for (const o of gone) { const i = WORLD.obstacles.indexOf(o); if (i >= 0) WORLD.obstacles.splice(i, 1); burst(o.x + o.w / 2, o.y + o.h / 2, 8, '120,110,100', 100, 0.5, 8, 'smoke'); } G.fRocks = G.fRocks.filter(o => o.t > 0); } }
+  if (G.fLines) { for (const l of G.fLines) l.t -= dt; G.fLines = G.fLines.filter(l => l.t > 0); }
+  const W = G.fWind;
+  if (W) {
+    W.t += dt; const R = W.r0 + (W.r1 - W.r0) * clamp(W.t / W.dur, 0, 1), dx = hero.x - W.x, dy = hero.y - W.y, d = Math.hypot(dx, dy);
+    const live = W.grp.filter(o => !o.dead); live.forEach((o, i) => { const a = W.t * 2.4 + i / live.length * TAU; o.x = W.x + Math.cos(a) * R; o.y = W.y + Math.sin(a) * R * 0.9; o.state = 'move'; o.cd = Math.max(o.cd, 0.4); });
+    if (!W.hit && !hero.dead && Math.abs(d - R) < 26) { const da = Math.abs(angDiff(Math.atan2(dy, dx), W.gap)); if (da > W.gw / 2) { W.hit = true; damageHero(W.dmg, live[0] || null); forestKnock(W.x, W.y, 60); } }
+    if (W.t >= W.dur || !live.length) G.fWind = null;
+  }
+}
+function drawForestBossFx(ctx, t) { /* из drawForestMist: смерчи, лужи, валуны, кольцо ветра, ниточки лечения */
+  if (G.fPud) for (const p of G.fPud) { const a = Math.min(1, p.t / 1.5); ctx.fillStyle = `rgba(120,180,240,${0.22 * a})`; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, TAU); ctx.fill(); ctx.strokeStyle = `rgba(170,215,255,${0.4 * a})`; ctx.lineWidth = 2; ctx.stroke(); }
+  if (G.fRocks) for (const o of G.fRocks) { const cx = o.x + o.w / 2, by = o.y + o.h; ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.beginPath(); ctx.ellipse(cx, by, 38, 9, 0, 0, TAU); ctx.fill(); const g = ctx.createLinearGradient(0, by - 56, 0, by); g.addColorStop(0, '#8a8478'); g.addColorStop(1, '#4a463e'); ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(cx, by - 24, 36, 28, 0, 0, TAU); ctx.fill(); ctx.fillStyle = '#5faa52'; ctx.beginPath(); ctx.ellipse(cx - 8, by - 46, 18, 6, -0.2, 0, TAU); ctx.fill(); }
+  if (G.fTorn) for (const o of G.fTorn) { ctx.save(); ctx.translate(o.x, o.y); ctx.strokeStyle = 'rgba(190,255,220,0.55)'; ctx.lineWidth = 3; for (let k = 0; k < 3; k++) { ctx.beginPath(); ctx.ellipse(0, -14 - k * 14, 30 - k * 6, 9 - k, 0, t * 5 + k + o.seed, t * 5 + k + o.seed + 4.4); ctx.stroke(); } ctx.fillStyle = 'rgba(170,255,210,0.12)'; ctx.beginPath(); ctx.arc(0, 0, 80, 0, TAU); ctx.fill(); ctx.restore(); }
+  if (G.fLines) for (const l of G.fLines) { ctx.strokeStyle = `rgba(125,255,154,${0.7 * l.t / 0.8})`; ctx.lineWidth = 3; ctx.setLineDash([6, 6]); line(ctx, l.a.x, l.a.y - 40, l.b.x, l.b.y - 40); ctx.setLineDash([]); }
+  const W = G.fWind;
+  if (W) { const R = W.r0 + (W.r1 - W.r0) * clamp(W.t / W.dur, 0, 1); ctx.strokeStyle = 'rgba(190,255,225,0.6)'; ctx.lineWidth = 18; ctx.beginPath(); ctx.arc(W.x, W.y, R, W.gap + W.gw / 2, W.gap - W.gw / 2 + TAU); ctx.stroke(); ctx.strokeStyle = 'rgba(255,183,213,0.5)'; ctx.lineWidth = 3; ctx.setLineDash([8, 8]); ctx.beginPath(); ctx.arc(W.x, W.y, W.r1, 0, TAU); ctx.stroke(); ctx.setLineDash([]); }
+}
+// ---------- Рисунки: ласка-камаитати и горный великан ----------
+function drawKamaitachi(ctx, e, t, F) {
+  const role = e.role || 'push', calm = !!e.calm, sc = KAMA[role].scarf, run = Math.sin((e.anim || t * 8)) * 2.5;
+  ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.strokeStyle = 'rgba(190,255,225,0.35)'; ctx.lineWidth = 2; for (let k = 0; k < 2; k++) { ctx.beginPath(); ctx.ellipse(-22, -24 - k * 6, 12 + k * 4, 5, 0, t * 6 + k, t * 6 + k + 4); ctx.stroke(); } ctx.restore();
+  ctx.fillStyle = F('#c89a5a'); ctx.beginPath(); ctx.moveTo(-12, -18); ctx.quadraticCurveTo(-30, -14 + run, -34, -32); ctx.quadraticCurveTo(-26, -40, -20, -30); ctx.quadraticCurveTo(-18, -24, -10, -24); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = F('#8a5a2a'); for (const [lx, p] of [[-8, 1], [8, -1]]) ctx.fillRect(lx - 2, -9 + run * p * 0.4, 4, 9);
+  ctx.fillStyle = F('#d8a868'); ctx.beginPath(); ctx.ellipse(0, -17, 16, 7.5, -0.1, 0, TAU); ctx.fill();
+  ctx.fillStyle = F('#f2e2c0'); ctx.beginPath(); ctx.ellipse(7, -14, 7.5, 4, 0, 0, TAU); ctx.fill();
+  if (!calm) mSpots(ctx, [[-5, -19, 2.6], [3, -21, 2]]);
+  ctx.fillStyle = F('#d8a868'); ctx.beginPath(); ctx.arc(15, -25, 7.5, 0, TAU); ctx.fill(); ctx.beginPath(); ctx.moveTo(11, -30); ctx.lineTo(12, -36); ctx.lineTo(15.5, -31); ctx.fill();
+  ctx.fillStyle = F('#f2e2c0'); ctx.beginPath(); ctx.ellipse(19.5, -23, 3.6, 2.6, 0, 0, TAU); ctx.fill(); ctx.fillStyle = '#2a1a12'; ctx.beginPath(); ctx.arc(22.5, -24, 1, 0, TAU); ctx.fill();
+  if (calm) { ctx.strokeStyle = '#2a1a12'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.arc(16, -27, 1.8, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke(); } else sadEye(ctx, 16, -27);
+  ctx.fillStyle = sc; ctx.beginPath(); ctx.ellipse(10, -20, 6, 3, 0.3, 0, TAU); ctx.fill();
+  ctx.strokeStyle = sc; ctx.lineWidth = 3.5; ctx.beginPath(); ctx.moveTo(8, -20); ctx.quadraticCurveTo(-2, -26 + run, -12, -28 - run * 1.5); ctx.stroke();
+  if (role === 'cut') { ctx.fillStyle = '#e8eef4'; ctx.beginPath(); ctx.moveTo(20, -14); ctx.quadraticCurveTo(28, -14, 26, -6); ctx.quadraticCurveTo(24, -11, 20, -11); ctx.fill(); }
+  if (role === 'heal') { ctx.fillStyle = '#7fcf5a'; ctx.beginPath(); ctx.ellipse(13, -34, 6, 2.5, -0.4, 0, TAU); ctx.fill(); }
+}
+function drawDaidara(ctx, e, t, F) {
+  const calm = !!e.calm, sleep = calm || e.sleepT > 0, step = sleep ? 0 : Math.sin((e.anim || 0)) * 2, eye = calm ? '#ffd080' : '#c08aff';
+  ctx.fillStyle = F('#4a4a42'); ctx.fillRect(-16, -16 + step, 11, 16); ctx.fillRect(6, -16 - step, 11, 16);
+  const g = ctx.createLinearGradient(0, -70, 0, -12); g.addColorStop(0, F('#8a8a7a')); g.addColorStop(1, F('#5a5a4e')); ctx.fillStyle = g;
+  ctx.beginPath(); ctx.moveTo(-26, -16); ctx.quadraticCurveTo(-32, -54, -16, -66); ctx.quadraticCurveTo(0, -72, 16, -66); ctx.quadraticCurveTo(32, -54, 26, -16); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = 'rgba(40,40,30,0.45)'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(-14, -60); ctx.lineTo(-8, -40); ctx.lineTo(-14, -24); ctx.moveTo(12, -58); ctx.lineTo(8, -36); ctx.stroke();
+  ctx.fillStyle = F('#5a5a4e'); ctx.save(); ctx.translate(-26, -50); ctx.rotate(sleep ? 0.9 : 0.3 + Math.sin(t * 2) * 0.05); ctx.fillRect(-5, 0, 10, 26); ctx.restore(); ctx.save(); ctx.translate(26, -50); ctx.rotate(sleep ? -0.9 : -0.3 - Math.sin(t * 2) * 0.05); ctx.fillRect(-5, 0, 10, 26); ctx.restore();
+  ctx.fillStyle = F('#7a7a6a'); ctx.beginPath(); ctx.arc(2, -74, 11, 0, TAU); ctx.fill();
+  ctx.fillStyle = calm ? '#6fbf5a' : '#5a6a48'; ctx.beginPath(); ctx.ellipse(-16, -64, 12, 5, -0.3, 0, TAU); ctx.ellipse(16, -63, 12, 5, 0.3, 0, TAU); ctx.ellipse(2, -84, 9, 3.5, 0, 0, TAU); ctx.fill();
+  if (!calm) mSpots(ctx, [[-10, -44, 4], [10, -30, 3.5], [0, -56, 3]]);
+  if (sleep) { ctx.strokeStyle = '#2a2a22'; ctx.lineWidth = 1.6; line(ctx, -5, -75, -1, -75); line(ctx, 5, -75, 9, -75); }
+  else { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = eye; ctx.beginPath(); ctx.arc(-3, -75, 2.4, 0, TAU); ctx.arc(7, -75, 2.4, 0, TAU); ctx.fill(); elemGlow(ctx, 2, -75, 10, eye, 0.5); ctx.restore(); }
+  if (e.sleepT > 0) { ctx.fillStyle = 'rgba(95,140,80,0.55)'; ctx.beginPath(); ctx.ellipse(0, -44, 34, 32, 0, 0, TAU); ctx.fill(); }
+  if (calm) { ctx.fillStyle = '#ffb7d5'; for (const [fx, fy] of [[-18, -66], [-12, -62], [14, -64], [20, -61]]) { ctx.beginPath(); ctx.arc(fx, fy, 2.4, 0, TAU); ctx.fill(); } ctx.fillStyle = '#6a4a32'; ctx.beginPath(); ctx.ellipse(2, -87, 6, 3, 0, 0, TAU); ctx.fill(); ctx.fillStyle = '#e8a050'; ctx.beginPath(); ctx.arc(4, -91, 2.6, 0, TAU); ctx.fill(); }
+}
+BOSS_DRAW['5-1'] = drawKamaitachi; BOSS_SC['5-1'] = 1.7;
+BOSS_DRAW['5-2'] = drawDaidara; BOSS_SC['5-2'] = 3.0;
 // ---------- Боссы Леса: временный облик (большой лесной дух с короной из мха) — свои рисунки и умения в этапах 3–4 ----------
 const FOREST_BOSS_TYPE = { 1: 'ninja', 2: 'bruiser', 3: 'gunner', 4: 'yokai' };
-for (let z = 1; z <= 4; z++) {
+for (let z = 3; z <= 4; z++) {
   BOSS_DRAW['5-' + z] = (ctx, e, t, F) => {
     ctx.fillStyle = '#4faa5a'; ctx.beginPath(); ctx.ellipse(0, -58, 12, 4, 0, 0, TAU); ctx.fill(); ctx.fillStyle = '#ffb7d5'; for (const cx of [-7, 0, 7]) { ctx.beginPath(); ctx.arc(cx, -61, 2.4, 0, TAU); ctx.fill(); }
     MOB5_DRAW[FOREST_BOSS_TYPE[z]](ctx, e, t, F);
