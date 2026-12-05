@@ -745,10 +745,10 @@ const ZONES5 = [
     boss: { name: 'Дайдаработчи, горный великан', kind: 'bruiser', col: '#4a5a44', col2: '#b8f07a', attacks: ['dstep', 'dboulder', 'dbreath', 'dstep'], souls: 8000, gold: 160e6, hpX: 1.8, dmgX: 3.0 } },
   { name: 'Криптомериевый склон · Гнёзда тэнгу', short: 'Склон', x0: 8500, x1: 12250, lvl: 3, hpM: 22e6, dmgM: 850000, goldM: 800000, xpM: 10500, soulV: 260, count: 28, elite: 0.16, def: 0.55, eva: 0.14,
     mobs: ['bruiser', 'gunner', 'ninja', 'caster', 'shaman'], g0: '#0b1112', g1: '#121c1e', neon: ['#8fd0ff', '#c6a6ff', '#9dffb8', '#ffb7d5'], roof: '#16262a', mini: '#8fd0ff',
-    boss: { name: 'Содзёбо, отшельник с чёрными крыльями', kind: 'gunner', col: '#1c2030', col2: '#8fd0ff', attacks: ['barrage', 'charge', 'ring', 'slam', 'nova'], souls: 12000, gold: 300e6, hpX: 1.1, dmgX: 3.2 } },
+    boss: { name: 'Содзёбо, отшельник с чёрными крыльями', kind: 'gunner', col: '#1c2030', col2: '#8fd0ff', attacks: ['sfan', 'sgust', 'sstaff', 'sfan', 'sdive'], souls: 12000, gold: 300e6, hpX: 1.1, dmgX: 3.2 } },
   { name: 'Болото восьми долин · Логово змея', short: 'Болото', x0: 12250, x1: 16000, lvl: 4, hpM: 50e6, dmgM: 1.5e6, goldM: 1.4e6, xpM: 14500, soulV: 320, count: 30, elite: 0.18, def: 0.6, eva: 0.16,
     mobs: ['bruiser', 'gunner', 'ninja', 'caster', 'shaman', 'yokai', 'yokai'], g0: '#100c14', g1: '#1a1420', neon: ['#d68aff', '#9dffb8', '#ffb7d5', '#7fe0ff'], roof: '#22182a', mini: '#d68aff',
-    boss: { name: 'Ямата-но-Ороти, двенадцатиглавый змей', kind: 'oyabun', col: '#3a2a4a', col2: '#d68aff', attacks: ['slam', 'charge', 'ring', 'nova', 'barrage', 'summon'], souls: 20000, gold: 600e6, hpX: 2.2, dmgX: 2.8 } },
+    boss: { name: 'Ямата-но-Ороти, двенадцатиглавый змей', kind: 'oyabun', col: '#3a2a4a', col2: '#d68aff', attacks: ['oro'], souls: 20000, gold: 600e6, hpX: 2.2, dmgX: 2.8 } },
 ];
 LOCS[LOC_FOREST] = { name: 'Лес Миазмов', name2: 'Цветущий лес', theme: 'forest', seed: 50505121, zones: ZONES5, kanji: ['', '風', '岩', '翼', '蛇'] };
 const ENEMY_NAMES5 = { bruiser: ['Миазменный кабан', 'кабаны'], gunner: ['Тануки-шишкомёт', 'тануки'], ninja: ['Куница-тэн', 'куницы'], caster: ['Болотный каппа', 'каппы'], shaman: ['Хмурый кодама', 'кодамы'], yokai: ['Миазменный огонёк', 'огоньки'] };
@@ -2182,7 +2182,7 @@ function killEnemy(e) {
     for (let i = 0; i < 2 + e.z + (e.loc === LOC_FOREST ? 12 : e.loc === 3 ? 8 : e.loc === 2 ? 4 : 0); i++) dropLoot('jade', e.x, e.y, 1);
     vShardDrop(e);
     G.bossTimers[e.z] = 45; bossKillsArr()[e.z - 1]++; if (S.wb) wbUniqSync(); vEvent('boss'); checkUnlock(); addShake(16); G.hitStop = 0.14; flashScreen(0.18); SFX.boom();
-    banner(e.loc === LOC_FOREST ? '⛩ ХРАНИТЕЛЬ ОЧИЩЕН' : 'БОСС ПОВЕРЖЕН', `${e.loc === LOC_FOREST ? ZONES[e.z].boss.name : e.name} · +${e.souls} ◆ душ · +¥${fmt(e.gold)}`); save();
+    if (e.loc === LOC_FOREST) forestBossKilled(e); banner(e.loc === LOC_FOREST ? '⛩ ХРАНИТЕЛЬ ОЧИЩЕН' : 'БОСС ПОВЕРЖЕН', `${e.loc === LOC_FOREST ? ZONES[e.z].boss.name : e.name} · +${e.souls} ◆ душ · +¥${fmt(e.gold)}`); save();
   } else {
     const n = randi(1, 3); for (let i = 0; i < n; i++) dropLoot('gold', e.x, e.y, Math.max(1, Math.round(e.gold * (e.elite ? 1 + (PFX.eliteGold || 0) : 1) / n)));
     if (e.elite || Math.random() < 0.025 * ST.luck * (ST.vDrop || 1)) dropLoot('soul', e.x, e.y, (ZONES[e.z].soulV || e.z) * (e.elite ? 2 : 1));
@@ -4222,6 +4222,7 @@ function drawHUD(ctx, sw, sh, t) {
     ctx.font = '700 13px "Segoe UI",sans-serif'; ctx.fillStyle = boss.col2; ctx.fillText(`☠ ${boss.grp ? ZONES[boss.z].boss.name + ` · сестёр: ${boss.grp.filter(o => !o.dead).length}` : boss.name}${bossHpFrac(boss) < 0.5 ? ' · ЯРОСТЬ' : ''}${boss.aura ? (auraWeak(boss) ? ' · АУРА ТЭНГУ: урон −55% (нужно 60% души)' : ' · аура подавлена душой') : ''}`, sw / 2, y + 7);
     ctx.fillStyle = 'rgba(0,0,0,0.55)'; rr(ctx, x, y + 18, w, 12, 6); ctx.fill();
     g = ctx.createLinearGradient(x, 0, x + w, 0); g.addColorStop(0, '#ff2d55'); g.addColorStop(1, boss.col2); ctx.fillStyle = g; rr(ctx, x, y + 18, Math.max(6, w * bossHpFrac(boss)), 12, 6); ctx.fill();
+    if (boss.orochi) { ctx.fillStyle = 'rgba(20,10,30,0.7)'; for (let k = 1; k < 12; k++) ctx.fillRect(x + w * k / 12 - 1, y + 18, 2, 12); } /* 12 голов — 12 делений */
   }
   // мини-карта
   if (!inT) {
@@ -6075,7 +6076,7 @@ function travelTo(loc) {
   if (loc <= 3) setTimeout(() => vLocEvent(loc), 1500);
   if (loc === 3 && S.tower && !S.tower.unlocked) { S.tower.unlocked = true; setTimeout(() => toast('魔 В портале открылась вкладка <b>Башня демонов</b>'), 3600); }
   closeForge(); closeBoard(); closeShop(); closeTravel(); if (G.soulOpen) toggleSoul(false); if (G.treeOpen) toggleTree(false); G.inForgeCircle = G.inBoardCircle = G.inShopCircle = false; G.oniSuperT = 0; closePets(); G.inNurseryCircle = false; G.petShots = []; G.pet = null; G.goldRush = 0; G.petStance = 0;
-  setupLocation(loc); G.rit = null; G.fRun = []; G.fTorn = []; G.fPud = []; G.fRocks = []; G.fLines = []; G.fWind = null; G.fZone = -1; if (loc !== LOC_TOWER && loc !== LOC_WB) refreshStats(); forestPetsGen();
+  setupLocation(loc); G.rit = null; G.fRun = []; G.fTorn = []; G.fPud = []; G.fRocks = []; G.fLines = []; G.fWind = null; G.fGale = null; G.fBells = null; G.fTimers = []; G.fZone = -1; if (loc !== LOC_TOWER && loc !== LOC_WB) refreshStats(); forestPetsGen();
   G.shellN = 0; G.inVillageCircle = false; G.shadeCrit = 0; if (G.breathT) G.breathT = 1e-9; // Панцирь, круг Ратуши, Тень и «Второе дыхание» — заново в каждой локации (щит дыхания срежется в следующем кадре)
   G.enemies.length = 0; G.loot.length = 0; G.telegraphs.length = 0; G.eprojectiles.length = 0; G.waves.length = 0; G.particles.length = 0; G.texts.length = 0;
   G.bosses = [null, null, null, null, null]; G.bossTimers = [0, 0, 0, 0, 0]; G.curZone = -1; G.autoHunt = false; G.autoAnchor = null;
@@ -9530,6 +9531,7 @@ function drawMob5Hito(ctx, e, t, F) { /* Миазменный огонёк */
 const MOB5_DRAW = { bruiser: drawMob5Boar, gunner: drawMob5Tanuki, ninja: drawMob5Ten, caster: drawMob5Kappa, shaman: drawMob5Kodama, yokai: drawMob5Hito };
 const MOB5_SC = { bruiser: 1.15, gunner: 1.05, ninja: 1.05, caster: 1.05, shaman: 1, yokai: 1 };
 function drawMob5(ctx, e, t) {
+  if (e.student) { ctx.save(); ctx.globalAlpha = 0.45; ctx.translate(e.x, e.y); ctx.scale(1.3 * e.face, 1.3); drawSojobo(ctx, e, t, c => c); ctx.restore(); return; } /* тень-ученик Содзёбо */
   const appear = Math.min(1, e.spawnT / 0.3), sc = (MOB5_SC[e.type] || 1) * (e.elite ? 1.25 : 1) * (e.bigS || 1) * (0.6 + 0.4 * appear), F = e.flash > 0 ? hitTint : (c => c);
   if (e.elite) elemGlow(ctx, e.x, e.y - 4, 34, '#9dffb8', 0.3);
   if (e.buffT > 0) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.strokeStyle = 'rgba(120,255,150,0.6)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(e.x, e.y, 22 * sc, 8 * sc, 0, 0, TAU); ctx.stroke(); ctx.restore(); }
@@ -9695,6 +9697,7 @@ function forestBossInit(b) { /* из updateSpawns: собрать боссов �
     ['push', 'cut', 'heal'].forEach((role, i) => { const s = grp[i]; s.role = role; s.name = `Камаитати · ${KAMA[role].name}`; s.attacks = KAMA[role].attacks; s.grp = grp; s.ftick = true; s.tArm0 = s.tArm || 1; s.maxHp /= 3; s.hp = s.maxHp; s.r = 24; s.speed = 120; s.rib = null; s.healCd2 = 3; });
     grp[2].noChase = true;
   } else if (b.z === 2) { b.r = 50; b.speed = 50; b.giant = true; }
+  else forestBossInit2(b);
 }
 const bossRef = b => b && b.grp ? (b.grp.find(o => !o.dead) || b) : b; /* для полоски на HUD: живая сестра трио */
 function bossHpFrac(b) { if (!b.grp) return b.hp / b.maxHp; let h = 0, m = 0; for (const o of b.grp) { m += o.maxHp; h += o.dead ? 0 : Math.max(0, o.hp); } return m ? h / m : 0; }
@@ -9710,6 +9713,7 @@ function forestKnock(px, py, dist0) { /* отбросить героиню от 
 }
 function bossAttack5(e, kind, ang, done0) { /* умения боссов Леса; true — атака обработана */
   if (e.loc !== LOC_FOREST) return false;
+  if (bossAttack5b(e, kind, ang, done0)) return true;
   const done = (rec = 0.5) => { done0(rec); if (e.worry) e.cd *= 0.85; }, rage = e.hp < e.maxHp * 0.5;
   if (kind === 'kdash') {
     const len = 520; SFX.warn();
@@ -9783,8 +9787,10 @@ function forestBossTick(e, dt, dx, dy, d) { /* из updateBoss: лекарь т�
       if (e.peb.every(m => m.dead) || e.sleepT <= 0) { e.sleepT = 0; e.wakeT = 3; e.tArm = e.tArm0 * 1.3; banner('💥 Корка треснула!', 'Великан оглушён · урон по нему +30%'); addShake(8); SFX.boom(); burst(e.x, e.y - 60, 24, '160,150,130', 220, 0.8, 10, 'smoke'); }
     } else if (e.wakeT > 0) { e.wakeT -= dt; e.cd = Math.max(e.cd, 0.3); if (e.wakeT <= 0) { e.tArm = e.tArm0; e.noChase = false; } }
   }
+  forestBossTick2(e, dt, dx, dy, d);
 }
 function forestBossWorld(dt) { /* из forestTick: смерчи, лужи, валуны, кольцо ветра */
+  forestBossWorld2(dt);
   if (G.fTorn) {
     for (const o of G.fTorn) {
       o.t += dt; const d = dist(o.x, o.y, hero.x, hero.y) || 1; o.x += (hero.x - o.x) / d * 70 * dt; o.y += (hero.y - o.y) / d * 70 * dt; o.tick -= dt;
@@ -9804,6 +9810,7 @@ function forestBossWorld(dt) { /* из forestTick: смерчи, лужи, ва�
   }
 }
 function drawForestBossFx(ctx, t) { /* из drawForestMist: смерчи, лужи, валуны, кольцо ветра, ниточки лечения */
+  drawForestBossFx2(ctx, t);
   if (G.fPud) for (const p of G.fPud) { const a = Math.min(1, p.t / 1.5); ctx.fillStyle = `rgba(120,180,240,${0.22 * a})`; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, TAU); ctx.fill(); ctx.strokeStyle = `rgba(170,215,255,${0.4 * a})`; ctx.lineWidth = 2; ctx.stroke(); }
   if (G.fRocks) for (const o of G.fRocks) { const cx = o.x + o.w / 2, by = o.y + o.h; ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.beginPath(); ctx.ellipse(cx, by, 38, 9, 0, 0, TAU); ctx.fill(); const g = ctx.createLinearGradient(0, by - 56, 0, by); g.addColorStop(0, '#8a8478'); g.addColorStop(1, '#4a463e'); ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(cx, by - 24, 36, 28, 0, 0, TAU); ctx.fill(); ctx.fillStyle = '#5faa52'; ctx.beginPath(); ctx.ellipse(cx - 8, by - 46, 18, 6, -0.2, 0, TAU); ctx.fill(); }
   if (G.fTorn) for (const o of G.fTorn) { ctx.save(); ctx.translate(o.x, o.y); ctx.strokeStyle = 'rgba(190,255,220,0.55)'; ctx.lineWidth = 3; for (let k = 0; k < 3; k++) { ctx.beginPath(); ctx.ellipse(0, -14 - k * 14, 30 - k * 6, 9 - k, 0, t * 5 + k + o.seed, t * 5 + k + o.seed + 4.4); ctx.stroke(); } ctx.fillStyle = 'rgba(170,255,210,0.12)'; ctx.beginPath(); ctx.arc(0, 0, 80, 0, TAU); ctx.fill(); ctx.restore(); }
@@ -9845,15 +9852,174 @@ function drawDaidara(ctx, e, t, F) {
 }
 BOSS_DRAW['5-1'] = drawKamaitachi; BOSS_SC['5-1'] = 1.7;
 BOSS_DRAW['5-2'] = drawDaidara; BOSS_SC['5-2'] = 3.0;
-// ---------- Боссы Леса: временный облик (большой лесной дух с короной из мха) — свои рисунки и умения в этапах 3–4 ----------
-const FOREST_BOSS_TYPE = { 1: 'ninja', 2: 'bruiser', 3: 'gunner', 4: 'yokai' };
-for (let z = 3; z <= 4; z++) {
-  BOSS_DRAW['5-' + z] = (ctx, e, t, F) => {
-    ctx.fillStyle = '#4faa5a'; ctx.beginPath(); ctx.ellipse(0, -58, 12, 4, 0, 0, TAU); ctx.fill(); ctx.fillStyle = '#ffb7d5'; for (const cx of [-7, 0, 7]) { ctx.beginPath(); ctx.arc(cx, -61, 2.4, 0, TAU); ctx.fill(); }
-    MOB5_DRAW[FOREST_BOSS_TYPE[z]](ctx, e, t, F);
-  };
-  BOSS_SC['5-' + z] = 2.3;
+// ---------- Этап 4: боссы Леса 3–4 — Содзёбо (отшельник с чёрными крыльями) и Ямата-но-Ороти (12 голов) ----------
+const OROCHI_HEADS = [
+  { n: 'Соня', atk: 'yawn' }, { n: 'Чихуня', atk: 'sneeze' }, { n: 'Ворчун', atk: 'bite' }, { n: 'Хохотун', atk: 'laugh' },
+  { n: 'Плевунья', atk: 'spit' }, { n: 'Языкастый', atk: 'tongue' }, { n: 'Косой', atk: 'cross' }, { n: 'Цветочная', atk: 'flower' },
+  { n: 'Пыхтун', atk: 'puff' }, { n: 'Подмигушка', atk: 'wink' }, { n: 'Усач', atk: 'neck' }, { n: 'Главная', atk: 'crown' },
+];
+const orochiAsleep = e => Math.min(11, Math.floor((1 - Math.max(0, e.hp) / e.maxHp) * 12)); /* за каждые 1/12 HP засыпает голова; последняя — до конца */
+function orochiHeadPos(e, i) { const a = Math.PI * (-1.08 + 1.16 * i / 11); return { x: e.x + Math.cos(a) * 170, y: e.y + Math.sin(a) * 105 - 60 }; }
+function forestBossInit2(b) { /* продолжение forestBossInit для зон 3–4 */
+  if (b.z === 3) { b.speed = 130; b.sojo = true; }
+  else if (b.z === 4) { b.orochi = true; b.r = 70; b.speed = 0; b.noChase = true; b.x = b.arena.x; b.y = b.arena.y + 60; b.heads = 12; }
 }
+function bossAttack5b(e, kind, ang, done) { /* Содзёбо и Ороти */
+  const rage = e.hp < e.maxHp * 0.5;
+  if (kind === 'sfan') { const n = rage ? 9 : 7, sp = 1.0; for (let i = 0; i < n; i++) { const a = ang - sp / 2 + sp * i / (n - 1); addTele({ type: 'line', x: e.x, y: e.y, ang: a, len: 640, dur: 0.75, owner: e, follow: true, col: '140,180,255', onFire: () => { spawnBullet(e, a, 430); if (i === n - 1) done(0.4); } }); } return true; }
+  if (kind === 'sgust') { addTele({ type: 'cone', x: e.x, y: e.y, ang, r: 300, arc: 1.57, dur: 0.75, owner: e, follow: true, col: '170,190,255', onFire: () => { if (heroInTele({ type: 'cone', x: e.x, y: e.y, ang, r: 300, arc: 1.57 })) { damageHero(e.dmg * 0.3, e); forestKnock(e.x, e.y, 220); } e.cd = 0.4; e.state = 'recover'; e.t = 0.3; e.next = 'sdive'; } }); return true; }
+  if (kind === 'sdive') { e.dive = { t: 0 }; e.state = 'recover'; e.t = 9; e.noChase = true; SFX.warn(); return true; }
+  if (kind === 'sstaff') { addTele({ type: 'ring', x: e.x, y: e.y, r0: 75, r1: 300, dur: 1.1, dmg: e.dmg * 1.2, owner: e, follow: true, big: true, col: '200,190,255', onFire: () => done(0.6) }); return true; }
+  if (kind === 'oro') { /* Ороти: бьют 2 бодрые головы (с 6 спящих — 3), последняя — ещё и повтор удара спящей */
+    const sl = orochiAsleep(e), awake = []; for (let i = sl; i < 12; i++) awake.push(i);
+    const n = Math.min(awake.length, sl >= 6 ? 3 : 2), pickH = []; while (pickH.length < n) { const h = pick(awake); if (!pickH.includes(h)) pickH.push(h); }
+    if (sl >= 11 && sl > 0) pickH.push(randi(0, sl - 1));
+    pickH.forEach((h, k) => setTimeoutG(k * 0.35, () => { if (!e.dead) orochiHeadAtk(e, h); }));
+    e.state = 'recover'; e.t = 1.0; e.cd = rand(1.6, 2.3) * (sl >= 11 ? 0.7 : 1); return true;
+  }
+  return false;
+}
+function setTimeoutG(sec, fn) { if (!G.fTimers) G.fTimers = []; G.fTimers.push({ t: sec, fn }); } /* таймер по игровому времени (пауза, скорость) */
+function orochiHeadAtk(e, i) {
+  const p = orochiHeadPos(e, i), a = Math.atan2(hero.y - p.y, hero.x - p.x), D = e.dmg, C = '214,138,255', k = OROCHI_HEADS[i].atk;
+  e.hAct = e.hAct || {}; e.hAct[i] = G.time;
+  const tele = o => addTele(Object.assign({ owner: e, col: C }, o));
+  if (k === 'yawn') tele({ type: 'cone', x: p.x, y: p.y, ang: a, r: 280, arc: 1.22, dur: 0.9, dmg: D * 0.8, onFire: () => { if (heroInTele({ type: 'cone', x: p.x, y: p.y, ang: a, r: 280, arc: 1.22 })) hero.slowT = Math.max(hero.slowT || 0, 2); } });
+  else if (k === 'sneeze') for (let j = 0; j < 5; j++) { const b = a - 0.5 + j * 0.25; tele({ type: 'line', x: p.x, y: p.y, ang: b, len: 600, dur: 0.75, onFire: () => spawnBullet({ x: p.x, y: p.y, dmg: D, boss: true, col2: '#d68aff', loc: LOC_FOREST }, b, 380) }); }
+  else if (k === 'bite') tele({ type: 'circle', x: hero.x, y: hero.y, r: 90, dur: 0.8, dmg: D });
+  else if (k === 'laugh') tele({ type: 'ring', x: p.x, y: p.y, r0: 80, r1: 280, dur: 1.1, dmg: D });
+  else if (k === 'spit') for (let j = 0; j < 3; j++) tele({ type: 'circle', x: hero.x - Math.cos(a) * j * 80, y: hero.y - Math.sin(a) * j * 80, r: 85, dur: 1.0 + j * 0.2, dmg: D, col: '120,200,255' });
+  else if (k === 'tongue') tele({ type: 'rect', x: p.x, y: p.y, ang: a, len: 480, w: 60, dur: 0.85, dmg: D });
+  else if (k === 'cross') { for (let j = 0; j < 3; j++) tele({ type: 'circle', x: hero.x + rand(-320, 320), y: hero.y + rand(-220, 220), r: 85, dur: 1.0, dmg: D }); tele({ type: 'circle', x: hero.x, y: hero.y, r: 85, dur: 1.2, dmg: D }); }
+  else if (k === 'flower') for (let j = 0; j < 8; j++) setTimeoutG(j * 0.12, () => { if (!e.dead) spawnBullet({ x: p.x, y: p.y, dmg: D * 0.7, boss: true, col2: '#ffb7d5', loc: LOC_FOREST }, a - 1.2 + j * 0.34, 230); });
+  else if (k === 'puff') tele({ type: 'cone', x: p.x, y: p.y, ang: a, r: 300, arc: 1.57, dur: 0.8, onFire: () => { if (heroInTele({ type: 'cone', x: p.x, y: p.y, ang: a, r: 300, arc: 1.57 })) { damageHero(D * 0.3, e); forestKnock(p.x, p.y, 160); } } });
+  else if (k === 'wink') { tele({ type: 'circle', x: hero.x - 60, y: hero.y, r: 90, dur: 0.8, dmg: D }); tele({ type: 'circle', x: hero.x + 60, y: hero.y, r: 90, dur: 1.4, dmg: D }); }
+  else if (k === 'neck') tele({ type: 'rect', x: p.x, y: p.y, ang: a, len: 560, w: 90, dur: 0.95, dmg: D * 1.2 });
+  else if (k === 'crown') { tele({ type: 'ring', x: e.x, y: e.y, r0: 90, r1: 340, dur: 1.2, dmg: D * 1.2, big: true }); for (let j = 0; j < 4; j++) tele({ type: 'rect', x: e.x, y: e.y, ang: j * Math.PI / 2 + 0.4, len: 620, w: 70, dur: 1.4, dmg: D }); }
+}
+function forestBossTick2(e, dt, dx, dy, d) {
+  if (e.sojo) {
+    if (e.next && e.state !== 'windup' && e.cd <= 0.5) { const k = e.next; e.next = null; e.cd = 9; bossAttack5b(e, k, Math.atan2(dy, dx), () => {}); }
+    if (e.dive) { /* взлёт: тень следует за Аки 1,5 с, затем круг под тенью и приземление */
+      const D = e.dive; D.t += dt; e.cd = Math.max(e.cd, 0.5);
+      if (D.t < 1.5) { const k = Math.min(1, dt * 4); e.x += (hero.x - e.x) * k; e.y += (hero.y - e.y) * k; }
+      else if (!D.tele) { D.tele = true; addTele({ type: 'circle', x: e.x, y: e.y, r: 120, dur: 0.9, dmg: e.dmg * 1.8, owner: e, big: true, col: '140,180,255', onFire: () => { e.dive = null; e.noChase = false; e.state = 'recover'; e.t = 0.6; e.cd = rand(1.4, 2.0); burst(e.x, e.y, 20, '160,150,170', 260, 0.6, 10, 'smoke'); } }); }
+    }
+    if (!e.lesson && e.hp <= e.maxHp * 0.5) { /* «Урок учителя»: 2 тени-ученика на 10 с, потом «Ветряной урок» */
+      e.lesson = 1; e.lessonT = 10; e.studs = [];
+      for (let i = 0; i < 2; i++) { const m = makeEnemy('gunner', e.x + (i ? 160 : -160), e.y + 60, 3, false); m.student = true; m.hp = m.maxHp = e.maxHp * 0.002; m.dmg = e.dmg * 0.5; m.lifeT = 10; m.cd = 1; e.studs.push(m); G.enemies.push(m); }
+      banner('🪶 Урок учителя', 'Тени-ученики повторяют веер перьев · рассеиваются от удара'); SFX.warn();
+    }
+    if (e.lesson === 1) { e.lessonT -= dt; if (e.lessonT <= 0 || e.studs.every(m => m.dead)) { e.lesson = 2; for (const m of e.studs) if (!m.dead) { m.dead = true; forestPurifyFx(m); } const A = e.arena; forestRockAdd(A.x - 140, A.y + 120); forestRockAdd(A.x + 160, A.y - 110); G.fGale = { e, t: 0, dur: 5, fan: 0 }; banner('🌬 Ветряной урок', 'Ветер толкает к краю · за светлыми камнями ветра нет'); SFX.warn(); } }
+  }
+  if (e.orochi) {
+    e.x = e.arena.x; e.y = e.arena.y + 60; e.state = e.state === 'dash' ? 'move' : e.state;
+    const sl = orochiAsleep(e); if (sl !== e.sl0) { if (e.sl0 !== undefined && sl > e.sl0) { spawnText(e.x, e.y - 220, `💤 ${OROCHI_HEADS[sl - 1].n} засыпает`, '#e8d6ff', 14); } e.sl0 = sl; }
+    if (!e.lull && sl >= 6) { /* «Колыбельная»: 3 колокольчика на 10 с */
+      e.lull = true; const A = e.arena; G.fBells = { e, t: 10, b: [[A.x - 260, A.y + 170], [A.x + 260, A.y + 170], [A.x, A.y + 300]].map(([x, y]) => ({ x, y, on: false })) };
+      banner('🔔 Колыбельная', 'Коснись всех трёх колокольчиков — Ороти задремлет'); SFX.warn();
+    }
+    if (e.dozeT > 0) { e.dozeT -= dt; e.cd = Math.max(e.cd, 0.3); if (e.dozeT <= 0) e.tArm = e.tArm0; }
+  }
+}
+function forestBossWorld2(dt) {
+  if (G.fTimers && G.fTimers.length) { const T = G.fTimers; G.fTimers = []; for (const x of T) { x.t -= dt; if (x.t <= 0) x.fn(); else G.fTimers.push(x); } }
+  for (const m of G.enemies) if (m.student && !m.dead) { m.lifeT -= dt; if (m.lifeT <= 0) { m.dead = true; forestPurifyFx(m); } }
+  const W = G.fGale;
+  if (W) {
+    W.t += dt; const e = W.e;
+    if (e.dead || W.t >= W.dur) G.fGale = null;
+    else {
+      if (!hero.dead && !forestRockCover(e.x, e.y, hero.x, hero.y)) { const dx = hero.x - e.x, dy = hero.y - e.y, d = Math.hypot(dx, dy) || 1; hero.x += dx / d * 60 * dt; hero.y += dy / d * 60 * dt; resolveRects(hero, hero.r); }
+      W.fan -= dt; if (W.fan <= 0) { W.fan = 1.5; bossAttack5b(e, 'sfan', Math.atan2(hero.y - e.y, hero.x - e.x), () => {}); e.state = 'move'; }
+    }
+  }
+  const B = G.fBells;
+  if (B) {
+    B.t -= dt;
+    for (const b of B.b) if (!b.on && !hero.dead && dist(b.x, b.y, hero.x, hero.y) < 55) { b.on = true; SFX.click(); burst(b.x, b.y - 30, 10, '255,220,140', 90, 0.6, 3, 'glow'); }
+    if (B.b.every(b => b.on)) { const e = B.e; if (!e.dead) { e.dozeT = 4; e.tArm0 = e.tArm0 || 1; e.tArm = e.tArm0 * 1.3; S.forest.lull = (S.forest.lull | 0) + 1; banner('💤 Ороти задремал', 'Все головы спят 4 с · урон по нему +30%'); } G.fBells = null; }
+    else if (B.t <= 0) G.fBells = null;
+  }
+}
+function forestBossKilled(e) { /* из killEnemy (босс Леса очищен) */
+  if (e.z === 3 && !S.forest.feather) { S.forest.feather = true; setTimeout(() => toast('🪶 Содзёбо оставил тебе перо — оно в меню достижений (скоро)'), 1500); }
+}
+function drawForestBossFx2(ctx, t) {
+  const W = G.fGale;
+  if (W) { ctx.strokeStyle = 'rgba(200,215,255,0.28)'; ctx.lineWidth = 2; for (let i = 0; i < 18; i++) { const a = (i / 18) * TAU, r0 = 120 + ((t * 260 + i * 53) % 420); ctx.beginPath(); ctx.moveTo(W.e.x + Math.cos(a) * r0, W.e.y + Math.sin(a) * r0 * 0.8); ctx.lineTo(W.e.x + Math.cos(a) * (r0 + 40), W.e.y + Math.sin(a) * (r0 + 40) * 0.8); ctx.stroke(); } }
+  const B = G.fBells;
+  if (B) for (const b of B.b) {
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; const g = ctx.createRadialGradient(b.x, b.y - 30, 0, b.x, b.y - 30, 46); g.addColorStop(0, b.on ? 'rgba(255,183,213,0.5)' : 'rgba(255,220,140,0.45)'); g.addColorStop(1, 'rgba(255,220,140,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(b.x, b.y - 30, 46, 0, TAU); ctx.fill(); ctx.restore();
+    const sw = b.on ? Math.sin(t * 6) * 0.3 : Math.sin(t * 2) * 0.08; ctx.save(); ctx.translate(b.x, b.y - 44); ctx.rotate(sw);
+    ctx.fillStyle = b.on ? '#ffd0e0' : '#e8c060'; ctx.beginPath(); ctx.moveTo(-12, 22); ctx.quadraticCurveTo(-12, 0, 0, 0); ctx.quadraticCurveTo(12, 0, 12, 22); ctx.closePath(); ctx.fill(); ctx.fillStyle = '#8a6a2a'; ctx.beginPath(); ctx.arc(0, 24, 3, 0, TAU); ctx.fill(); ctx.restore();
+    if (!b.on) { ctx.font = '700 11px "Segoe UI",sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#ffe6a0'; ctx.fillText(`🔔 ${Math.ceil(B.t)}`, b.x, b.y - 76); }
+  }
+}
+// ---------- Рисунки: Содзёбо, ученики-тени, Ороти ----------
+function drawSojobo(ctx, e, t, F) {
+  const calm = !!e.calm, fly = e.dive && e.dive.t < 1.6 ? 1 : 0, flap = Math.sin(t * (fly ? 14 : 3)) * (fly ? 0.35 : 0.08);
+  if (fly) { ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.beginPath(); ctx.ellipse(0, 0, 22, 7, 0, 0, TAU); ctx.fill(); ctx.translate(0, -60); }
+  for (const s of [-1, 1]) { ctx.save(); ctx.translate(-2, -44); ctx.rotate(s * (0.5 + flap)); ctx.scale(s, 1); const g = ctx.createLinearGradient(0, 0, 40, -20); g.addColorStop(0, F('#12141e')); g.addColorStop(1, F('#26304a')); ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(26, -34, 44, -22); ctx.lineTo(38, -12); ctx.lineTo(42, -4); ctx.lineTo(32, 0); ctx.lineTo(36, 8); ctx.quadraticCurveTo(16, 10, 0, 6); ctx.closePath(); ctx.fill(); ctx.strokeStyle = 'rgba(120,150,220,0.45)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(6, 2); ctx.lineTo(36, -16); ctx.stroke(); ctx.restore(); }
+  ctx.fillStyle = F('#2a2440'); ctx.fillRect(-9, -18, 7, 18); ctx.fillRect(3, -18, 7, 18);
+  ctx.fillStyle = F('#3a3a5a'); ctx.beginPath(); ctx.moveTo(-12, -20); ctx.lineTo(-10, -50); ctx.quadraticCurveTo(0, -56, 10, -50); ctx.lineTo(12, -20); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#e0e2ea'; ctx.fillRect(-11, -36, 22, 3);
+  for (const [bx, c] of [[-5, '#e05a7a'], [0, '#e0c050'], [5, '#5ac0a0']]) { ctx.fillStyle = c; ctx.beginPath(); ctx.arc(bx, -42, 2.6, 0, TAU); ctx.fill(); }
+  if (!calm) mSpots(ctx, [[-6, -28, 3], [6, -46, 2.4]]);
+  ctx.fillStyle = F('#e8c8a8'); ctx.beginPath(); ctx.arc(1, -62, 8, 0, TAU); ctx.fill();
+  ctx.fillStyle = '#d8d8e0'; ctx.beginPath(); ctx.moveTo(-6, -58); ctx.quadraticCurveTo(1, -46, 8, -58); ctx.quadraticCurveTo(1, -54, -6, -58); ctx.fill();
+  ctx.fillStyle = '#16141e'; ctx.beginPath(); ctx.moveTo(-4, -69); ctx.lineTo(5, -69); ctx.lineTo(3, -76); ctx.lineTo(-2, -76); ctx.closePath(); ctx.fill();
+  if (calm) { ctx.strokeStyle = '#2a1a14'; ctx.lineWidth = 1.3; line(ctx, -2, -63, 1, -63); line(ctx, 4, -63, 7, -63); } else { sadEye(ctx, 0, -62); sadEye(ctx, 6, -62); }
+  ctx.strokeStyle = '#7a5a3a'; ctx.lineWidth = 2.5; line(ctx, 14, -6, 18, -70); ctx.strokeStyle = '#d8b04a'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.arc(18, -72, 5, 0, TAU); ctx.stroke(); ctx.beginPath(); ctx.arc(14, -72, 3, 0, TAU); ctx.arc(22, -72, 3, 0, TAU); ctx.stroke();
+  ctx.save(); ctx.translate(-14, -36); ctx.rotate(-0.6 + (e.state === 'windup' ? -0.6 : 0)); ctx.fillStyle = '#1e2030'; ctx.beginPath(); ctx.moveTo(0, 0); for (let i = 0; i <= 6; i++) { const a = -1.4 + i * 0.47; ctx.lineTo(Math.cos(a) * 14 - 6, Math.sin(a) * 14 - 8); } ctx.closePath(); ctx.fill(); ctx.restore();
+}
+const OROCHI_CACHE = {};
+function orochiHeadCv(i, sleep, calm) { /* 12 рожиц × (бодрая/спящая) × (миазмы/очищен) — рисуем один раз */
+  const key = i + (sleep ? 's' : 'a') + (calm ? 'c' : 'm'); if (OROCHI_CACHE[key]) return OROCHI_CACHE[key];
+  const R = 2, cv = document.createElement('canvas'); cv.width = 64 * R; cv.height = 64 * R; const c = cv.getContext('2d'); c.scale(R, R); c.translate(32, 34); c.lineCap = 'round';
+  const skin = calm ? '#6abf8a' : '#6a5a8a', dark = '#1e1424';
+  c.fillStyle = skin; c.beginPath(); c.ellipse(0, 0, 20, 15, 0, 0, TAU); c.fill(); c.beginPath(); c.ellipse(13, 5, 10, 7, 0, 0, TAU); c.fill();
+  if (!calm) { c.fillStyle = 'rgba(150,80,190,0.55)'; c.beginPath(); c.arc(-9, -6, 3, 0, TAU); c.arc(-3, 8, 2.2, 0, TAU); c.fill(); }
+  c.fillStyle = dark; c.beginPath(); c.arc(19, 4, 1.2, 0, TAU); c.arc(21, 7, 1.2, 0, TAU); c.fill();
+  const eyes = (fn) => { fn(-2, -4); fn(8, -5); };
+  if (sleep) { c.strokeStyle = dark; c.lineWidth = 1.6; eyes((x, y) => { c.beginPath(); c.arc(x, y, 2.6, 0.2, Math.PI - 0.2); c.stroke(); }); c.fillStyle = skin; c.globalAlpha = 0.5; c.beginPath(); c.ellipse(-4, 6, 6, 3, 0, 0, TAU); c.fill(); c.globalAlpha = 1; }
+  else {
+    const eye = (x, y, r = 2.4) => { c.fillStyle = '#f4ecf8'; c.beginPath(); c.arc(x, y, r + 1.2, 0, TAU); c.fill(); c.fillStyle = dark; c.beginPath(); c.arc(x + 0.6, y, r * 0.6, 0, TAU); c.fill(); };
+    if (i === 0) { c.strokeStyle = dark; c.lineWidth = 1.6; eyes((x, y) => line(c, x - 2.5, y, x + 2.5, y)); c.fillStyle = '#3a1a2a'; c.beginPath(); c.ellipse(14, 9, 5, 3.5, 0, 0, TAU); c.fill(); }
+    else if (i === 6) { eye(1, -4); eye(6, -4); }
+    else if (i === 9) { eye(-2, -4); c.strokeStyle = dark; c.lineWidth = 1.6; c.beginPath(); c.arc(8, -5, 2.4, Math.PI * 1.1, Math.PI * 1.9); c.stroke(); }
+    else eyes((x, y) => eye(x, y));
+    if (i === 2) { c.strokeStyle = dark; c.lineWidth = 2; line(c, -6, -10, 1, -7); line(c, 12, -10, 5, -8); }
+    if (i === 1) { c.fillStyle = '#ff8a9a'; c.beginPath(); c.arc(20, 5, 3.4, 0, TAU); c.fill(); }
+    if (i === 3) { c.fillStyle = '#3a1a2a'; c.beginPath(); c.moveTo(4, 8); c.quadraticCurveTo(14, 18, 23, 8); c.closePath(); c.fill(); }
+    if (i === 4 || i === 8) { c.fillStyle = calm ? '#8ad8a8' : '#8a7aaa'; c.beginPath(); c.arc(-8, 6, 5, 0, TAU); c.arc(12, 10, 4.5, 0, TAU); c.fill(); }
+    if (i === 5) { c.fillStyle = '#e06a8a'; c.beginPath(); c.ellipse(26, 10, 6, 2.5, 0.3, 0, TAU); c.fill(); }
+    if (i === 7) { c.fillStyle = '#ffb7d5'; for (let k = 0; k < 5; k++) { const a = k / 5 * TAU; c.beginPath(); c.arc(-14 + Math.cos(a) * 3.5, -9 + Math.sin(a) * 3.5, 2.4, 0, TAU); c.fill(); } c.fillStyle = '#ffe080'; c.beginPath(); c.arc(-14, -9, 1.8, 0, TAU); c.fill(); }
+    if (i === 10) { c.strokeStyle = dark; c.lineWidth = 1.6; c.beginPath(); c.moveTo(14, 9); c.quadraticCurveTo(20, 14, 26, 9); c.moveTo(14, 9); c.quadraticCurveTo(8, 15, 3, 11); c.stroke(); }
+  }
+  if (i === 11) { c.fillStyle = '#e8c050'; c.beginPath(); c.moveTo(-10, -12); c.lineTo(-8, -22); c.lineTo(-3, -15); c.lineTo(1, -24); c.lineTo(5, -15); c.lineTo(10, -22); c.lineTo(10, -12); c.closePath(); c.fill(); }
+  return (OROCHI_CACHE[key] = cv);
+}
+function drawOrochi(ctx, e, t, F) {
+  if (e.face < 0) ctx.scale(-1, 1); /* тело не поворачивается: головы на своих местах */
+  const calm = !!e.calm, sl = calm ? 0 : (e.hp !== undefined ? orochiAsleep(e) : 0), doze = e.dozeT > 0;
+  ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.beginPath(); ctx.ellipse(0, 0, 90, 20, 0, 0, TAU); ctx.fill();
+  const g = ctx.createLinearGradient(0, -90, 0, 0); g.addColorStop(0, calm ? '#6abf8a' : '#5a4a7a'); g.addColorStop(1, calm ? '#3a7a5a' : '#2e2440'); ctx.fillStyle = g;
+  ctx.beginPath(); ctx.ellipse(0, -36, 80, 42, 0, 0, TAU); ctx.fill();
+  ctx.strokeStyle = 'rgba(0,0,0,0.25)'; ctx.lineWidth = 1.2; for (let k = -60; k <= 60; k += 20) { ctx.beginPath(); ctx.arc(k, -30, 10, Math.PI, 0); ctx.stroke(); }
+  if (!calm) mSpots(ctx, [[-40, -40, 6], [30, -30, 5], [0, -60, 4]]);
+  const ex = e.x || 0, ey = e.y || 0;
+  for (let i = 0; i < 12; i++) {
+    const a = Math.PI * (-1.08 + 1.16 * i / 11), asleep = !calm && (i < sl || doze), act = e.hAct && G.time - (e.hAct[i] || -9) < 0.5;
+    const hx = Math.cos(a) * 170, hy = Math.sin(a) * 105 - 60 + (asleep ? 40 : Math.sin(t * 2 + i) * 4) + (act ? -8 : 0), bx = Math.cos(a) * 50, by = -50;
+    ctx.strokeStyle = calm ? '#5aa07a' : '#4a3e66'; ctx.lineWidth = asleep ? 12 : 14; ctx.beginPath(); ctx.moveTo(bx, by); ctx.quadraticCurveTo((bx + hx) / 2, Math.min(by, hy) - 40 * (asleep ? 0 : 1), hx, hy); ctx.stroke();
+    const cv = orochiHeadCv(i, asleep, calm), flip = hx < 0;
+    ctx.save(); ctx.translate(hx, hy); if (flip) ctx.scale(-1, 1); ctx.drawImage(cv, -32, -34, 64, 64); ctx.restore();
+    if (asleep && i === sl - 1 && !calm) { ctx.font = '700 12px "Segoe UI",sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = 'rgba(230,220,255,0.8)'; ctx.fillText('z', hx + 14, hy - 22 - (t * 10 % 12)); }
+  }
+}
+BOSS_DRAW['5-3'] = drawSojobo; BOSS_SC['5-3'] = 2.1;
+BOSS_DRAW['5-4'] = drawOrochi; BOSS_SC['5-4'] = 1.0;
 // =====================================================================
 //  БЛОК 12. ЧИТ-КОНСОЛЬ
 // =====================================================================
